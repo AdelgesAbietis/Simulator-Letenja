@@ -169,7 +169,7 @@ body.coaching .coach{display:block}
     <label class="tg"><input type="checkbox" id="oInvert"><b>Obrnjena palica gor–dol</b><small id="invDesc"></small></label>
     <label class="tg"><input type="checkbox" id="oSound"><b>Zvok motorja</b></label>
     <label class="tg"><input type="checkbox" id="oLabels"><b>Imena krajev, vrhov in letališč</b></label>
-    <label class="tg"><input type="checkbox" id="oTilt"><b>Upravljanje z nagibanjem telefona</b><small>Telefon drži kot volan. Nagni levo ali desno za zavoj, zgornji rob proti sebi za vzpon, stran od sebe za spust. Gumb Sredina ponastavi lego, v kateri letalo leti naravnost. Palica na zaslonu deluje še naprej.</small></label>
+    <label class="tg"><input type="checkbox" id="oTilt"><b>Upravljanje z nagibanjem telefona</b><small>Telefon drži kot volan. Nagni levo ali desno za zavoj, zgornji rob proti sebi za vzpon, stran od sebe za spust. Gumb Sredina ponastavi lego, v kateri letalo leti naravnost. Palica na zaslonu deluje še naprej. Vklopiš ali izklopiš ga tudi med letom v meniju Pavza.</small></label>
     <label class="tg"><input type="checkbox" id="oTurb"><b>Turbulenca</b><small>Rahlo premetavanje v zraku, močnejše nizko nad hribi. Lahka letala ga čutijo bolj kot potniško.</small></label>
     <label class="tg"><input type="checkbox" id="oTraffic"><b>Promet v živo</b><small>Prava letala, ki so ta trenutek v zraku nad Slovenijo (ADS-B, airplanes.live in adsb.lol). Potrebuje internet.</small></label>
     <div class="gorow"><button class="go" id="go">Vzleti</button><button class="go sec" id="mCtl">Kontrole</button></div>
@@ -186,6 +186,8 @@ body.coaching .coach{display:block}
 .row{display:grid;gap:8px}
 .dbox button{height:48px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.08);font:600 18px 'Barlow Semi Condensed',sans-serif;cursor:pointer}
 .dbox button.pri{background:var(--acc);color:#17130a;border:0}
+.dbox button.tog.on{border-color:var(--acc);color:var(--acc)}
+@media (max-height:520px){#dPause .dbox{width:min(520px,100%);padding:14px 16px}#dPause p{margin-bottom:10px}#dPause .row{grid-template-columns:1fr 1fr}#dPause .row .pri{grid-column:1/-1}}
 .dbox.ctl{width:min(760px,100%);max-height:100%;overflow:auto;touch-action:pan-y;text-align:left;padding:18px}
 .dbox.ctl h3{text-align:center}
 .ctlfig{display:block;width:100%;height:auto;margin:6px 0 10px;font-family:'Barlow Semi Condensed',sans-serif}
@@ -202,7 +204,7 @@ body.coaching .coach{display:block}
 .mrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .mrow p{margin:0;flex:1 1 220px;color:var(--mute);font-size:14px}
 </style>
-<div class="dlg" id="dPause"><div class="dbox"><h3>Pavza</h3><p id="pInfo"></p><div class="row"><button class="pri" id="pRes">Nadaljuj</button><button id="pCtl">Kontrole</button><button id="pRe">Začni znova</button><button id="pMenu">Glavni meni</button></div></div></div>
+<div class="dlg" id="dPause"><div class="dbox"><h3>Pavza</h3><p id="pInfo"></p><div class="row"><button class="pri" id="pRes">Nadaljuj</button><button id="pCtl">Kontrole</button><button id="pTilt" class="tog"></button><button id="pRe">Začni znova</button><button id="pMenu">Glavni meni</button></div></div></div>
 <div class="dlg" id="dCtl"><div class="dbox ctl">
   <h3>Kontrole</h3>
   <svg class="ctlfig" viewBox="0 0 640 300" role="img" aria-label="Razpored kontrol na zaslonu">
@@ -250,8 +252,9 @@ const isTouch = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoi
 if (isTouch) document.body.classList.add('touch');
 const setLoad = (t, f) => { $('loadTxt').textContent = t; if (f != null) $('loadBar').style.width = Math.round(f * 100) + '%'; };
 const fail = (m) => { setLoad(m); $('load').classList.add('err'); };
-const settings = { assist: true, invert: false, sound: true, labels: true, traffic: true, turb: true, tilt: isTouch, start: 'LJBL:32', plane: 'c172', coached: false };
+const settings = { assist: true, invert: false, sound: true, labels: true, traffic: true, turb: true, tilt: false, start: 'LJBL:32', plane: 'c172', coached: false };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('cessna-si') || '{}')); } catch (e) {}
+if (!settings.tilt15) { settings.tilt = false; settings.tilt15 = true; }
 const saveSettings = () => { try { localStorage.setItem('cessna-si', JSON.stringify(settings)); } catch (e) {} };
 
 async function fetchText(url, onp) {
@@ -1566,7 +1569,7 @@ async function main(hot) {
   function tiltCal(msg) { tilt.p0 = tilt.live ? tilt.rawP : null; if (msg && tilt.live) toast('Sredina nastavljena. Ta lega telefona pomeni raven let.', 2000); }
   async function tiltEnable() {
     tilt.on = !!settings.tilt; document.body.classList.toggle('tilt', tilt.on);
-    if (!tilt.on) { tilt.r = tilt.p = 0; return; }
+    if (!tilt.on) { tilt.r = tilt.p = 0; tilt.live = false; removeEventListener('devicemotion', onMotion); return; }
     if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function' && !tilt.asked) {
       tilt.asked = true; try { if ((await DeviceMotionEvent.requestPermission()) !== 'granted') throw 0; } catch (e) { toast('Brez dovoljenja za senzorje nagibanje ne deluje.', 3000); return; }
     }
@@ -2266,6 +2269,7 @@ async function main(hot) {
   }
   const optSync = () => {
     $('oAssist').checked = settings.assist; $('oInvert').checked = settings.invert; $('oSound').checked = settings.sound; $('oLabels').checked = settings.labels; $('oTraffic').checked = settings.traffic; $('oTilt').checked = settings.tilt; $('oTurb').checked = settings.turb;
+    $('pTilt').textContent = `Nagibanje telefona: ${settings.tilt ? 'vklopljeno' : 'izklopljeno'}`; $('pTilt').classList.toggle('on', !!settings.tilt); $('pTilt').hidden = !isTouch;
     $('invDesc').textContent = settings.invert ? 'Palica navzgor dvigne nos.' : 'Palica navzdol (proti sebi) dvigne nos, kot v pravem letalu.';
     $('cStick').textContent = settings.invert ? 'Potisni navzgor: nos gor in vzpenjanje. Povleci navzdol: spuščanje. Levo ali desno: nagib in zavoj. Na tleh zavija prednje kolo.' : 'Povleci navzdol (proti sebi): nos gor in vzpenjanje. Potisni navzgor: spuščanje. Levo ali desno: nagib in zavoj. Na tleh zavija prednje kolo.';
   };
@@ -2283,6 +2287,7 @@ async function main(hot) {
   function resume() { $('dPause').classList.remove('on'); state = 'fly'; last = performance.now(); }
   function toMenu() { for (const d of ['dPause', 'dCrash']) $(d).classList.remove('on'); document.body.classList.remove('fly'); state = 'menu'; placeStart(curStart); $('menu').classList.remove('hide'); }
   function restart() { for (const d of ['dPause', 'dCrash']) $(d).classList.remove('on'); placeStart(curStart); state = 'fly'; last = performance.now(); setView(view); }
+  $('pTilt').onclick = () => { settings.tilt = !settings.tilt; saveSettings(); optSync(); tiltEnable().then(() => tiltCal()); };
   $('pRes').onclick = resume; $('pRe').onclick = restart; $('pMenu').onclick = toMenu; $('cRe').onclick = restart; $('cMenu').onclick = toMenu;
   const openCtl = () => { $('ctlGear').hidden = !PLANES.some((p) => p.retract); $('dCtl').classList.add('on'); };
   $('mCtl').onclick = openCtl; $('pCtl').onclick = openCtl; $('ctlOk').onclick = () => $('dCtl').classList.remove('on');

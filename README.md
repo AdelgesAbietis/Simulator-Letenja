@@ -7,7 +7,7 @@ Letalski simulator nad pravim reliefom Slovenije, kot Android aplikacija.
 - **Promet v živo**: prava letala, ki so ta trenutek nad Slovenijo (ADS-B), z modeli po tipu letala, barvami letalskih družb in kondenznimi sledmi na višini
 - **Sledenje**: gumb *Sledi* izbere letalo iz prometa, *Za njim* te postavi v zrak za njim; letalo lahko izbereš tudi na karti
 - Mehanika letenja: standardna atmosfera, indicirana hitrost in Mach, učinek tal, turbulenca (lahko jo izklopiš), počasno navijanje reaktivnih motorjev, zaščite letalnih omejitev pri Airbusu, padec krila pri izgubi vzgona pri malih letalih
-- **Upravljanje z nagibanjem telefona**: telefon držiš kot volan
+- **Upravljanje z nagibanjem telefona** (privzeto izklopljeno): telefon držiš kot volan; vklopiš ga v nastavitvah ali med letom v meniju *Pavza*
 - Igra deluje brez interneta; internet je potreben samo za promet v živo
 
 ## Namestitev
