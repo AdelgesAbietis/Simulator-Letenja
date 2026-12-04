@@ -6,8 +6,13 @@ import android.content.DialogInterface;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.SystemClock;
+import android.view.InputDevice;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -59,6 +64,7 @@ public class MainActivity extends Activity {
                 return !HOST.equals(Uri.parse(url).getHost());
             }
         });
+        web.addJavascriptInterface(pad, "AndroidPad");
         setContentView(web);
         hideBars();
         if (b != null) web.restoreState(b);
@@ -84,7 +90,7 @@ public class MainActivity extends Activity {
             try {
                 c = (HttpURLConnection) new URL(String.format(FEEDS[f], lat, lon, r)).openConnection();
                 c.setConnectTimeout(6000); c.setReadTimeout(8000);
-                c.setRequestProperty("User-Agent", "CessnaSLO/1.5 (flight sim)");
+                c.setRequestProperty("User-Agent", "CessnaSLO/1.6 (flight sim)");
                 c.setRequestProperty("Accept", "application/json");
                 if (c.getResponseCode() != 200) continue;
                 InputStream in = c.getInputStream();
@@ -130,6 +136,95 @@ public class MainActivity extends Activity {
     @Override protected void onPause() { web.onPause(); web.pauseTimers(); super.onPause(); }
     @Override protected void onResume() { super.onResume(); web.onResume(); web.resumeTimers(); hideBars(); }
     @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
+
+    // ---- game controller: Android does not pass controllers to the WebView, so the page polls this state
+    static class Pad {
+        final float[] ax = new float[8];   // left x, left y, right x, right y, left trigger, right trigger, hat x, hat y
+        int down, pressed;
+        boolean told;
+        @JavascriptInterface public synchronized String read() {
+            StringBuilder b = new StringBuilder();
+            for (float v : ax) b.append(Math.round(v * 1000) / 1000f).append(',');
+            b.append(down).append(',').append(pressed);
+            pressed = 0;
+            return b.toString();
+        }
+    }
+    final Pad pad = new Pad();
+
+    static boolean isPad(InputDevice d) {
+        if (d == null) return false;
+        int s = d.getSources();
+        return (s & InputDevice.SOURCE_GAMEPAD) == InputDevice.SOURCE_GAMEPAD || (s & InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK;
+    }
+    static float axis(MotionEvent e, InputDevice d, int a) {
+        InputDevice.MotionRange r = d.getMotionRange(a, e.getSource());
+        if (r == null) return Float.NaN;
+        float v = e.getAxisValue(a);
+        return Math.abs(v) > Math.max(r.getFlat(), 0.04f) ? v : 0;
+    }
+    static float first(float a, float b) { return Float.isNaN(a) ? (Float.isNaN(b) ? 0 : b) : a; }
+    static float trig(float a, float b) { return Math.max(Float.isNaN(a) ? 0 : a, Float.isNaN(b) ? 0 : b); }
+
+    void padOn() {
+        if (pad.told) return;
+        pad.told = true;
+        web.post(new Runnable() { public void run() { web.evaluateJavascript("window.__padOn&&window.__padOn()", null); } });
+    }
+
+    @Override public boolean dispatchGenericMotionEvent(MotionEvent e) {
+        InputDevice d = e.getDevice();
+        if ((e.getSource() & InputDevice.SOURCE_CLASS_JOYSTICK) != 0 && e.getAction() == MotionEvent.ACTION_MOVE && isPad(d)) {
+            synchronized (pad) {
+                pad.ax[0] = first(axis(e, d, MotionEvent.AXIS_X), Float.NaN);
+                pad.ax[1] = first(axis(e, d, MotionEvent.AXIS_Y), Float.NaN);
+                pad.ax[2] = first(axis(e, d, MotionEvent.AXIS_Z), axis(e, d, MotionEvent.AXIS_RX));
+                pad.ax[3] = first(axis(e, d, MotionEvent.AXIS_RZ), axis(e, d, MotionEvent.AXIS_RY));
+                pad.ax[4] = trig(axis(e, d, MotionEvent.AXIS_LTRIGGER), axis(e, d, MotionEvent.AXIS_BRAKE));
+                pad.ax[5] = trig(axis(e, d, MotionEvent.AXIS_RTRIGGER), axis(e, d, MotionEvent.AXIS_GAS));
+                pad.ax[6] = first(axis(e, d, MotionEvent.AXIS_HAT_X), Float.NaN);
+                pad.ax[7] = first(axis(e, d, MotionEvent.AXIS_HAT_Y), Float.NaN);
+            }
+            padOn();
+            return true;
+        }
+        return super.dispatchGenericMotionEvent(e);
+    }
+
+    static int bit(int k) {
+        switch (k) {
+            case KeyEvent.KEYCODE_BUTTON_A: return 0;
+            case KeyEvent.KEYCODE_BUTTON_B: return 1;
+            case KeyEvent.KEYCODE_BUTTON_X: return 2;
+            case KeyEvent.KEYCODE_BUTTON_Y: return 3;
+            case KeyEvent.KEYCODE_BUTTON_L1: return 4;
+            case KeyEvent.KEYCODE_BUTTON_R1: return 5;
+            case KeyEvent.KEYCODE_BUTTON_SELECT: case KeyEvent.KEYCODE_BACK: return 6;
+            case KeyEvent.KEYCODE_BUTTON_START: case KeyEvent.KEYCODE_MENU: return 7;
+            case KeyEvent.KEYCODE_BUTTON_THUMBL: return 8;
+            case KeyEvent.KEYCODE_BUTTON_THUMBR: return 9;
+            case KeyEvent.KEYCODE_DPAD_UP: return 10;
+            case KeyEvent.KEYCODE_DPAD_DOWN: return 11;
+            case KeyEvent.KEYCODE_DPAD_LEFT: return 12;
+            case KeyEvent.KEYCODE_DPAD_RIGHT: return 13;
+            case KeyEvent.KEYCODE_BUTTON_L2: return 14;
+            case KeyEvent.KEYCODE_BUTTON_R2: return 15;
+            default: return -1;
+        }
+    }
+
+    @Override public boolean dispatchKeyEvent(KeyEvent e) {
+        int b = bit(e.getKeyCode());
+        if (b >= 0 && isPad(e.getDevice())) {
+            synchronized (pad) {
+                if (e.getAction() == KeyEvent.ACTION_DOWN) { if (e.getRepeatCount() == 0) pad.pressed |= 1 << b; pad.down |= 1 << b; }
+                else if (e.getAction() == KeyEvent.ACTION_UP) pad.down &= ~(1 << b);
+            }
+            padOn();
+            return true;
+        }
+        return super.dispatchKeyEvent(e);
+    }
 
     @Override public void onBackPressed() {
         new AlertDialog.Builder(this).setMessage("Zapustim simulator?")

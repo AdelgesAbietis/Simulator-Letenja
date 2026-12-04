@@ -47,9 +47,11 @@ body.fly #hud{display:block}
 @keyframes blink{50%{opacity:.55}}
 #toast{position:absolute;left:50%;top:30%;transform:translate(-50%,-50%);width:max-content;max-width:min(460px,84vw);text-align:center;padding:12px 18px;border-radius:14px;background:var(--glass);border:1px solid var(--line);font:600 18px/1.3 'Barlow Semi Condensed',sans-serif;opacity:0;transition:opacity .4s}
 #toast.on{opacity:1}
-#tgt{position:absolute;left:max(10px,env(safe-area-inset-left));top:calc(max(10px,env(safe-area-inset-top)) + 104px);display:flex;align-items:center;gap:8px;padding:6px 6px 6px 11px;border-radius:14px;background:var(--glass);border:1px solid rgba(255,201,60,.55);font-family:'Barlow Semi Condensed',sans-serif;max-width:min(330px,46vw)}
+#tgt{position:absolute;left:max(10px,env(safe-area-inset-left));top:calc(max(10px,env(safe-area-inset-top)) + 104px);display:flex;align-items:center;gap:8px;padding:6px 6px 6px 11px;border-radius:14px;background:var(--glass);border:1px solid rgba(255,201,60,.55);font-family:'Barlow Semi Condensed',sans-serif;max-width:min(420px,56vw);flex-wrap:wrap}
 #tgt[hidden]{display:none}
-#tgt .tx{min-width:0}
+#tgt .tx{min-width:0;flex:1 1 120px}
+#tgt .tb{display:flex;gap:6px}
+#tgAp.on{background:rgba(255,201,60,.32);border-color:var(--acc)}
 #tgName{display:block;font:700 17px/1.1 'Barlow Semi Condensed',sans-serif;color:var(--acc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #tgInfo,#tgSpd{display:block;font-size:13.5px;line-height:1.2;color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}
 #tgSpd{color:var(--mute)}
@@ -103,7 +105,7 @@ body.coaching .coach{display:block}
   </div>
   <div id="tgMk" hidden><i></i><b id="tgMkD"></b></div>
   <div id="tgArr" hidden><i></i></div>
-  <div id="tgt" hidden><div class="tx"><b id="tgName"></b><span id="tgInfo"></span><span id="tgSpd"></span></div><button class="b" id="tgGo">Za njim</button><button class="b" id="tgX" aria-label="Nehaj slediti">✕</button></div>
+  <div id="tgt" hidden><div class="tx"><b id="tgName"></b><span id="tgInfo"></span><span id="tgSpd"></span></div><div class="tb"><button class="b" id="tgGo">Za njim</button><button class="b" id="tgAp">Avtopilot</button><button class="b" id="tgX" aria-label="Nehaj slediti">✕</button></div></div>
   <div id="warn"></div>
   <div id="toast"></div>
   <div id="mmw">
@@ -233,9 +235,11 @@ body.coaching .coach{display:block}
     <div><b>Zakrilca</b><p>Več vzgona pri nizki hitrosti. Za vzlet prvi korak, za pristanek največ.</p></div>
     <div id="ctlGear"><b>Kolesa</b><p>Samo PC-9M: po vzletu jih dvigni, pred pristankom spusti, sicer pristaneš na trebuh.</p></div>
     <div><b>Pogled</b><p>Zunanji pogled, kabina z instrumenti in pogled ob poti. Povleci po sliki za razgled, z dvema prstoma približaj.</p></div>
+    <div><b>Avtopilot</b><p>Na kartici sledenja. Sam leti za izbranim letalom, brez izbranega drži višino, smer in hitrost. Premik palice ali plina ga izklopi.</p></div>
     <div><b>Pristanek</b><p>Leti počasi, spusti zakrilca, malo plina in tik nad stezo nežno dvigni nos. Lučke ob stezi: dve beli in dve rdeči pomenita pravilen prilet.</p></div>
   </div>
   <p class="keys">Tipkovnica: puščice ali WASD palica, Q/E smerno krmilo, R/F plin, Z/X zakrilca, G kolesa, B zavore, C pogled, [ in ] razdalja kamere, M karta, P pavza.</p>
+  <p class="keys">Igralni plošček: levi ročaj palica, desni ročaj pogled (pritisk nanj ga poravna), RT in LT plin gor in dol, LB in RB smerno krmilo, A zavore, B kolesa, X zakrilca dol, Y zakrilca gor, gumb View pogled, Menu pavza. Smerni križ: gor avtopilot, desno Sledi, levo nehaj slediti, dol Za njim. V menijih A potrdi.</p>
   <div class="row"><button class="pri" id="ctlOk">V redu</button></div>
 </div></div>
 <div class="dlg" id="dCrash"><div class="dbox"><h3>Nesreča</h3><p id="cWhy"></p><div class="row"><button class="pri" id="cRe">Poskusi znova</button><button id="cMenu">Glavni meni</button></div></div></div>
@@ -1260,9 +1264,9 @@ async function main(hot) {
     let tx, ty, tz;
     let ff = 0;
     if (Vi > 5) { _vd.copy(S.vel).multiplyScalar(1 / Vi); _ax.crossVectors(S.pv, _vd); ff = clamp(_ax.dot(_r) / dt, -1, 1); S.pv.copy(_vd); }
-    if (settings.assist) {
+    if (settings.assist || ap.on) {
       const gam = Math.asin(clamp(Vi > 1 ? S.vel.y / Vi : 0, -1, 1)), cb = Math.max(Math.cos(bank), 0.3);
-      const vsT = inp.pitch >= 0 ? inp.pitch * AC.vsUp : inp.pitch * AC.vsDn;
+      const vsT = ap.on ? ap.vs : inp.pitch >= 0 ? inp.pitch * AC.vsUp : inp.pitch * AC.vsDn;
       const vp = 1.22 * Math.sqrt((2 * AC.m * G) / (1.225 * AC.S * clmax)), vmo = AC.vne * 0.97;
       let gT = Math.asin(clamp(vsT / Math.max(Vi, 15), -0.45, 0.45));
       // envelope protection on indicated airspeed (and Mach for the jet)
@@ -1275,7 +1279,7 @@ async function main(hot) {
       tx = clamp(kp * (aT - alpha) * Math.max(stab, 0.35) + ff, -1.2, 1.2);
       // keep the tail off the runway just after lift-off
       if (AC.rotMax && S.agl < 40) { const th = Math.asin(clamp(_f.y, -1, 1)), lim = AC.rotMax + S.agl * 0.006; if (th > lim) tx = Math.min(tx, -(th - lim) * 4); }
-      tz = -clamp((inp.roll * AC.bank - bank) * kb, -AC.roll, AC.roll) * Math.max(stab, 0.4);
+      tz = -clamp(((ap.on ? ap.bank : inp.roll * AC.bank) - bank) * kb, -AC.roll, AC.roll) * Math.max(stab, 0.4);
       ty = -inp.yaw * AC.yaw * ctrl - 2.5 * beta * stab;
       S.stalled = false;
     } else {
@@ -1507,18 +1511,19 @@ async function main(hot) {
   function readKeys(dt) {
     updateTilt(dt);
     const h = (a, b) => (keys.has(a) || keys.has(b) ? 1 : 0);
-    const tp = h('arrowdown', 's') - h('arrowup', 'w'), tr = h('arrowright', 'd') - h('arrowleft', 'a'), ty = h('e', 'e') - h('q', 'q');
+    const tp = h('arrowdown', 's') - h('arrowup', 'w'), tr = h('arrowright', 'd') - h('arrowleft', 'a'), ty = h('e', 'e') - h('q', 'q') + (pad.down & PB.RB ? 1 : 0) - (pad.down & PB.LB ? 1 : 0);
     const mv = (cur, tgt) => (tgt === 0 ? cur * Math.exp(-dt * 8) : clamp(cur + Math.sign(tgt - cur) * dt * 3, -1, 1));
     kAxis.p = mv(kAxis.p, tp); kAxis.r = mv(kAxis.r, tr); kAxis.y = mv(kAxis.y, ty);
     const tu = h('r', '+') + h('pageup', '=') - h('f', '-') - h('pagedown', '_');
-    if (tu) { S.thr = clamp(S.thr + tu * dt * 0.6, 0, 1); setThrUI(); }
+    if (tu) { if (ap.on) apSet(false, 'Avtopilot izklopljen, plin upravljaš sam.'); S.thr = clamp(S.thr + tu * dt * 0.6, 0, 1); setThrUI(); }
     const inv = settings.invert ? -1 : 1;
-    const useTilt = tilt.on && stick.id === null;
-    inp.pitch = clamp(kAxis.p * inv + (useTilt ? tilt.p : expo(stick.y)) * inv, -1, 1);
-    inp.roll = clamp(kAxis.r + (useTilt ? tilt.r : expo(stick.x)), -1, 1);
+    const pP = expo(dz(pad.ly)), pR = expo(dz(pad.lx)), useTilt = tilt.on && stick.id === null && !pP && !pR;
+    inp.pitch = clamp(kAxis.p * inv + (useTilt ? tilt.p : expo(stick.y)) * inv + pP * inv, -1, 1);
+    inp.roll = clamp(kAxis.r + (useTilt ? tilt.r : expo(stick.x)) + pR, -1, 1);
     if (useTilt && tilt.live) { const R = baseEl.offsetWidth / 2 - 8; knobEl.style.transform = `translate(${tilt.r * R}px,${tilt.p * R}px)`; }
     inp.yaw = clamp(kAxis.y + expo(rudV), -1, 1);
-    inp.brake = keys.has('b') || brakeHeld;
+    inp.brake = keys.has('b') || brakeHeld || !!(pad.down & PB.A);
+    apStep(dt);
   }
   // joystick: floats to where the thumb lands
   const stickEl = $('stick'), baseEl = $('base'), knobEl = $('knob');
@@ -1579,7 +1584,7 @@ async function main(hot) {
   $('bTilt').addEventListener('click', () => tiltCal(true));
   // throttle lever
   const thrEl = $('thr'); let thrDrag = null;
-  thrEl.addEventListener('pointerdown', (e) => { thrDrag = { id: e.pointerId, y: e.clientY, t: S.thr }; thrEl.setPointerCapture(e.pointerId); e.preventDefault(); });
+  thrEl.addEventListener('pointerdown', (e) => { if (ap.on) apSet(false, 'Avtopilot izklopljen, plin upravljaš sam.'); thrDrag = { id: e.pointerId, y: e.clientY, t: S.thr }; thrEl.setPointerCapture(e.pointerId); e.preventDefault(); });
   thrEl.addEventListener('pointermove', (e) => { if (!thrDrag || e.pointerId !== thrDrag.id) return; S.thr = clamp(thrDrag.t - (e.clientY - thrDrag.y) / (thrEl.clientHeight - 40), 0, 1); setThrUI(); });
   const endThr = (e) => { if (thrDrag && e.pointerId === thrDrag.id) thrDrag = null; };
   thrEl.addEventListener('pointerup', endThr); thrEl.addEventListener('pointercancel', endThr);
@@ -1778,7 +1783,7 @@ async function main(hot) {
     if ($('mGo').dataset.m === 'tgt') { jumpBehind(); return; }
     if (!mapTarget) return;
     const hd = heading(), g = surface(mapTarget.x, mapTarget.z).h;
-    placeStart({ kind: 'air', x: mapTarget.x, z: mapTarget.z, alt: Math.max(g + 700, 900), hdg: hd, spd: 52, thr: 0.68, flaps: 0 });
+    apSet(false); placeStart({ kind: 'air', x: mapTarget.x, z: mapTarget.z, alt: Math.max(g + 700, 900), hdg: hd, spd: 52, thr: 0.68, flaps: 0 });
     $('mapOv').classList.remove('on'); state = 'fly'; last = performance.now(); toast('Letalo je prestavljeno.');
   };
   // instrument panel for the cockpit view
@@ -2217,9 +2222,9 @@ async function main(hot) {
   function tgtDist(t) { return Math.hypot(t.x + t.ex - S.pos.x, (t.ground ? 0 : t.y + t.ey) - S.pos.y, t.z + t.ez - S.pos.z); }
   function setTarget(id, quiet) {
     tgt = id && LIVE.has(id) ? id : null; const t = tgt && LIVE.get(tgt);
-    tgtEl.hidden = !t; $('bFollow').classList.toggle('on', !!t); $('bFollow').textContent = t ? 'Naslednji' : 'Sledi';
+    tgtEl.hidden = !t && !ap.on; $('bFollow').classList.toggle('on', !!t); $('bFollow').textContent = t ? 'Naslednji' : 'Sledi';
     if (t) { $('tgName').textContent = t.type ? `${t.name} · ${t.type}` : t.name; tgtCard(); if (!quiet) toast(`Slediš letalu ${t.name}`, 1800); }
-    if (!t) { mkEl.hidden = arEl.hidden = true; }
+    if (!t) { mkEl.hidden = arEl.hidden = true; tgtCard(); }
   }
   $('bFollow').addEventListener('click', () => {
     if (!settings.traffic) { toast('Najprej v nastavitvah vklopi Promet v živo.', 2600); return; }
@@ -2229,10 +2234,14 @@ async function main(hot) {
     if (tgt && i === L.length - 1) { setTarget(null); toast('Sledenje je izklopljeno.', 1600); return; }
     setTarget(L[i + 1][0]);
   });
-  $('tgX').addEventListener('click', () => setTarget(null));
+  $('tgX').addEventListener('click', () => (tgt ? setTarget(null) : apSet(false, 'Avtopilot izklopljen.')));
   $('tgGo').addEventListener('click', jumpBehind);
   function tgtCard() {
-    const t = tgt && LIVE.get(tgt); if (!t) return;
+    const t = tgt && LIVE.get(tgt);
+    if (!t) {
+      if (ap.on) { $('tgName').textContent = 'Avtopilot'; $('tgInfo').textContent = `Drži ${Math.round(ap.alt)} m, smer ${String(Math.round(THREE.MathUtils.radToDeg(ap.hdg) + D.conv + 360) % 360).padStart(3, '0')}°`; $('tgSpd').textContent = `${Math.round(ap.spd * 3.6)} km/h`; $('tgGo').hidden = true; }
+      return;
+    }
     const d = tgtDist(t), dy = (t.ground ? surface(t.x, t.z).h : t.y + t.ey) - (S.pos.y - AC.gear);
     $('tgInfo').textContent = `${fmt(d / 1000, d < 10000 ? 1 : 0)} km · ${Math.abs(dy) < 30 ? 'enaka višina' : `${dy > 0 ? 'višje' : 'nižje'} ${Math.round(Math.abs(dy))} m`}`;
     $('tgSpd').textContent = t.ground ? 'Na tleh' : `${Math.round(t.y + t.ey)} m · ${Math.round(t.sp * 3.6)} km/h (ti ${Math.round(S.vel.length() * 3.6)})`;
@@ -2265,7 +2274,113 @@ async function main(hot) {
     const slow = t.sp > vmax * 1.04, low = t.y + t.ey > top + 200;
     toast(AC.jet && slow ? `${t.name} leti s ${Math.round(t.sp * 3.6)} km/h glede na tla, verjetno z močnim vetrom v hrbet. Hitreje ne gre, zato bo počasi ušel.`
       : slow || low ? `${t.name} leti ${low ? `na ${Math.round((t.y + t.ey) / 100) * 100} m` : `s ${Math.round(t.sp * 3.6)} km/h`}, ${AC.name} tega ne zmore. Za sledenje potniškim letalom izberi Airbus A320neo.`
-      : `Si ${fmt(d / 1000, 1)} km za letalom ${t.name}. Plin je na ${Math.round(S.thr * 100)} %, za dohitevanje ga dodaj.`, 4800);
+      : ap.on ? `Si ${fmt(d / 1000, 1)} km za letalom ${t.name}. Avtopilot mu sledi.` : `Si ${fmt(d / 1000, 1)} km za letalom ${t.name}. Vklopi Avtopilot in mu bo sledil sam.`, 4800);
+    ap.i = 0;
+  }
+  // ---------------------------------------------------------------- autopilot: follows the chosen aircraft, otherwise holds height, heading and speed
+  const ap = { on: false, mode: 'hold', bank: 0, vs: 0, hdg: 0, alt: 0, spd: 0, i: 0, thrUI: -1, along: 0 };
+  const wrapPi = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  function apHold() { ap.hdg = Math.atan2(S.vel.x, -S.vel.z); ap.alt = S.pos.y; ap.spd = S.vel.length(); }
+  function apSet(on, why) {
+    if (on && !ap.on) {
+      if (state !== 'fly' || S.ground || S.crashed || S.agl < 60) { toast('Avtopilot deluje samo v zraku, vsaj 60 m nad tlemi.', 2400); return; }
+      const t = tgt && LIVE.get(tgt);
+      ap.on = true; ap.i = 0; ap.mode = t && !t.ground ? 'follow' : 'hold'; apHold();
+      toast(ap.mode === 'follow' ? `Avtopilot sledi letalu ${t.name}. Premik palice ali plina ga izklopi.` : `Avtopilot drži višino ${Math.round(S.pos.y)} m in smer. Premik palice ali plina ga izklopi.`, 3400);
+    } else if (!on && ap.on) { ap.on = false; if (why) toast(why, 2600); }
+    apUI();
+  }
+  function apUI() { $('tgAp').classList.toggle('on', ap.on); tgtEl.hidden = !tgt && !ap.on; tgtCard(); }
+  function apStep(dt) {
+    if (!ap.on) return;
+    if (S.crashed || S.ground) { apSet(false); return; }
+    if (Math.abs(inp.pitch) > 0.3 || Math.abs(inp.roll) > 0.3) { apSet(false, 'Avtopilot izklopljen, letiš sam.'); return; }
+    const t = tgt && LIVE.get(tgt), P = S.pos, y = P.y, V = Math.max(S.vel.length(), 1), rs = Math.sqrt(sigAt(y));
+    let psiD, yD, vD, vsFF = 0, ff = 0;
+    if (t && !t.ground) {
+      ap.mode = 'follow';
+      // station 450 m plus a few spans behind the target; close by, fly along its track, far behind, head for the station
+      const h = t.hdg, fx = Math.sin(h), fz = -Math.cos(h), D = 450 + t.size * 6;
+      const sx = t.x + t.ex - fx * D, sz = t.z + t.ez - fz * D, along = (sx - P.x) * fx + (sz - P.z) * fz;
+      const w = along > 0 ? clamp(1 - along / 15000, 0, 1) : 1, a = Math.max(1500, V * 12) - along * w;
+      psiD = Math.atan2(sx + fx * a - P.x, -(sz + fz * a - P.z));
+      yD = t.y + t.ey; vsFF = Math.abs(yD - y) < 300 ? t.vs : 0;
+      vD = t.sp + clamp(along * 0.02, -0.3 * t.sp, 70);
+      if (Math.hypot(sx - P.x, sz - P.z) < 3000) ff = Math.atan((t.sp * THREE.MathUtils.degToRad(t.trate)) / G);
+      ap.along = along;
+    } else {
+      if (ap.mode === 'follow') { apHold(); toast(t ? `${t.name} je na tleh. Avtopilot zdaj drži višino in smer.` : 'Avtopilot zdaj drži višino in smer.', 3000); }
+      ap.mode = 'hold'; psiD = ap.hdg; yD = ap.alt; vD = ap.spd;
+    }
+    // never lower than 300 m above the ground ahead
+    const hx = S.vel.x / V, hz = S.vel.z / V; let floor = -1e9;
+    for (const d of [0, 1200, 2800, 5000]) floor = Math.max(floor, surface(P.x + hx * d, P.z + hz * d).h);
+    yD = Math.max(yD, floor + 300);
+    const vmin = (AC.vs * 1.5) / rs, vmax = Math.min((AC.vne * (AC.jet ? 0.9 : 0.85)) / rs, AC.mmo ? (AC.mmo - 0.015) * sosAt(y) : 1e9);
+    vD = clamp(vD, vmin, vmax);
+    ap.vs = clamp((yD - y) * 0.06 + vsFF, -AC.vsDn * 0.8, AC.vsUp * 0.85);
+    const bm = Math.min(0.52, AC.bank);
+    ap.bank = clamp(wrapPi(psiD - Math.atan2(S.vel.x, -S.vel.z)) * 2.2 + ff, -bm, bm);
+    const ev = vD - V; ap.i = clamp(ap.i + ev * dt * 0.006, -0.25, 0.25);
+    // level-flight throttle, plus the power to climb (or less to descend), plus speed error
+    const sg = sigAt(y), tAv = AC.jet ? jetT(1, sg, V / sosAt(y)) : Math.min(AC.tst * sg, (AC.pw * (AC.turbo ? Math.min(1, sg * 1.3) : AC.electric ? 1 : Math.pow(sg, 1.1))) / Math.max(V, 8));
+    S.thr = clamp(thrFor(vD, y) + (AC.m * G * ap.vs) / V / Math.max(tAv, 1) + ev * 0.06 + ap.i, 0, 1);
+    if (Math.abs(S.thr - ap.thrUI) > 0.01) { ap.thrUI = S.thr; setThrUI(); }
+  }
+  $('tgAp').addEventListener('click', () => apSet(!ap.on));
+  // ---------------------------------------------------------------- game controller: through the Android app, or the browser's Gamepad API
+  const pad = { on: false, bridge: false, lx: 0, ly: 0, rx: 0, ry: 0, lt: 0, rt: 0, down: 0, hit: 0, prev: 0, lookY: 0, lookP: 0 };
+  const PB = { A: 1, B: 2, X: 4, Y: 8, LB: 16, RB: 32, SEL: 64, START: 128, L3: 256, R3: 512, UP: 1024, DOWN: 2048, LEFT: 4096, RIGHT: 8192, LT: 16384, RT: 32768 };
+  const STD = [[0, PB.A], [1, PB.B], [2, PB.X], [3, PB.Y], [4, PB.LB], [5, PB.RB], [8, PB.SEL], [9, PB.START], [10, PB.L3], [11, PB.R3], [12, PB.UP], [13, PB.DOWN], [14, PB.LEFT], [15, PB.RIGHT]];
+  window.__padOn = () => { pad.bridge = true; };
+  const dz = (v, d = 0.15) => (Math.abs(v) < d ? 0 : (v - Math.sign(v) * d) / (1 - d));
+  function padPoll() {
+    let ok = false, down = 0, hit = 0;
+    if (pad.bridge && window.AndroidPad) {
+      const a = String(window.AndroidPad.read()).split(',').map(Number);
+      [pad.lx, pad.ly, pad.rx, pad.ry, pad.lt, pad.rt] = a.map((v) => v || 0); down = a[8] | 0; hit = a[9] | 0;
+      if (a[6] < -0.5) down |= PB.LEFT; if (a[6] > 0.5) down |= PB.RIGHT; if (a[7] < -0.5) down |= PB.UP; if (a[7] > 0.5) down |= PB.DOWN;
+      ok = true;
+    } else if (navigator.getGamepads) {
+      for (const g of navigator.getGamepads()) {
+        if (!g || !g.connected || g.mapping !== 'standard') continue;
+        const ax = g.axes, bt = g.buttons;
+        pad.lx = ax[0] || 0; pad.ly = ax[1] || 0; pad.rx = ax[2] || 0; pad.ry = ax[3] || 0; pad.lt = bt[6] ? bt[6].value : 0; pad.rt = bt[7] ? bt[7].value : 0;
+        for (const [i, b] of STD) if (bt[i] && bt[i].pressed) down |= b;
+        ok = true; break;
+      }
+    }
+    if (!ok) { pad.hit = 0; return; }
+    pad.hit = hit | (down & ~pad.prev); pad.prev = pad.down = down;
+    if (!pad.on && (pad.hit || Math.abs(pad.lx) + Math.abs(pad.ly) + pad.rt + pad.lt > 0.6)) { pad.on = true; toast('Igralni plošček je povezan. Razpored tipk je v meniju Kontrole.', 3600); }
+  }
+  function padFrame(dt) {
+    padPoll(); if (!pad.on) return;
+    const h = pad.hit;
+    if ($('dCtl').classList.contains('on')) { if (h & (PB.A | PB.B | PB.START)) $('ctlOk').click(); return; }
+    if (state === 'menu') { if (h & (PB.A | PB.START)) begin(); return; }
+    if (state === 'pause') { if (h & (PB.A | PB.B | PB.START)) resume(); return; }
+    if (state === 'crash') { if (h & (PB.A | PB.START)) restart(); return; }
+    if (state === 'map') { if (h & (PB.B | PB.SEL | PB.START)) $('mClose').click(); else if (h & PB.A && !$('mGo').disabled) $('mGo').click(); return; }
+    if (state !== 'fly') return;
+    if (h & PB.START) { pause(); return; }
+    if (h & PB.B) toggleGear();
+    if (h & PB.X) flapStep(1);
+    if (h & PB.Y) flapStep(-1);
+    if (h & PB.SEL) setView((view + 1) % 3);
+    if (h & PB.UP) apSet(!ap.on);
+    if (h & PB.RIGHT) $('bFollow').click();
+    if (h & PB.LEFT && tgt) setTarget(null);
+    if (h & PB.DOWN) { if (tgt) jumpBehind(); else toast('Najprej izberi letalo: smerni križ desno.', 2200); }
+    if (h & PB.R3) { cam.yaw = 0; cam.pitch = 0.1; cam.cyaw = 0; cam.cpitch = 0; cam.dist = AC.cam; pad.lookY = pad.lookP = 0; }
+    // throttle on the triggers: hold to move it
+    const tu = pad.rt - pad.lt + (pad.down & PB.RT ? 1 : 0) - (pad.down & PB.LT ? 1 : 0);
+    if (Math.abs(tu) > 0.06) { if (ap.on) apSet(false, 'Avtopilot izklopljen, plin upravljaš sam.'); S.thr = clamp(S.thr + tu * dt * 0.5, 0, 1); setThrUI(); }
+    // look around with the right stick; it springs back to straight ahead
+    const k = 1 - Math.exp(-dt * 8), ny = pad.lookY + (dz(pad.rx) * 2.4 - pad.lookY) * k, np = pad.lookP + (dz(pad.ry) * 0.8 - pad.lookP) * k;
+    if (view === 1) { cam.cyaw = clamp(cam.cyaw - (ny - pad.lookY), -2.6, 2.6); cam.cpitch = clamp(cam.cpitch - (np - pad.lookP), -1, 1); }
+    else if (view === 0) { cam.yaw -= ny - pad.lookY; cam.pitch = clamp(cam.pitch + (np - pad.lookP), -0.35, 1.3); }
+    pad.lookY = ny; pad.lookP = np;
   }
   const optSync = () => {
     $('oAssist').checked = settings.assist; $('oInvert').checked = settings.invert; $('oSound').checked = settings.sound; $('oLabels').checked = settings.labels; $('oTraffic').checked = settings.traffic; $('oTilt').checked = settings.tilt; $('oTurb').checked = settings.turb;
@@ -2285,8 +2400,8 @@ async function main(hot) {
   $('go').onclick = begin;
   function pause() { if (state !== 'fly') return; state = 'pause'; $('pInfo').textContent = `${Math.round(S.vel.length() * 3.6)} km/h · ${Math.round(S.pos.y)} m n. m.`; $('dPause').classList.add('on'); }
   function resume() { $('dPause').classList.remove('on'); state = 'fly'; last = performance.now(); }
-  function toMenu() { for (const d of ['dPause', 'dCrash']) $(d).classList.remove('on'); document.body.classList.remove('fly'); state = 'menu'; placeStart(curStart); $('menu').classList.remove('hide'); }
-  function restart() { for (const d of ['dPause', 'dCrash']) $(d).classList.remove('on'); placeStart(curStart); state = 'fly'; last = performance.now(); setView(view); }
+  function toMenu() { apSet(false); for (const d of ['dPause', 'dCrash']) $(d).classList.remove('on'); document.body.classList.remove('fly'); state = 'menu'; placeStart(curStart); $('menu').classList.remove('hide'); }
+  function restart() { apSet(false); for (const d of ['dPause', 'dCrash']) $(d).classList.remove('on'); placeStart(curStart); state = 'fly'; last = performance.now(); setView(view); }
   $('pTilt').onclick = () => { settings.tilt = !settings.tilt; saveSettings(); optSync(); tiltEnable().then(() => tiltCal()); };
   $('pRes').onclick = resume; $('pRe').onclick = restart; $('pMenu').onclick = toMenu; $('cRe').onclick = restart; $('cMenu').onclick = toMenu;
   const openCtl = () => { $('ctlGear').hidden = !PLANES.some((p) => p.retract); $('dCtl').classList.add('on'); };
@@ -2310,7 +2425,7 @@ async function main(hot) {
     if (AC.electric && hot.bat != null) S.bat = hot.bat;
     setView(hot.view || 0); setThrUI(); setFlapUI(); setGearUI(); primeTerrain(S.pos);
   }
-  window.__sim = { tilt, onMotion, LIVE, trIngest, trClear, cam, mapXY: (x, z) => mapFit && [(mapFit.ox + ((x - X0) / CELL) * mapFit.s) / mapFit.dpr, (mapFit.oy + ((z - Z0) / CELL) * mapFit.s) / mapFit.dpr], get rig() { return rig; }, geo, setTarget, jumpBehind, myTrail, get tgt() { return tgt; }, S, inp, settings, get state() { return state; }, get AC() { return AC; }, begin, selectStart, selectPlane, setView, placeStart, STARTS, PLANES, surface, groundH, step, RW, renderer, camera, openMap, toggleGear, drawn: () => drawn.length, nodes: () => nodes.size };
+  window.__sim = { ap, apStep, apSet, pad, padPoll, tilt, onMotion, LIVE, trIngest, trClear, cam, mapXY: (x, z) => mapFit && [(mapFit.ox + ((x - X0) / CELL) * mapFit.s) / mapFit.dpr, (mapFit.oy + ((z - Z0) / CELL) * mapFit.s) / mapFit.dpr], get rig() { return rig; }, geo, setTarget, jumpBehind, myTrail, get tgt() { return tgt; }, S, inp, settings, get state() { return state; }, get AC() { return AC; }, begin, selectStart, selectPlane, setView, placeStart, STARTS, PLANES, surface, groundH, step, RW, renderer, camera, openMap, toggleGear, drawn: () => drawn.length, nodes: () => nodes.size };
   setLoad('Pripravljeno', 1);
   $('load').classList.add('hide');
   if (state === 'menu') $('menu').classList.remove('hide');
@@ -2319,6 +2434,7 @@ async function main(hot) {
   function frame(now) {
     requestAnimationFrame(frame);
     const dt = Math.min((now - last) / 1000, 0.05); last = now;
+    padFrame(dt);
     if (state === 'fly') {
       readKeys(dt);
       acc += dt; let n = 0;
