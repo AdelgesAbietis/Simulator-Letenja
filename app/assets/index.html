@@ -47,6 +47,20 @@ body.fly #hud{display:block}
 @keyframes blink{50%{opacity:.55}}
 #toast{position:absolute;left:50%;top:30%;transform:translate(-50%,-50%);width:max-content;max-width:min(460px,84vw);text-align:center;padding:12px 18px;border-radius:14px;background:var(--glass);border:1px solid var(--line);font:600 18px/1.3 'Barlow Semi Condensed',sans-serif;opacity:0;transition:opacity .4s}
 #toast.on{opacity:1}
+#tgt{position:absolute;left:max(10px,env(safe-area-inset-left));top:calc(max(10px,env(safe-area-inset-top)) + 104px);display:flex;align-items:center;gap:8px;padding:6px 6px 6px 11px;border-radius:14px;background:var(--glass);border:1px solid rgba(255,201,60,.55);font-family:'Barlow Semi Condensed',sans-serif;max-width:min(330px,46vw)}
+#tgt[hidden]{display:none}
+#tgt .tx{min-width:0}
+#tgName{display:block;font:700 17px/1.1 'Barlow Semi Condensed',sans-serif;color:var(--acc);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#tgInfo,#tgSpd{display:block;font-size:13.5px;line-height:1.2;color:var(--ink);white-space:nowrap;font-variant-numeric:tabular-nums}
+#tgSpd{color:var(--mute)}
+#tgt .b{height:38px;padding:0 10px;font-size:14px}
+#tgX{min-width:38px;padding:0}
+#bFollow.on{border-color:var(--acc)}
+#tgMk{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none}
+#tgMk i{position:absolute;left:-17px;top:-17px;width:34px;height:34px;border:2.5px solid var(--acc);border-radius:9px;box-shadow:0 0 0 1px rgba(0,0,0,.35)}
+#tgMk b{position:absolute;left:-40px;width:80px;top:20px;text-align:center;font:700 14px 'Barlow Semi Condensed',sans-serif;color:var(--acc);text-shadow:0 1px 3px rgba(0,0,0,.8)}
+#tgArr{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none}
+#tgArr i{position:absolute;left:-26px;top:-13px;border-left:26px solid var(--acc);border-top:13px solid transparent;border-bottom:13px solid transparent;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
 #mmw{position:absolute;right:max(10px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));display:flex;flex-direction:column;align-items:flex-end;gap:8px}
 #mm{width:128px;height:128px;border-radius:50%;border:2px solid rgba(255,255,255,.6);box-shadow:0 2px 10px rgba(0,0,0,.25);cursor:pointer;pointer-events:auto}
 .btns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:250px}
@@ -75,8 +89,8 @@ body.coaching .coach{display:block}
 #coStick{left:max(26px,env(safe-area-inset-left));bottom:calc(max(26px,env(safe-area-inset-bottom)) + 146px)}
 #coThr{right:max(16px,env(safe-area-inset-right));bottom:calc(max(20px,env(safe-area-inset-bottom)) + min(210px,40vh) + 8px)}
 @media (max-aspect-ratio:4/5){#rud{bottom:calc(max(20px,env(safe-area-inset-bottom)) + 178px);width:min(240px,46vw)}#bBrake{bottom:calc(max(20px,env(safe-area-inset-bottom)) + 254px)}}
-@media (max-width:560px){#read{gap:2px 10px;padding:6px 9px}.r b{font-size:19px}.r span{font-size:12px}#mm{width:100px;height:100px}.btns{display:grid;grid-template-columns:repeat(2,auto);max-width:none}.b{padding:0 9px;font-size:14px}#toast{top:42%}}
-@media (max-height:500px){#mmw{flex-direction:row-reverse;align-items:flex-start}#mm{width:96px;height:96px}.btns{display:grid;grid-template-columns:repeat(2,auto);max-width:none}#read{gap:2px 10px;padding:6px 9px}.r b{font-size:19px}.r span{font-size:12px}#toast{top:46%}}
+@media (max-width:560px){#read{gap:2px 10px;padding:6px 9px}.r b{font-size:19px}.r span{font-size:12px}#tgt{top:calc(max(10px,env(safe-area-inset-top)) + 86px)}#mm{width:100px;height:100px}.btns{display:grid;grid-template-columns:repeat(2,auto);max-width:none}.b{padding:0 9px;font-size:14px}#toast{top:42%}}
+@media (max-height:500px){#mmw{flex-direction:row-reverse;align-items:flex-start}#mm{width:96px;height:96px}.btns{display:grid;grid-template-columns:repeat(2,auto);max-width:none}#read{gap:2px 10px;padding:6px 9px}#tgt{top:calc(max(10px,env(safe-area-inset-top)) + 86px)}.r b{font-size:19px}.r span{font-size:12px}#toast{top:46%}}
 </style>
 <div id="hud">
   <div id="read">
@@ -87,6 +101,9 @@ body.coaching .coach{display:block}
     <div class="r"><b id="vHdg">0</b><span>Smer °</span></div>
     <div class="r"><b id="vAgl">0</b><span>Nad tlemi m</span></div>
   </div>
+  <div id="tgMk" hidden><i></i><b id="tgMkD"></b></div>
+  <div id="tgArr" hidden><i></i></div>
+  <div id="tgt" hidden><div class="tx"><b id="tgName"></b><span id="tgInfo"></span><span id="tgSpd"></span></div><button class="b" id="tgGo">Za njim</button><button class="b" id="tgX" aria-label="Nehaj slediti">✕</button></div>
   <div id="warn"></div>
   <div id="toast"></div>
   <div id="mmw">
@@ -96,6 +113,7 @@ body.coaching .coach{display:block}
       <button class="b" id="bGear" hidden>Kolesa ↓</button>
       <button class="b" id="bCam">Pogled</button>
       <button class="b" id="bMap">Karta</button>
+      <button class="b" id="bFollow">Sledi</button>
       <button class="b" id="bTilt">Sredina</button>
       <button class="b" id="bPause">Pavza</button>
     </div>
@@ -120,6 +138,7 @@ body.coaching .coach{display:block}
 .st b{display:block;font:600 17px/1.2 'Barlow Semi Condensed',sans-serif}
 .st span{font-size:13px;color:var(--mute)}
 .st.sel{border-color:var(--acc);background:rgba(255,201,60,.17)}
+.st[hidden]{display:none}
 .pl i{display:block;margin-top:3px;font:600 14px 'Barlow Semi Condensed',sans-serif;font-style:normal;color:var(--acc)}
 .gorow{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:8px}
 .go.sec{background:rgba(255,255,255,.1);color:var(--ink);border:1px solid var(--line)}
@@ -151,6 +170,7 @@ body.coaching .coach{display:block}
     <label class="tg"><input type="checkbox" id="oSound"><b>Zvok motorja</b></label>
     <label class="tg"><input type="checkbox" id="oLabels"><b>Imena krajev, vrhov in letališč</b></label>
     <label class="tg"><input type="checkbox" id="oTilt"><b>Upravljanje z nagibanjem telefona</b><small>Telefon drži kot volan. Nagni levo ali desno za zavoj, zgornji rob proti sebi za vzpon, stran od sebe za spust. Gumb Sredina ponastavi lego, v kateri letalo leti naravnost. Palica na zaslonu deluje še naprej.</small></label>
+    <label class="tg"><input type="checkbox" id="oTurb"><b>Turbulenca</b><small>Rahlo premetavanje v zraku, močnejše nizko nad hribi. Lahka letala ga čutijo bolj kot potniško.</small></label>
     <label class="tg"><input type="checkbox" id="oTraffic"><b>Promet v živo</b><small>Prava letala, ki so ta trenutek v zraku nad Slovenijo (ADS-B, airplanes.live in adsb.lol). Potrebuje internet.</small></label>
     <div class="gorow"><button class="go" id="go">Vzleti</button><button class="go sec" id="mCtl">Kontrole</button></div>
     <p class="note">Relief: DEM Slovenije 200 m (geocompx/tmapdata), steze: OurAirports, obala in reke: Natural Earth. Pokrajina onkraj meje je približna.</p>
@@ -230,7 +250,7 @@ const isTouch = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoi
 if (isTouch) document.body.classList.add('touch');
 const setLoad = (t, f) => { $('loadTxt').textContent = t; if (f != null) $('loadBar').style.width = Math.round(f * 100) + '%'; };
 const fail = (m) => { setLoad(m); $('load').classList.add('err'); };
-const settings = { assist: true, invert: false, sound: true, labels: true, traffic: true, tilt: isTouch, start: 'LJBL:32', plane: 'c172', coached: false };
+const settings = { assist: true, invert: false, sound: true, labels: true, traffic: true, turb: true, tilt: isTouch, start: 'LJBL:32', plane: 'c172', coached: false };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('cessna-si') || '{}')); } catch (e) {}
 const saveSettings = () => { try { localStorage.setItem('cessna-si', JSON.stringify(settings)); } catch (e) {} };
 
@@ -987,38 +1007,143 @@ async function main(hot) {
     return R;
   }
 
+  // ---------------------------------------------------------------- jet kit: smooth tubes shared by the airliner and the live traffic
+  function prof(st, z) {
+    // stations [z, half width, half height, centre y]; linear in between
+    if (z <= st[0][0]) return [z, st[0][1], st[0][2], st[0][3]];
+    for (let i = 1; i < st.length; i++) if (z <= st[i][0]) { const a = st[i - 1], b = st[i], t = (z - a[0]) / (b[0] - a[0]); return [z, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t]; }
+    const l = st[st.length - 1]; return [z, l[1], l[2], l[3]];
+  }
+  const sampleSt = (st, z0, z1, n) => Array.from({ length: n + 1 }, (_, i) => prof(st, z0 + ((z1 - z0) * i) / n));
+  function tubeGeo(st, seg = 16, a0 = -Math.PI / 2, a1 = Math.PI * 1.5, grow = 0, cfn = null) {
+    const pos = [], uv = [], col = [], idx = [], n = st.length, c = new THREE.Color();
+    for (let i = 0; i < n; i++) {
+      const [z, rw, rh, cy] = st[i];
+      for (let j = 0; j <= seg; j++) {
+        const a = a0 + ((a1 - a0) * j) / seg;
+        pos.push(Math.cos(a) * (rw + grow), cy + Math.sin(a) * (rh + grow), z); uv.push(i / (n - 1), j / seg);
+        if (cfn) { c.setHex(cfn(a, z)); col.push(c.r, c.g, c.b); }
+      }
+    }
+    for (let i = 0; i < n - 1; i++) for (let j = 0; j < seg; j++) { const a = i * (seg + 1) + j, b = a + seg + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    if (cfn) g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.setIndex(idx); g.computeVertexNormals(); return g;
+  }
+  const nacGeo = (r, len) => tubeGeo([[0, r * 0.84, r * 0.84, 0], [len * 0.1, r, r, 0], [len * 0.62, r * 0.96, r * 0.96, 0], [len, r * 0.6, r * 0.6, 0]], 14);
+  const finSlab = (zr0, zr1, y0, zt0, zt1, y1, t, mat) => hexa([P(-t, y0, zr0), P(t, y0, zr0), P(t, y0, zr1), P(-t, y0, zr1), P(-t * 0.6, y1, zt0), P(t * 0.6, y1, zt0), P(t * 0.6, y1, zt1), P(-t * 0.6, y1, zt1)], mat);
+  // Airbus A320neo: low swept wing with sharklets, two underwing turbofans, conventional tail
+  function buildAirliner() {
+    const R = newRig(), add = R.add;
+    const FUS = [[-18.9, 0.04, 0.04, -0.4], [-18.65, 0.62, 0.6, -0.36], [-18.1, 1.08, 1.08, -0.27], [-17.2, 1.5, 1.52, -0.14], [-16.0, 1.82, 1.86, -0.04], [-14.6, 1.97, 1.98, 0], [8.2, 1.97, 1.98, 0], [11.6, 1.78, 1.8, 0.2], [14.6, 1.3, 1.3, 0.62], [17.0, 0.7, 0.7, 1.08], [18.75, 0.16, 0.22, 1.42]];
+    add(new THREE.Mesh(tubeGeo(FUS, 28), M.white));
+    add(new THREE.Mesh(tubeGeo(sampleSt(FUS, -14.6, 8.2, 2), 10, -Math.PI * 0.8, -Math.PI * 0.2, 0.01), M.gL), R.ext, false);
+    for (const [a0, a1, m] of [[-0.14, -0.07, M.blue], [-0.06, -0.035, M.gold], [Math.PI + 0.07, Math.PI + 0.14, M.blue], [Math.PI + 0.035, Math.PI + 0.06, M.gold]]) add(new THREE.Mesh(tubeGeo(sampleSt(FUS, -15.4, 11.2, 8), 2, a0, a1, 0.014), m), R.ext, false);
+    // cabin windows: one band per side with a repeating window texture
+    const wcv = document.createElement('canvas'); wcv.width = 64; wcv.height = 32; const wg = wcv.getContext('2d'); wg.fillStyle = '#1a2430';
+    if (wg.roundRect) { wg.beginPath(); wg.roundRect(22, 3, 20, 26, 9); wg.fill(); } else wg.fillRect(22, 3, 20, 26);
+    const wtx = new THREE.CanvasTexture(wcv); wtx.colorSpace = THREE.SRGBColorSpace; wtx.wrapS = THREE.RepeatWrapping; wtx.repeat.set(44, 1); wtx.anisotropy = 4;
+    const wmat = new THREE.MeshLambertMaterial({ map: wtx, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+    for (const [a0, a1] of [[0.19, 0.36], [Math.PI - 0.36, Math.PI - 0.19]]) R.hide.push(add(new THREE.Mesh(tubeGeo(sampleSt(FUS, -13.2, 10.2, 1), 2, a0, a1, 0.012), wmat), R.ext, false));
+    // cockpit glazing
+    R.hide.push(add(new THREE.Mesh(tubeGeo(sampleSt(FUS, -17.6, -16.7, 3), 10, 0.52, Math.PI - 0.52, 0.014), M.glass), R.ext, false));
+    for (const [a0, a1] of [[0.2, 0.62], [Math.PI - 0.62, Math.PI - 0.2]]) R.hide.push(add(new THREE.Mesh(tubeGeo(sampleSt(FUS, -16.7, -15.5, 3), 4, a0, a1, 0.014), M.glass), R.ext, false));
+    // wings
+    const wr = { le: -4.1, te: 2.2, y: -1.25, t: 0.62 }, wt = { le: 3.96, te: 5.46, y: 0.13, t: 0.18 };
+    const teZ = (x) => 2.2 + (x - 1.6) * 0.2063, wY = (x) => -1.25 + (x - 1.6) * 0.0873;
+    for (const sx of [-1, 1]) {
+      add(panel(sx * 1.6, sx * 17.4, wr, wt, M.white));
+      add(hexa([P(sx * 17.3, 0.12, 3.96), P(sx * 17.48, 0.12, 3.96), P(sx * 17.48, 0.12, 5.46), P(sx * 17.3, 0.12, 5.46), P(sx * 17.82, 2.45, 5.0), P(sx * 17.92, 2.45, 5.0), P(sx * 17.92, 2.45, 5.8), P(sx * 17.82, 2.45, 5.8)], M.blue));
+      // engine, pylon, intake and exhaust
+      const ex = sx * 5.75, nac = new THREE.Mesh(nacGeo(1.05, 4.9), M.white); nac.position.set(ex, -2.2, -7.3); add(nac);
+      const lip = new THREE.Mesh(new THREE.TorusGeometry(0.95, 0.1, 6, 18), M.gL); lip.position.set(ex, -2.2, -7.28); add(lip, R.ext, false);
+      const fan = new THREE.Mesh(new THREE.CircleGeometry(0.9, 18), M.dark); fan.rotation.y = Math.PI; fan.position.set(ex, -2.2, -7.05); add(fan, R.ext, false);
+      const spin = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.55, 12), M.anth); spin.rotation.x = -Math.PI / 2; spin.position.set(ex, -2.2, -7.2); add(spin, R.ext, false);
+      const plug = new THREE.Mesh(new THREE.ConeGeometry(0.42, 1.0, 12), M.anth); plug.rotation.x = Math.PI / 2; plug.position.set(ex, -2.2, -2.0); add(plug, R.ext, false);
+      add(box(0.36, 0.85, 4.8, M.white, ex, -1.15, -3.9));
+      // ailerons and flaps swing about the swept hinge line
+      const ai = R.pivot(sx * 14.0, wY(14) + 0.12, teZ(14) - 0.55, sx * 0.087); ai.rotation.y = -sx * 0.2034; add(box(3.6, 0.1, 0.55, M.white, 0, 0, 0.275), ai);
+      const fl = R.pivot(sx * 7.0, wY(7) + 0.06, teZ(7) - 1.2, sx * 0.087); fl.rotation.y = -sx * 0.2034; add(box(9.0, 0.12, 1.2, M.gL, 0, 0, 0.6), fl);
+      if (sx < 0) { R.ailL = ai; R.flapL = fl; } else { R.ailR = ai; R.flapR = fl; }
+      // horizontal tail
+      add(panel(0, sx * 6.2, { le: 13.4, te: 16.9, y: 0.95, t: 0.26 }, { le: 16.6, te: 17.9, y: 1.6, t: 0.08 }, M.white));
+    }
+    // fin with a gold tip
+    add(finSlab(11.4, 17.6, 1.5, 15.2, 18.0, 7.2, 0.17, M.blue));
+    add(finSlab(15.2, 18.0, 7.2, 15.9, 18.3, 8.05, 0.1, M.gold));
+    R.elev = R.pivot(0, 1.05, 16.75); add(box(8.6, 0.09, 0.7, M.white, 0, 0, 0.35), R.elev);
+    R.rud = R.pivot(0, 4.4, 17.4); add(box(0.14, 5.4, 0.85, M.blue, 0, 0, 0.42), R.rud);
+    // landing gear: main legs fold inward, nose leg folds forward
+    R.gear = { main: [], nose: null };
+    for (const sx of [-1, 1]) {
+      const g = R.pivot(sx * 3.8, -1.55, 1.6);
+      add(box(0.3, 1.6, 0.3, M.gL, 0, -0.8, 0), g);
+      for (const o of [-0.42, 0.42]) add(wheel(0.57, 0.38, o, -1.58, 0), g);
+      g.userData.sx = sx; R.gear.main.push(g);
+    }
+    R.gear.nose = R.pivot(0, -1.6, -13.9);
+    add(box(0.22, 1.6, 0.22, M.gL, 0, -0.8, 0), R.gear.nose);
+    for (const o of [-0.2, 0.2]) add(wheel(0.38, 0.24, o, -1.72, 0), R.gear.nose);
+    // lights and registration
+    R.ext.add(box(0.22, 0.2, 0.3, lightM(0xff2a2a), -17.45, 0.16, 4.3), box(0.22, 0.2, 0.3, lightM(0x22ff66), 17.45, 0.16, 4.3));
+    R.beacon = box(0.4, 0.2, 0.4, lightM(0xff1a10), 0, 2.02, -1.0); R.ext.add(R.beacon);
+    addReg(R, 'S5-SLO', '#1d3f8f', 1.96, -0.42, 6.0, 3.4, 0);
+    // flight deck
+    addPanel(R, 1.5, 0.44, 0.33, -16.95);
+    add(box(2.0, 0.07, 0.45, M.panel, 0, 0.58, -17.05), R.cockpit, false);
+    add(box(3.3, 1.45, 3.5, M.inner, 0, -0.37, -15.6), R.cockpit, false);
+    const roof = new THREE.Mesh(new THREE.PlaneGeometry(3.0, 3.4), M.panel); roof.rotation.x = Math.PI / 2; roof.position.set(0, 1.42, -15.7); R.cockpit.add(roof);
+    add(rod(P(0, 0.6, -17.55), P(0, 1.38, -17.0), [0.07, 0.07], M.panel), R.cockpit, false);
+    for (const sx of [-1, 1]) {
+      add(rod(P(sx * 1.22, 0.55, -16.85), P(sx * 0.9, 1.42, -16.55), [0.08, 0.08], M.panel), R.cockpit, false);
+      add(rod(P(sx * 1.62, 0.45, -16.05), P(sx * 1.25, 1.42, -15.85), [0.08, 0.08], M.panel), R.cockpit, false);
+      add(box(0.06, 0.24, 0.06, M.dark, sx * 0.72, 0.18, -16.2), R.cockpit, false);
+    }
+    add(box(0.42, 0.12, 0.5, M.panel, 0, 0.12, -16.35), R.cockpit, false);
+    return R;
+  }
+
   // ---------------------------------------------------------------- aircraft data and flight model
   const G = 9.81, STEP = 1 / 120;
-  const PTW = ['Krilo je zadelo tla.', 'Krilo je zadelo tla.', 'Nos letala je zadel tla.', 'Rep je zadel oviro.'];
+  const PTW = ['Krilo je zadelo tla.', 'Krilo je zadelo tla.', 'Nos letala je zadel tla.', 'Rep je zadel oviro.', 'Motor je zadel tla.', 'Motor je zadel tla.', 'Rep je zadel oviro.'];
   const PLANES = [
     { id: 'c172', name: 'Cessna 172 Skyhawk', note: 'Šolsko letalo z visokim krilom. Mirno in prizanesljivo.', stat: 'do 225 km/h', build: buildCessna,
-      m: 1050, S: 16.2, cl0: 0.3, cla: 4.9, clmax: 1.55, cd0: 0.03, k: 0.055, tst: 2300, pw: 83000, gear: 1.25,
+      m: 1050, S: 16.2, span: 11, cl0: 0.3, cla: 4.9, clmax: 1.55, cd0: 0.03, k: 0.055, tst: 2300, pw: 83000, gear: 1.25,
       flaps: [0, 10, 20, 30], fcl: [0, 0.25, 0.45, 0.6], fcm: [0, 0.2, 0.4, 0.5], fcd: [0, 0.008, 0.02, 0.04],
       roll: 1.3, pitch: 1.1, yaw: 0.55, bank: 0.96, vsUp: 7, vsDn: 9, vne: 84, cam: 17, eye: [-0.27, 0.56, -0.62], snd: 'piston',
       pts: [[-5.5, 0.95, 0.8], [5.5, 0.95, 0.8], [0, -0.1, 3.4], [0, 1.9, -4.5]],
       asi: 200, arcs: [[40, 85, '#f4f4f4'], [48, 129, '#3cc45a'], [129, 163, '#f0c330']], g6: { lab: 'RPM', max: 3500, arcs: [[2100, 2700, '#3cc45a'], [2700, 2760, '#e33']], v: 'rpm' } },
     { id: 'virus', name: 'Pipistrel Virus SW 121', note: 'Slovensko letalo iz Ajdovščine. Lahko, hitro in odlično jadra.', stat: 'do 270 km/h', build: () => buildVirus(false),
-      m: 580, S: 9.51, cl0: 0.35, cla: 5.39, clmax: 1.56, cd0: 0.02, k: 0.031, tst: 1600, pw: 50000, gear: 1.0,
+      m: 580, S: 9.51, span: 10.7, cl0: 0.35, cla: 5.39, clmax: 1.56, cd0: 0.02, k: 0.031, tst: 1600, pw: 50000, gear: 1.0,
       flaps: [0, 10, 20], fcl: [0, 0.2, 0.38], fcm: [0, 0.2, 0.42], fcd: [0, 0.006, 0.018],
       roll: 1.5, pitch: 1.2, yaw: 0.6, bank: 0.96, vsUp: 6.5, vsDn: 9, vne: 84, cam: 14, eye: [-0.26, 0.4, -0.38], snd: 'rotax',
       pts: [[-5.35, 0.72, 0.45], [5.35, 0.72, 0.45], [0, -0.1, 2.45], [0, 1.5, -3.8]],
       asi: 200, arcs: [[47, 81, '#f4f4f4'], [53, 120, '#3cc45a'], [120, 163, '#f0c330']], g6: { lab: 'RPM', max: 6000, arcs: [[1400, 5500, '#3cc45a'], [5500, 5800, '#e33']], v: 'rpm' } },
     { id: 'velis', name: 'Pipistrel Velis Electro', note: 'Električna različica Virusa. Skoraj tiha, baterija zdrži okoli 40 minut.', stat: 'do 180 km/h', build: () => buildVirus(true), electric: true, pmax: 57.6, bat: 24.8,
-      m: 600, S: 9.51, cl0: 0.35, cla: 5.39, clmax: 1.47, cd0: 0.04, k: 0.031, tst: 1500, pw: 34000, gear: 1.0,
+      m: 600, S: 9.51, span: 10.7, cl0: 0.35, cla: 5.39, clmax: 1.47, cd0: 0.04, k: 0.031, tst: 1500, pw: 34000, gear: 1.0,
       flaps: [0, 10, 20], fcl: [0, 0.2, 0.38], fcm: [0, 0.2, 0.41], fcd: [0, 0.006, 0.018],
       roll: 1.4, pitch: 1.15, yaw: 0.6, bank: 0.96, vsUp: 5, vsDn: 8, vne: 55.6, cam: 14, eye: [-0.26, 0.4, -0.38], snd: 'electric',
       pts: [[-5.35, 0.72, 0.45], [5.35, 0.72, 0.45], [0, -0.1, 2.45], [0, 1.5, -3.8]],
       asi: 160, arcs: [[45, 65, '#f4f4f4'], [51, 90, '#3cc45a'], [90, 108, '#f0c330']], g6: { lab: 'kW', max: 70, arcs: [[0, 49, '#3cc45a'], [49, 57.6, '#f0c330']], v: 'kw' } },
     { id: 'pc9', name: 'Pilatus PC-9M Hudournik', note: 'Turbopropelersko šolsko letalo Slovenske vojske. Uvlačljiva kolesa in akrobacije.', stat: 'do 500 km/h', build: buildPC9, retract: true, turbo: true,
-      m: 2250, S: 16.29, cl0: 0.15, cla: 4.77, clmax: 1.41, cd0: 0.021, gearCd: 0.018, k: 0.063, tst: 11000, pw: 580000, gear: 1.45, belly: 0.62,
+      m: 2250, S: 16.29, span: 10.1, cl0: 0.15, cla: 4.77, clmax: 1.41, cd0: 0.021, gearCd: 0.018, k: 0.063, tst: 11000, pw: 580000, gear: 1.45, belly: 0.62,
       flaps: [0, 23, 50], fcl: [0, 0.2, 0.4], fcm: [0, 0.18, 0.35], fcd: [0, 0.012, 0.035],
       roll: 2.8, pitch: 1.6, yaw: 0.7, bank: 1.31, vsUp: 18, vsDn: 20, vne: 165, cam: 22, eye: [0, 0.82, -1.35], cpitch: -0.25, snd: 'turbo',
       pts: [[-5.06, 0.06, 0.12], [5.06, 0.06, 0.12], [0, -0.1, 4.9], [0, 2.1, -5.0]],
       asi: 350, arcs: [[69, 150, '#f4f4f4'], [77, 270, '#3cc45a'], [270, 320, '#f0c330']], g6: { lab: 'TRQ %', max: 120, arcs: [[0, 100, '#3cc45a'], [100, 104, '#e33']], v: 'trq' } },
+    { id: 'a320', name: 'Airbus A320neo', note: 'Potniško letalo z dvema reaktivnima motorjema. Dovolj hitro, da dohitiš in spremljaš prava letala na nebu.', stat: 'do 870 km/h', build: buildAirliner, retract: true, jet: true,
+      m: 64000, S: 122.6, span: 35.8, cl0: 0.25, cla: 4.9, clmax: 1.45, cd0: 0.022, gearCd: 0.016, k: 0.039, tst: 240000, pw: 0, gear: 3.7, belly: 2.05,
+      flaps: [0, 10, 15, 20, 40], fcl: [0, 0.3, 0.55, 0.75, 1.05], fcm: [0, 0.4, 0.7, 0.9, 1.25], fcd: [0, 0.008, 0.018, 0.03, 0.07], toFlap: 1, appFlap: 4, vfe: [999, 110, 103, 95, 91],
+      roll: 0.45, pitch: 0.32, yaw: 0.22, bank: 0.62, vsUp: 15, vsDn: 18, vne: 180, mmo: 0.82, cam: 62, eye: [-0.55, 0.75, -16.0], cpitch: -0.1, snd: 'jet', resp: [3.2, 2.2, 3.4], rotMax: 0.17, tdVs: 3.4, tdBank: 0.2,
+      pts: [[-17.9, 0.2, -5.4], [17.9, 0.2, -5.4], [0, -1.5, 17.6], [0, -0.2, -16.5], [-5.75, -2.74, 5.0], [5.75, -2.74, 5.0], [0, 8.0, -17.5]],
+      ptw: ['Krilo je zadelo tla.', 'Krilo je zadelo tla.', 'Nos letala je zadel tla.', 'Rep je udaril ob tla. Pri vzletu in pristanku ne dvigni nosu previsoko.', 'Motor je zadel tla. Blizu tal ne nagibaj letala.', 'Motor je zadel tla. Blizu tal ne nagibaj letala.', 'Rep je zadel oviro.'],
+      asi: 400, arcs: [[110, 177, '#f4f4f4'], [130, 350, '#3cc45a'], [350, 400, '#e33']], g6: { lab: 'N1 %', max: 110, arcs: [[20, 95, '#3cc45a'], [95, 104, '#f0c330'], [104, 110, '#e33']], v: 'n1' } },
   ];
   for (const p of PLANES) {
     p.vs = Math.sqrt((2 * p.m * G) / (1.225 * p.S * p.clmax)); p.qref = 0.5 * 1.225 * (1.2 * p.vs) ** 2; p.vr = Math.round((p.vs * 1.1 * 3.6) / 5) * 5;
-    p.vapp = 1.4 * Math.sqrt((2 * p.m * G) / (1.225 * p.S * (p.clmax + p.fcm[1])));
+    p.vapp = p.appFlap != null ? 1.27 * Math.sqrt((2 * p.m * G) / (1.225 * p.S * (p.clmax + p.fcm[p.appFlap]))) : 1.4 * Math.sqrt((2 * p.m * G) / (1.225 * p.S * (p.clmax + p.fcm[1])));
+    if (p.toFlap != null) p.vr = Math.round((1.08 * Math.sqrt((2 * p.m * G) / (1.225 * p.S * (p.clmax + p.fcm[p.toFlap]))) * 3.6) / 5) * 5;
   }
   let AC = PLANES[0], rig = null;
   const RIGS = {};
@@ -1030,7 +1155,7 @@ async function main(hot) {
     if (a > as) return Math.max(clmax - (a - as) * 4, 0.95 * Math.sin(2 * aa));
     return Math.min(-clmax * 0.75 + (an - a) * 4, 0.95 * Math.sin(2 * aa));
   }
-  const S = { pos: V3(), vel: V3(), q: new THREE.Quaternion(), w: V3(), pv: V3(0, 0, -1), thr: 0, flap: 0, flapT: 0, ground: true, crashed: false, alpha: 0, rpm: 700, prpm: 700, td: false, landed: false, agl: 0, stall: 0, rwy: null, surf: { h: 0, water: false }, gearDown: true, gearPos: 1, bat: 0, batOut: false };
+  const S = { pos: V3(), vel: V3(), q: new THREE.Quaternion(), w: V3(), pv: V3(0, 0, -1), thr: 0, flap: 0, flapT: 0, ground: true, crashed: false, alpha: 0, rpm: 700, prpm: 700, td: false, landed: false, agl: 0, stall: 0, rwy: null, surf: { h: 0, water: false }, gearDown: true, gearPos: 1, bat: 0, batOut: false, spool: 0, n1: 0.21, ias: 0, mach: 0, sig: 1, stalled: false };
   const inp = { pitch: 0, roll: 0, yaw: 0, brake: false };
   const _f = V3(), _u = V3(), _r = V3(), _vb = V3(), _qi = new THREE.Quaternion(), _F = V3(), _vd = V3(), _ld = V3(), _dq = new THREE.Quaternion(), _ax = V3(), _t = V3(), _e = new THREE.Euler(0, 0, 0, 'YXZ');
   const gearH = () => (AC.retract ? lerp(AC.belly, AC.gear, S.gearPos) : AC.gear);
@@ -1041,32 +1166,75 @@ async function main(hot) {
       case 'rotax': S.rpm = clamp(1400 + 4100 * Math.pow(S.thr, 0.85) + V * 3, 1400, 5800); S.prpm = S.rpm / 2.43; break;
       case 'electric': S.rpm = S.bat > 0 ? clamp(2350 * Math.pow(S.thr, 0.75) + V * 4, 0, 2500) : clamp(V * 10, 0, 900); S.prpm = S.rpm; break;
       case 'turbo': S.rpm = 1200 + 800 * Math.min(1, S.thr * 2.5); S.prpm = S.rpm; break;
+      case 'jet': S.rpm = S.n1 * 100; S.prpm = 0; break;
       default: S.rpm = clamp(650 + 1950 * Math.pow(S.thr, 0.8) + V * 4.5, 650, 2780); S.prpm = S.rpm;
     }
   }
+  // atmosphere (ISA troposphere)
+  const sigAt = (y) => Math.pow(Math.max(0.3, 1 - 2.2558e-5 * Math.max(y, 0)), 4.2559);
+  const sosAt = (y) => 340.3 * Math.sqrt(Math.max(216.65, 288.15 - 0.0065 * Math.max(y, 0)) / 288.15);
+  const waveCd = (M) => (M > 0.74 ? 2.5 * (M - 0.74) ** 2 : 0);
+  const jetT = (spool, sg, M) => AC.tst * (0.035 + 0.965 * spool) * Math.pow(sg, 0.75) * (1 - 0.35 * Math.min(M, 1));
+  // throttle that holds level flight at true airspeed V and height y
+  function thrFor(V, y) {
+    const sg = sigAt(y), qS = 0.5 * 1.225 * sg * V * V * AC.S, CL = (AC.m * G) / Math.max(qS, 1), M = V / sosAt(y);
+    const D = qS * (AC.cd0 + AC.k * CL * CL + waveCd(M));
+    if (AC.jet) return clamp((D / jetT(1, sg, M) - 0.035) / 0.965, 0.05, 1);
+    const lap = AC.turbo ? Math.min(1, sg * 1.3) : AC.electric ? 1 : Math.pow(sg, 1.1);
+    return clamp(D / Math.min(AC.tst * sg, (AC.pw * lap) / Math.max(V, 8)), 0.05, 1);
+  }
+  // turbulence: smooth sums of sines, strongest low over the hills, fading with height
+  const turb = { t: Math.random() * 100, ph: Array.from({ length: 10 }, () => Math.random() * 6.283), gust: V3(), roll: 0, sdir: 1 };
+  function updateGust(dt) {
+    turb.t += dt; const t = turb.t, ph = turb.ph, s = (i, f) => Math.sin(t * f + ph[i]);
+    let I = 0;
+    if (settings.turb && !S.ground) {
+      const agl = Math.max(S.agl, 0), th = S.surf ? S.surf.h : 0;
+      I = (agl < 1200 ? 1 : agl < 4500 ? 1 - (0.7 * (agl - 1200)) / 3300 : 0.3) * (th > 900 && agl < 2500 ? 1.3 : 1) * clamp(agl / 40, 0, 1);
+    }
+    const vz = (s(0, 0.31) + 0.7 * s(1, 0.83) + 0.35 * s(2, 2.1) + 0.2 * s(3, 4.3)) / 2.25;
+    turb.gust.set(((s(4, 0.23) + 0.5 * s(5, 0.71)) / 1.5) * 1.2 * I, vz * 0.8 * I, ((s(6, 0.19) + 0.5 * s(7, 0.67)) / 1.5) * 1.2 * I);
+    turb.roll = ((s(8, 0.47) + 0.6 * s(9, 1.37)) / 1.6) * I;
+  }
+  const _va = V3();
   function step(dt) {
     basis();
-    const fr = AC.flaps[AC.flaps.length - 1] / 5;
+    const fr = AC.flaps[AC.flaps.length - 1] / (AC.jet ? 14 : 5);
     S.flap += clamp(S.flapT - S.flap, -fr * dt, fr * dt);
-    if (AC.retract) S.gearPos = clamp(S.gearPos + (S.gearDown ? dt : -dt) * 0.25, 0, 1);
-    const V = S.vel.length();
-    _qi.copy(S.q).invert(); _vb.copy(S.vel).applyQuaternion(_qi);
+    if (AC.retract) S.gearPos = clamp(S.gearPos + (S.gearDown ? dt : -dt) * (AC.jet ? 0.11 : 0.25), 0, 1);
+    updateGust(dt);
+    _va.copy(S.vel).sub(turb.gust);                                // air-relative velocity
+    const V = _va.length(), alt = Math.max(S.pos.y, 0);
+    _qi.copy(S.q).invert(); _vb.copy(_va).applyQuaternion(_qi);
     const alpha = V > 1 ? Math.atan2(-_vb.y, -_vb.z) : 0, beta = V > 1 ? Math.asin(clamp(_vb.x / V, -1, 1)) : 0;
-    const rho = 1.225 * Math.pow(Math.max(0.3, 1 - 2.2558e-5 * Math.max(S.pos.y, 0)), 4.2559), sig = rho / 1.225;
+    const sig = sigAt(alt), rho = 1.225 * sig, M = V / sosAt(alt);
+    S.sig = sig; S.mach = M; S.ias = V * Math.sqrt(sig);
     const qd = 0.5 * rho * V * V, qS = qd * AC.S, f = flapIdx(S.flap);
-    const cl0 = AC.cl0 + fInt(AC.fcl, f), clmax = AC.clmax + fInt(AC.fcm, f), CL = clC(alpha, cl0, clmax);
+    const cl0 = AC.cl0 + fInt(AC.fcl, f), clmax = AC.clmax + fInt(AC.fcm, f);
+    // ground effect: less induced drag and a little more lift within about a wingspan of the ground
+    const hge = (S.ground ? 0 : Math.max(S.agl, 0)) + AC.gear * 0.5, rr = (16 * hge) / (AC.span || 11), phi = (rr * rr) / (1 + rr * rr);
+    const CL = clC(alpha, cl0, clmax) * (1 + 0.1 * (1 - phi));
     const sa = Math.sin(alpha), sb = Math.sin(beta);
-    const CD = AC.cd0 + fInt(AC.fcd, f) + (AC.retract ? AC.gearCd * S.gearPos : 0) + AC.k * CL * CL + 1.1 * sa * sa + 0.5 * sb * sb;
-    const lap = AC.turbo ? Math.min(1, sig * 1.3) : AC.electric ? 1 : Math.pow(sig, 1.1);
+    const CD = AC.cd0 + fInt(AC.fcd, f) + (AC.retract ? AC.gearCd * S.gearPos : 0) + AC.k * CL * CL * phi + 1.1 * sa * sa + 0.5 * sb * sb + waveCd(M);
     const on = !S.crashed && !(AC.electric && S.bat <= 0);
-    const T = on ? Math.min(S.thr * AC.tst * sig, (S.thr * AC.pw * lap) / Math.max(V, 8)) : 0;
+    let T;
+    if (AC.jet) {
+      // turbofans spool up slowly from idle and lose thrust with height and speed
+      const tg = on ? S.thr : 0;
+      S.spool = clamp(S.spool + (tg - S.spool) * dt * (tg > S.spool ? 0.16 + 0.6 * S.spool : 0.5), 0, 1);
+      S.n1 = on ? 0.21 + 0.79 * Math.pow(S.spool, 0.62) : Math.max(0, S.n1 - dt * 0.08);
+      T = on ? jetT(S.spool, sig, M) : 0;
+    } else {
+      const lap = AC.turbo ? Math.min(1, sig * 1.3) : AC.electric ? 1 : Math.pow(sig, 1.1);
+      T = on ? Math.min(S.thr * AC.tst * sig, (S.thr * AC.pw * lap) / Math.max(V, 8)) : 0;
+    }
     if (AC.electric && on && S.thr > 0) {
       S.bat = Math.max(0, S.bat - (S.thr * AC.pmax * dt) / 3600);
       if (S.bat <= 0 && !S.batOut) { S.batOut = true; toast('Baterija je prazna. Jadraj do najbližjega letališča ali travnika.', 5000); }
     }
     _F.set(0, -AC.m * G, 0);
     if (V > 1) {
-      _vd.copy(S.vel).multiplyScalar(1 / V);
+      _vd.copy(_va).multiplyScalar(1 / V);
       _ld.crossVectors(_r, _vd); const ll = _ld.length();
       if (ll > 1e-4) _F.addScaledVector(_ld, (qS * CL) / ll);
       _F.addScaledVector(_vd, -qS * CD);
@@ -1074,6 +1242,7 @@ async function main(hot) {
     }
     _F.addScaledVector(_f, T);
     S.alpha = alpha; S.stall = (clmax - cl0) / AC.cla - alpha;
+    if (AC.jet && !S.ground && !S.crashed && S.stall < 0.035 && S.thr < 1) { S.thr = 1; setThrUI(); toast('Premajhna hitrost: motorja samodejno na polni potisk.', 3000); }
     const ctrl = clamp(qd / AC.qref, 0, 1.4), stab = Math.min(ctrl, 1);
     S.vel.addScaledVector(_F, dt / AC.m);
     S.pos.addScaledVector(S.vel, dt);
@@ -1083,36 +1252,58 @@ async function main(hot) {
     if (S.ground && S.td && !S.landed && S.vel.length() < 1.2) landedOk();
   }
   function airStep(dt, ctrl, stab, alpha, beta, cl0, clmax, qS, V) {
-    const bank = Math.atan2(-_r.y, _u.y);
+    const bank = Math.atan2(-_r.y, _u.y), rs = AC.resp || [9, 6, 10], kp = AC.resp ? rs[0] * 0.55 : 5, kb = AC.resp ? rs[2] * 0.55 : 2.6;
+    const Vi = S.vel.length();
     let tx, ty, tz;
     let ff = 0;
-    if (V > 5) { _vd.copy(S.vel).multiplyScalar(1 / V); _ax.crossVectors(S.pv, _vd); ff = clamp(_ax.dot(_r) / dt, -1, 1); S.pv.copy(_vd); }
+    if (Vi > 5) { _vd.copy(S.vel).multiplyScalar(1 / Vi); _ax.crossVectors(S.pv, _vd); ff = clamp(_ax.dot(_r) / dt, -1, 1); S.pv.copy(_vd); }
     if (settings.assist) {
-      const gam = Math.asin(clamp(V > 1 ? S.vel.y / V : 0, -1, 1)), cb = Math.max(Math.cos(bank), 0.3);
+      const gam = Math.asin(clamp(Vi > 1 ? S.vel.y / Vi : 0, -1, 1)), cb = Math.max(Math.cos(bank), 0.3);
       const vsT = inp.pitch >= 0 ? inp.pitch * AC.vsUp : inp.pitch * AC.vsDn;
-      const vp = 1.22 * Math.sqrt((2 * AC.m * G) / (1.225 * AC.S * clmax));
-      let gT = Math.asin(clamp(vsT / Math.max(V, 15), -0.45, 0.45));
-      if (V < vp && S.agl > 25) gT -= Math.min((vp - V) * 0.025, 0.12);
-      const gdot = clamp((gT - gam) * 0.9, -0.25, 0.25);
-      const clReq = (AC.m * (G * Math.cos(gam) + V * gdot)) / cb / Math.max(qS, 50), as = (clmax - cl0) / AC.cla;
+      const vp = 1.22 * Math.sqrt((2 * AC.m * G) / (1.225 * AC.S * clmax)), vmo = AC.vne * 0.97;
+      let gT = Math.asin(clamp(vsT / Math.max(Vi, 15), -0.45, 0.45));
+      // envelope protection on indicated airspeed (and Mach for the jet)
+      if (S.ias < vp && S.agl > 25) gT -= Math.min((vp - S.ias) * 0.025, 0.12);
+      if (S.ias > vmo) gT += Math.min((S.ias - vmo) * 0.02, 0.15);
+      if (AC.mmo && S.mach > AC.mmo - 0.01) gT += Math.min((S.mach - AC.mmo + 0.01) * 4, 0.15);
+      const gdot = clamp((gT - gam) * (AC.resp ? 0.55 : 0.9), -0.25, 0.25);
+      const clReq = (AC.m * (G * Math.cos(gam) + Vi * gdot)) / cb / Math.max(qS, 50), as = (clmax - cl0) / AC.cla;
       const aT = clamp((clReq - cl0) / AC.cla, -0.14, as - 0.035);
-      tx = clamp(5 * (aT - alpha) * Math.max(stab, 0.35) + ff, -1.2, 1.2);
-      tz = -clamp((inp.roll * AC.bank - bank) * 2.6, -AC.roll, AC.roll) * Math.max(stab, 0.4);
+      tx = clamp(kp * (aT - alpha) * Math.max(stab, 0.35) + ff, -1.2, 1.2);
+      // keep the tail off the runway just after lift-off
+      if (AC.rotMax && S.agl < 40) { const th = Math.asin(clamp(_f.y, -1, 1)), lim = AC.rotMax + S.agl * 0.006; if (th > lim) tx = Math.min(tx, -(th - lim) * 4); }
+      tz = -clamp((inp.roll * AC.bank - bank) * kb, -AC.roll, AC.roll) * Math.max(stab, 0.4);
       ty = -inp.yaw * AC.yaw * ctrl - 2.5 * beta * stab;
+      S.stalled = false;
     } else {
-      tx = inp.pitch * AC.pitch * ctrl - 4.5 * (alpha - 0.02) * stab;
+      // the jet holds its flight path when the stick is let go (fly-by-wire); the light planes trim for one angle of attack
+      const gm = Math.asin(clamp(Vi > 1 ? S.vel.y / Vi : 0, -1, 1)), aTrim = AC.jet ? clamp(((AC.m * G * Math.cos(gm)) / Math.max(Math.cos(bank), 0.3) / Math.max(qS, 50) - cl0) / AC.cla, -0.05, (clmax - cl0) / AC.cla - 0.05) : 0.02;
+      tx = inp.pitch * AC.pitch * ctrl - (AC.jet ? AC.resp[0] * 0.55 : 4.5) * (alpha - aTrim) * stab;
       tz = -inp.roll * AC.roll * ctrl;
       ty = -inp.yaw * AC.yaw * ctrl - 2.5 * beta * stab;
+      if (AC.jet) {
+        // fly-by-wire protections: angle of attack below the stall, bank back to 33° unless held, never past 67°
+        const as = (clmax - cl0) / AC.cla - 0.03; if (alpha > as) tx = Math.min(tx, -(alpha - as) * 6);
+        const bl = Math.abs(inp.roll) > 0.3 ? 1.17 : 0.58; if (Math.abs(bank) > bl) tz += (bank - Math.sign(bank) * bl) * 1.5;
+        const ov = Math.max(S.ias - AC.vne * 0.98, (S.mach - AC.mmo) * 300); if (ov > 0) tx = Math.max(tx, Math.min(ov * 0.01, 0.15));
+        const th = Math.asin(clamp(_f.y, -1, 1)); if (th > 0.52) tx = Math.min(tx, -(th - 0.52) * 2.5); if (th < -0.26) tx = Math.max(tx, (-0.26 - th) * 2.5);
+        S.stalled = false;
+      } else if (S.stall < -0.01) {
+        // past the stall one wing drops and the nose falls through
+        if (!S.stalled) { S.stalled = true; turb.sdir = Math.random() < 0.5 ? -1 : 1; }
+        tz += turb.sdir * AC.roll * 0.4 * Math.min(1, -S.stall * 12);
+      } else S.stalled = false;
     }
+    tz += turb.roll * 0.18 * clamp(75 / (AC.m / AC.S), 0.12, 1);
     const w = S.w;
-    w.x += (tx - w.x) * (1 - Math.exp(-dt * 9)); w.y += (ty - w.y) * (1 - Math.exp(-dt * 6)); w.z += (tz - w.z) * (1 - Math.exp(-dt * 10));
+    w.x += (tx - w.x) * (1 - Math.exp(-dt * rs[0])); w.y += (ty - w.y) * (1 - Math.exp(-dt * rs[1])); w.z += (tz - w.z) * (1 - Math.exp(-dt * rs[2]));
     const ang = w.length() * dt;
     if (ang > 1e-9) { _ax.copy(w).normalize(); _dq.setFromAxisAngle(_ax, ang); S.q.multiply(_dq).normalize(); }
   }
   function groundStep(dt, ctrl) {
     _e.setFromQuaternion(S.q, 'YXZ');
     let pitch = _e.x, yaw = _e.y;
-    pitch = clamp(pitch + (inp.pitch * 0.9 * Math.min(ctrl, 1.2) - 0.9 * pitch) * dt, 0, 0.22);
+    pitch = clamp(pitch + (inp.pitch * 0.9 * Math.min(ctrl, 1.2) - 0.9 * pitch) * dt, 0, AC.rotMax || 0.22);
     const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
     let along = S.vel.x * fx + S.vel.z * fz;
     const steer = clamp(inp.yaw + inp.roll, -1, 1);
@@ -1136,12 +1327,12 @@ async function main(hot) {
   }
   function contact() {
     basis();
-    const p = S.pos, sf = surface(p.x, p.z), gh = gearH();
+    const p = S.pos, sf = surface(p.x, p.z), gh = gearH(), msg = AC.ptw || PTW;
     S.surf = sf; S.agl = p.y - gh - sf.h; S.rwy = null;
     for (let i = 0; i < AC.pts.length; i++) {
       const [bx, by, bz] = AC.pts[i];
       const x = p.x + _r.x * bx + _u.x * by + _f.x * bz, y = p.y + _r.y * bx + _u.y * by + _f.y * bz, z = p.z + _r.z * bx + _u.z * by + _f.z * bz;
-      if (y < surface(x, z).h + 0.05) return crash(sf.water ? 'Strmoglavil si v vodo.' : S.vel.length() > 25 && y < p.y - 1 ? 'Zadel si teren.' : PTW[i]);
+      if (y < surface(x, z).h + 0.05) return crash(sf.water ? 'Strmoglavil si v vodo.' : S.vel.length() > 25 && y < p.y - 1 && !(AC.jet && S.agl < 15) ? 'Zadel si teren.' : msg[i]);
     }
     if (p.y - gh * _u.y <= sf.h) touchdown(sf);
   }
@@ -1150,8 +1341,8 @@ async function main(hot) {
     let why = null;
     if (sf.water) why = 'Pristal si v vodi. To letalo nima plovcev.';
     else if (AC.retract && S.gearPos < 0.95) why = 'Pristal si na trebuh, kolesa niso bila spuščena. Pred pristankom pritisni Kolesa.';
-    else if (vs < -4.2) why = `Pretrd pristanek (${fmt(-vs, 1)} m/s). Podvozje se je zlomilo.`;
-    else if (Math.abs(bank) > 0.3) why = 'Krilo je zadelo tla.';
+    else if (vs < -(AC.tdVs || 4.2)) why = `Pretrd pristanek (${fmt(-vs, 1)} m/s). Podvozje se je zlomilo.`;
+    else if (Math.abs(bank) > (AC.tdBank || 0.3)) why = 'Krilo je zadelo tla.';
     else if (pitch < -0.1) why = 'Letalo je udarilo na nosno kolo in se prevrnilo.';
     else if (!rw && hs > Math.max(36, AC.vs * 1.15)) why = 'Prehitro na neravnem terenu.';
     else if (!rw && slopeAt(S.pos.x, S.pos.z) > 0.2) why = 'Teren je prestrm za pristanek.';
@@ -1195,18 +1386,21 @@ async function main(hot) {
 
   // ---------------------------------------------------------------- starts
   const STARTS = [];
-  const rwyStart = (icao, id, label) => { const r = RW.find((q) => q.icao === icao); if (r) STARTS.push({ key: `${icao}:${id}`, name: label, desc: `Na stezi ${id} · ${Math.round(r.elev)} m`, kind: 'rwy', r, id }); };
+  const rwyStart = (icao, id, label) => { const r = RW.find((q) => q.icao === icao); if (r) STARTS.push({ key: `${icao}:${id}`, name: label, desc: `Na stezi ${id} · ${Math.round(r.elev)} m · ${Math.round(r.len)} m`, kind: 'rwy', r, id }); };
   rwyStart('LJBL', '32', 'Lesce–Bled');
   rwyStart('LJLJ', '30', 'Ljubljana Brnik');
   { const r = RW.find((q) => q.icao === 'LJLJ'); if (r) STARTS.push({ key: 'APP:LJLJ30', name: 'Prilet na Brnik', desc: 'Pristajanje na stezo 30 · 8 km', kind: 'app', r, id: '30' }); }
-  for (const s of D.starts) STARTS.push({ ...s, kind: 'air' });
+  for (const s of D.starts) STARTS.push({ ...s, kind: 'air', jet: false });
+  STARTS.push({ key: 'CRZ', name: 'Potovalna višina', desc: 'Nad Ljubljano · 10 000 m', kind: 'air', x: -40000, z: 12000, alt: 10000, hdg: 90, spd: 230, flaps: 0, thr: null, jet: true });
   rwyStart('LJPZ', '33', 'Portorož');
   rwyStart('LJMB', '32', 'Maribor');
   rwyStart('LJCE', '27', 'Cerklje ob Krki');
   rwyStart('LJAJ', '26', 'Ajdovščina');
   for (const s of STARTS) if (s.key === 'LJCE:27') s.desc += ' · baza Hudournikov'; else if (s.key === 'LJAJ:26') s.desc += ' · dom Pipistrela';
+  // the airliner needs a long paved runway; the small planes skip the cruise start
+  const startOk = (s) => (s.jet != null ? s.jet === !!AC.jet : !(AC.jet && s.kind === 'rwy' && s.r.len < 1800));
   function headingQuat(hdgRad, pitch = 0) { return new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, -hdgRad, 0, 'YXZ')); }
-  function resetFlight() { S.w.set(0, 0, 0); S.crashed = false; S.td = false; S.landed = false; S.flap = S.flapT; rig.root.visible = true; inp.pitch = inp.roll = inp.yaw = 0; S.bat = AC.bat || 0; S.batOut = false; if (boom) { scene.remove(boom.g); boom = null; } }
+  function resetFlight() { S.w.set(0, 0, 0); S.crashed = false; S.td = false; S.landed = false; S.flap = S.flapT; rig.root.visible = true; inp.pitch = inp.roll = inp.yaw = 0; S.bat = AC.bat || 0; S.batOut = false; S.stalled = false; if (boom) { scene.remove(boom.g); boom = null; } }
   function placeStart(st) {
     resetFlight();
     S.gearDown = true; S.gearPos = 1;
@@ -1214,21 +1408,22 @@ async function main(hot) {
       const r = st.r, endB = st.id === r.ends[1].id, ex = endB ? r.bx : r.ax, ez = endB ? r.bz : r.az, ux = endB ? -r.ux : r.ux, uz = endB ? -r.uz : r.uz;
       const x = ex + ux * 35, z = ez + uz * 35;
       S.pos.set(x, surface(x, z).h + AC.gear, z); S.vel.set(0, 0, 0); S.q.copy(headingQuat(Math.atan2(ux, -uz)));
-      S.thr = 0; S.flapT = S.flap = 0; S.ground = true;
+      S.thr = 0; S.flapT = S.flap = AC.toFlap != null ? AC.flaps[AC.toFlap] : 0; S.ground = true;
     } else if (st.kind === 'app') {
       const r = st.r, endB = st.id === r.ends[1].id, ex = endB ? r.bx : r.ax, ez = endB ? r.bz : r.az, ux = endB ? -r.ux : r.ux, uz = endB ? -r.uz : r.uz;
-      const d = 8000, gs = 0.0524, x = ex - ux * d, z = ez - uz * d, spd = AC.vapp;
+      const d = AC.jet ? 14000 : 8000, gs = 0.0524, x = ex - ux * d, z = ez - uz * d, spd = AC.vapp;
       S.pos.set(x, r.elev + 15 + d * Math.tan(gs), z); S.q.copy(headingQuat(Math.atan2(ux, -uz), -0.01));
       S.vel.set(ux * spd * Math.cos(gs), -spd * Math.sin(gs), uz * spd * Math.cos(gs));
-      S.thr = AC.turbo ? 0.2 : 0.36; S.flapT = S.flap = AC.flaps[1]; S.ground = false;
+      S.thr = AC.jet || AC.turbo ? 0.2 : 0.36; S.flapT = S.flap = AC.flaps[AC.appFlap ?? 1]; S.ground = false;
     } else {
-      const h = THREE.MathUtils.degToRad(st.hdg), y = Math.max(st.alt, surface(st.x, st.z).h + 250), spd = clamp(st.spd, AC.vs * 1.6, AC.vne * 0.85);
+      const h = THREE.MathUtils.degToRad(st.hdg), y = Math.max(st.alt, surface(st.x, st.z).h + 250), rs = Math.sqrt(sigAt(y)), spd = clamp(st.spd, (AC.vs * 1.6) / rs, (AC.vne * 0.85) / rs);
       S.pos.set(st.x, y, st.z); S.q.copy(headingQuat(h)); S.vel.set(Math.sin(h) * spd, 0, -Math.cos(h) * spd);
-      S.thr = st.thr; S.flapT = S.flap = st.flaps; S.ground = false;
+      S.thr = st.thr ?? thrFor(spd, y); S.flapT = S.flap = st.flaps; S.ground = false;
       if (AC.retract) { S.gearDown = false; S.gearPos = 0; }
     }
     S.pv.copy(S.vel).lengthSq() > 1 ? S.pv.copy(S.vel).normalize() : S.pv.set(0, 0, -1).applyQuaternion(S.q);
     cam.yaw = 0; cam.pitch = 0.1; cam.cyaw = 0; cam.cpitch = 0; cam.fly = null; cam.dist = AC.cam;
+    S.spool = S.thr; S.n1 = 0.21 + 0.79 * Math.pow(S.thr, 0.62); S.sig = sigAt(S.pos.y); S.ias = S.vel.length() * Math.sqrt(S.sig);
     engineRpm(S.vel.length());
     setThrUI(); setFlapUI(); setGearUI(); primeTerrain(S.pos); seedClouds(S.pos);
     for (let i = 0; i < 8; i++) updateTrees(S.pos, S.ground ? 0 : 500);
@@ -1259,7 +1454,7 @@ async function main(hot) {
     if (view === 1) {
       camera.position.set(AC.eye[0], AC.eye[1], AC.eye[2]).applyQuaternion(S.q).add(p);
       camera.quaternion.copy(S.q).multiply(_cq.setFromEuler(_ce.set(cam.cpitch + (AC.cpitch ?? -0.09), cam.cyaw, 0, 'YXZ')));
-      return;
+      buffet(0.02); return;
     }
     if (view === 2) {
       const sp = S.vel.length();
@@ -1279,6 +1474,12 @@ async function main(hot) {
     const gs = surface(camera.position.x, camera.position.z).h + 2; if (camera.position.y < gs) camera.position.y = gs;
     _up.set(0, 1, 0).lerp(_up2.set(0, 1, 0).applyQuaternion(cam.q), 0.45).normalize(); camera.up.copy(_up);
     camera.lookAt(_t.set(0, 1.1, -5).applyQuaternion(cam.q).add(p));
+    buffet(0.1 + AC.cam * 0.004);
+  }
+  function buffet(k) {
+    if (state !== 'fly' || S.ground) return;
+    const b = clamp((0.035 - S.stall) / 0.06, 0, 1);
+    if (b > 0) camera.position.add(_t.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(b * k));
   }
 
   // ---------------------------------------------------------------- input
@@ -1455,13 +1656,14 @@ async function main(hot) {
       let f1, f2, lpf, g, ty = ['sawtooth', 'square'], roar = 0;
       if (snd === 'electric') { f1 = 160 + S.rpm * 0.42; f2 = f1 * 1.5; lpf = 2400; g = S.rpm > 30 ? 0.01 + 0.025 * S.thr : 0; ty = ['sine', 'triangle']; }
       else if (snd === 'turbo') { f1 = 1650 + (56 + 48 * S.thr) * 14; f2 = (S.prpm / 60) * 4; lpf = 900 + 2400 * S.thr; g = 0.018 + 0.03 * S.thr; ty = ['sine', 'sawtooth']; roar = 0.05 + 0.1 * S.thr; }
+      else if (snd === 'jet') { const n = S.n1; f1 = 600 + 3400 * n * n; f2 = 45 + 120 * n; lpf = 500 + 3200 * n; g = 0.006 + 0.03 * n * n; ty = ['sine', 'sawtooth']; roar = 0.03 + 0.2 * n * n * (view === 1 ? 0.35 : 1); }
       else if (snd === 'rotax') { f1 = (S.rpm / 60) * 2; f2 = f1 * 0.5; lpf = 450 + S.rpm * 0.22; g = 0.045 + 0.07 * S.thr; }
       else { f1 = (S.rpm / 60) * 2; f2 = f1 * 0.5; lpf = 300 + S.rpm * 0.45; g = 0.05 + 0.08 * S.thr; }
       if (e.ty !== snd) { e.ty = snd; e.o1.type = ty[0]; e.o2.type = ty[1]; }
       e.o1.frequency.setTargetAtTime(f1, t, 0.05); e.o2.frequency.setTargetAtTime(f2, t, 0.05);
       e.lp.frequency.setTargetAtTime(lpf, t, 0.08);
       e.g.gain.setTargetAtTime(a ? g : 0, t, 0.08);
-      e.wg.gain.setTargetAtTime(a ? clamp(S.vel.length() / (AC.vne * 0.95), 0, 1) ** 2 * 0.22 + roar : 0, t, 0.1);
+      e.wg.gain.setTargetAtTime(a ? clamp(S.ias / (AC.vne * 0.95), 0, 1) ** 2 * 0.22 + roar : 0, t, 0.1);
       e.hg.gain.setTargetAtTime(a && !S.ground && S.stall < 0.05 ? 0.035 : 0, t, 0.03);
     },
     burst(dur, freq, gain) {
@@ -1551,15 +1753,26 @@ async function main(hot) {
     const r = bigmap.getBoundingClientRect(), x = (e.clientX - r.left) * mapFit.dpr, y = (e.clientY - r.top) * mapFit.dpr;
     const gx = (x - mapFit.ox) / mapFit.s, gy = (y - mapFit.oy) / mapFit.s;
     if (gx < 2 || gy < 2 || gx > W - 2 || gy > H - 2) return;
+    if (settings.traffic) {
+      let best = null, bd = (24 * mapFit.dpr) ** 2;
+      for (const [id, t] of LIVE) { const px = mapFit.ox + ((t.x + t.ex - X0) / CELL) * mapFit.s, py = mapFit.oy + ((t.z + t.ez - Z0) / CELL) * mapFit.s, dd = (px - x) ** 2 + (py - y) ** 2; if (dd < bd) { bd = dd; best = id; } }
+      if (best) {
+        const t = LIVE.get(best); setTarget(best, true); mapTarget = null;
+        $('mapHint').textContent = t.ground ? `${t.name} je na tleh.` : `${t.type ? `${t.name} · ${t.type}` : t.name}: ${Math.round(t.y + t.ey)} m, ${Math.round(t.sp * 3.6)} km/h. Za njim te postavi v zrak za tem letalom.`;
+        $('mGo').textContent = 'Za njim'; $('mGo').dataset.m = 'tgt'; $('mGo').disabled = t.ground; drawBig(); return;
+      }
+    }
+    $('mGo').textContent = 'Leti tja'; $('mGo').dataset.m = '';
     mapTarget = { x: X0 + gx * CELL, z: Z0 + gy * CELL };
     let near = null, nd = 1e18; for (const p of D.places) { const dd = (p.x - mapTarget.x) ** 2 + (p.z - mapTarget.z) ** 2; if (dd < nd) { nd = dd; near = p; } }
     $('mapHint').textContent = near && nd < 6000 * 6000 ? `Izbrano: blizu kraja ${near.name}.` : 'Točka je izbrana.';
     $('mGo').disabled = false; drawBig();
   });
   let mapPrev = 'fly';
-  function openMap() { if (state !== 'fly') return; mapPrev = state; state = 'map'; mapTarget = null; $('mGo').disabled = true; $('mapHint').textContent = 'Tapni točko na karti in izberi Leti tja. Letalo se prestavi tja v zrak.'; $('mapOv').classList.add('on'); requestAnimationFrame(drawBig); }
+  function openMap() { if (state !== 'fly') return; mapPrev = state; state = 'map'; mapTarget = null; $('mGo').disabled = true; $('mGo').textContent = 'Leti tja'; $('mGo').dataset.m = ''; $('mapHint').textContent = settings.traffic ? 'Tapni točko in izberi Leti tja ali tapni letalo, ki mu želiš slediti.' : 'Tapni točko na karti in izberi Leti tja. Letalo se prestavi tja v zrak.'; $('mapOv').classList.add('on'); requestAnimationFrame(drawBig); }
   $('mClose').onclick = () => { $('mapOv').classList.remove('on'); state = 'fly'; last = performance.now(); };
   $('mGo').onclick = () => {
+    if ($('mGo').dataset.m === 'tgt') { jumpBehind(); return; }
     if (!mapTarget) return;
     const hd = heading(), g = surface(mapTarget.x, mapTarget.z).h;
     placeStart({ kind: 'air', x: mapTarget.x, z: mapTarget.z, alt: Math.max(g + 700, 900), hdg: hd, spd: 52, thr: 0.68, flaps: 0 });
@@ -1574,7 +1787,7 @@ async function main(hot) {
   function drawPanel() {
     pg.fillStyle = '#26292e'; pg.fillRect(0, 0, 1024, 300);
     const R = 66, Y = 150, X = (i) => 90 + i * 169;
-    const kts = S.vel.length() * 1.944, A0 = -Math.PI * 1.25, AS = (v) => A0 + (clamp(v, 0, AC.asi) / AC.asi) * Math.PI * 1.75;
+    const kts = S.ias * 1.944, A0 = -Math.PI * 1.25, AS = (v) => A0 + (clamp(v, 0, AC.asi) / AC.asi) * Math.PI * 1.75;
     dial(X(0), Y, R);
     pg.lineWidth = 7; for (const [a, b, c] of AC.arcs) { pg.strokeStyle = c; pg.beginPath(); pg.arc(X(0), Y, R - 6, AS(a), AS(b)); pg.stroke(); }
     ticks(X(0), Y, R, AS(0), AS(AC.asi), AC.asi / 10, 9, 2); label('KTS', X(0), Y + 30, 15); label(String(Math.round(kts)), X(0), Y - 26, 20); needle(X(0), Y, AS(kts), R - 10, 4);
@@ -1601,7 +1814,7 @@ async function main(hot) {
     const fpm = S.vel.y * 196.85, VA = (v) => Math.PI + (clamp(v, -2000, 2000) / 2000) * Math.PI * 0.85;
     dial(X(4), Y, R); ticks(X(4), Y, R, VA(-2000), VA(2000), 8, 10, 2); label('VSI', X(4) + 26, Y, 14); label(String(Math.round(fpm / 10) * 10), X(4) + 16, Y + 30, 15); needle(X(4), Y, VA(fpm), R - 10, 4);
     // engine gauge: rpm, motor power or turboprop torque
-    const g6 = AC.g6, gv = g6.v === 'kw' ? S.thr * AC.pmax * (S.bat > 0 ? 1 : 0) : g6.v === 'trq' ? S.thr * 100 : S.rpm;
+    const g6 = AC.g6, gv = g6.v === 'kw' ? S.thr * AC.pmax * (S.bat > 0 ? 1 : 0) : g6.v === 'trq' ? S.thr * 100 : g6.v === 'n1' ? S.n1 * 100 : S.rpm;
     const TA = (v) => Math.PI * 0.75 + (clamp(v, 0, g6.max) / g6.max) * Math.PI * 1.5;
     dial(X(5), Y, R); pg.lineWidth = 7; for (const [a, b, c] of g6.arcs) { pg.strokeStyle = c; pg.beginPath(); pg.arc(X(5), Y, R - 6, TA(a), TA(b)); pg.stroke(); }
     ticks(X(5), Y, R, TA(0), TA(g6.max), 7, 10, 2); label(g6.lab, X(5), Y + 30, 14); label(String(g6.v === 'rpm' ? Math.round(gv / 10) * 10 : Math.round(gv)), X(5), Y - 26, 18); needle(X(5), Y, TA(gv), R - 10, 4);
@@ -1618,14 +1831,15 @@ async function main(hot) {
     const w = [];
     if (!S.ground && !S.crashed && S.stall < 0.05 && V > 3) w.push('<div class="w">IZGUBA VZGONA – SPUSTI NOS</div>');
     if (!S.ground && !S.crashed && S.vel.y < -6 && S.agl < Math.min(260, -S.vel.y * 8)) w.push('<div class="w">PREBLIZU TAL – DVIGNI NOS</div>');
-    if (V > AC.vne) w.push('<div class="w">PREVELIKA HITROST</div>');
+    if (S.ias > AC.vne || (AC.mmo && S.mach > AC.mmo)) w.push('<div class="w">PREVELIKA HITROST</div>');
+    if (AC.vfe && !S.ground && S.flap > 1 && S.ias > fInt(AC.vfe, flapIdx(S.flap))) w.push('<div class="w amb">ZAKRILCA – PREHITRO</div>');
     if (AC.retract && !S.ground && !S.crashed && S.gearPos < 0.5 && S.agl < 200 && V < AC.vs * 2.2 && S.vel.y < 0) w.push('<div class="w">KOLESA NISO SPUŠČENA</div>');
     if (AC.electric && S.bat / AC.bat < 0.15) w.push(`<div class="w amb">BATERIJA ${Math.round((S.bat / AC.bat) * 100)} %</div>`);
     if (S.pos.x < X0 + 4000 || S.pos.x > XM - 4000 || S.pos.z < Z0 + 4000 || S.pos.z > ZM - 4000) w.push('<div class="w amb">ZAPUŠČAŠ KARTO – OBRNI</div>');
     if (S.ground && S.thr < 0.05 && V > 0.5) w.push('<div class="w amb">ZAVORE</div>');
     const s = w.join(''); if (s !== lastWarn) { $('warn').innerHTML = s; lastWarn = s; }
     document.body.classList.toggle('onground', S.ground && state === 'fly');
-    drawMini();
+    drawMini(); tgtCard();
     if (view === 1) drawPanel();
   }
 
@@ -1634,8 +1848,7 @@ async function main(hot) {
   function updatePlane(dt) {
     const R = rig;
     R.root.position.copy(S.pos); R.root.quaternion.copy(S.q);
-    R.prop.rotation.z += (S.prpm / 60) * Math.PI * 2 * dt;
-    const fast = S.prpm > 900; R.blades.visible = !fast; R.disc.visible = fast && view !== 1;
+    if (R.prop) { R.prop.rotation.z += (S.prpm / 60) * Math.PI * 2 * dt; const fast = S.prpm > 900; R.blades.visible = !fast; R.disc.visible = fast && view !== 1; }
     R.ailL.rotation.x = inp.roll * 0.3; R.ailR.rotation.x = -inp.roll * 0.3; R.elev.rotation.x = -inp.pitch * 0.35; R.rud.rotation.y = inp.yaw * 0.4;
     R.flapL.rotation.x = R.flapR.rotation.x = THREE.MathUtils.degToRad(Math.min(S.flap, 40));
     if (R.gear) { const up = (1 - S.gearPos) * Math.PI / 2; for (const g of R.gear.main) g.rotation.z = g.userData.sx < 0 ? up : -up; R.gear.nose.rotation.x = -up; }
@@ -1688,7 +1901,9 @@ async function main(hot) {
     rig = RIGS[AC.id]; rig.root.visible = true;
     for (const b of planesEl.children) b.classList.toggle('sel', b.dataset.k === AC.id);
     $('vThrL').textContent = AC.electric ? 'Baterija %' : 'Plin %';
-    if (curStart) placeStart(curStart);
+    { const e = Math.max(14, (AC.span || 11) * 0.75), c = sun.shadow.camera; c.left = c.bottom = -e; c.right = c.top = e; c.updateProjectionMatrix(); }
+    for (const b of startsEl.children) b.hidden = !startOk(STARTS.find((s) => s.key === b.dataset.k));
+    if (curStart && !startOk(curStart)) selectStart(STARTS.find(startOk).key); else if (curStart) placeStart(curStart);
     setView(view); setGearUI(); setFlapUI();
   }
   planesEl.addEventListener('click', (e) => { const b = e.target.closest('.pl'); if (b) selectPlane(b.dataset.k); });
@@ -1696,7 +1911,7 @@ async function main(hot) {
   startsEl.innerHTML = STARTS.map((s) => `<button class="st" data-k="${s.key}"><b></b><span></span></button>`).join('');
   [...startsEl.children].forEach((b, i) => { b.querySelector('b').textContent = STARTS[i].name; b.querySelector('span').textContent = STARTS[i].desc; });
   function selectStart(k) {
-    sel = STARTS.some((s) => s.key === k) ? k : STARTS[0].key; settings.start = sel; saveSettings();
+    sel = STARTS.some((s) => s.key === k && startOk(s)) ? k : STARTS.find(startOk).key; settings.start = sel; saveSettings();
     for (const b of startsEl.children) b.classList.toggle('sel', b.dataset.k === sel);
     curStart = STARTS.find((s) => s.key === sel); placeStart(curStart); cam.orbit = 0.6;
   }
@@ -1704,71 +1919,237 @@ async function main(hot) {
   // ---------------------------------------------------------------- live traffic (ADS-B, through the Android app)
   const GX = [4189.4, -7006.3, 77342.4, -1079.5, -1196.9, -3.2], GZ = [17776.2, -110759.8, -5235.0, 615.9, -950.9, -599.0];
   const geo = (la, lo) => { const a = la - 46, b = lo - 15, t = [1, a, b, a * b, a * a, b * b]; let x = 0, z = 0; for (let i = 0; i < 6; i++) { x += GX[i] * t[i]; z += GZ[i] * t[i]; } return [x, z]; };
-  const LIVE = new Map(); let trNext = 0, trBusy = false, trOk = null, trFirst = true;
-  const trBody = new THREE.MeshLambertMaterial({ color: 0xf1f3f6 }), trTail = new THREE.MeshLambertMaterial({ color: 0x2f6fb3 }), trDark = new THREE.MeshLambertMaterial({ color: 0x5a6470 });
-  const trGeo = {};
-  function trPart(key, make) { return trGeo[key] || (trGeo[key] = make()); }
-  function trModel(kind) {
-    // unit length 1, nose towards -z, origin at the centre
-    const g = new THREE.Group(), add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; };
-    if (kind === 'heli') {
-      add(trPart('hb', () => new THREE.SphereGeometry(0.2, 10, 8).scale(1, 0.9, 1.5)), trBody, 0, 0, -0.15);
-      add(trPart('hboom', () => new THREE.CylinderGeometry(0.03, 0.05, 0.6, 6).rotateX(Math.PI / 2)), trBody, 0, 0.05, 0.3);
-      add(trPart('hfin', () => new THREE.BoxGeometry(0.02, 0.18, 0.1)), trTail, 0, 0.12, 0.58);
-      add(trPart('hrot', () => new THREE.CylinderGeometry(0.55, 0.55, 0.01, 20)), trDark, 0, 0.22, -0.12).material = new THREE.MeshLambertMaterial({ color: 0x3a3f45, transparent: true, opacity: 0.35 });
-      return g;
+  const LIVE = new Map(); let trNext = 0, trBusy = false, trOk = null, trFirst = true, tgt = null;
+  // aircraft families: reference size in metres, the shape is built once per family, livery and gear state
+  const FAM = {
+    narrow: { L: 37.6, R: 1.98, span: 35.8, wR: 6.3, wT: 1.5, sw: 0.51, wz: -4.1, wy: -0.63, dih: 0.087, eng: [[0.32, 1.05, 4.9]], stab: 12.4, fin: 6.4, finC: 6.2, wl: 2.2, gc: 1.87 },
+    wide: { L: 63.7, R: 2.82, span: 60.3, wR: 10.6, wT: 2.6, sw: 0.6, wz: -7.6, wy: -0.65, dih: 0.09, eng: [[0.31, 1.55, 6.6]], stab: 19.4, fin: 9.6, finC: 9.6, wl: 2.4, gc: 1.75 },
+    quad: { L: 70.7, R: 3.25, span: 64.4, wR: 14, wT: 4, sw: 0.77, wz: -12, wy: -0.6, dih: 0.08, eng: [[0.37, 1.25, 5.6], [0.66, 1.25, 5.6]], stab: 22, fin: 11.5, finC: 11, hump: 1, gc: 1.6 },
+    a380: { L: 72.7, R: 3.6, span: 79.8, wR: 17, wT: 4.5, sw: 0.66, wz: -13, wy: -0.62, dih: 0.07, eng: [[0.33, 1.5, 6.2], [0.58, 1.5, 6.2]], stab: 30, fin: 12, finC: 12, deck: 1, wl: 1.8, gc: 1.55 },
+    rj: { L: 32.5, R: 1.35, span: 23.2, wR: 4.4, wT: 1.2, sw: 0.5, wz: -1.6, wy: -0.6, dih: 0.07, rear: [0.75, 4.0], stab: 8.5, fin: 4.6, finC: 4.8, T: 1, wl: 1.2, gc: 1.6 },
+    biz: { L: 19, R: 0.95, span: 17.2, wR: 3.4, wT: 1.1, sw: 0.48, wz: -1.2, wy: -0.65, dih: 0.07, rear: [0.55, 2.8], stab: 6.6, fin: 3.0, finC: 3.3, T: 1, wl: 1.1, gc: 1.55 },
+    tprop: { L: 27.2, R: 1.4, span: 27.05, wR: 2.6, wT: 1.4, sw: 0.04, wz: -2.4, wy: 0.95, dih: 0, props: [[0.3, 0.6, 4.6, 1.95]], stab: 7.3, fin: 4.6, finC: 4.6, T: 1, gc: 1.55 },
+    single: { L: 11, R: 0.7, span: 12.8, wR: 2.1, wT: 1.2, sw: 0.04, wz: -1.4, wy: -0.7, dih: 0.1, nose: 1.2, stab: 4.6, fin: 1.9, finC: 1.6, gc: 2.0 },
+    light: { L: 8.3, R: 0.55, span: 11, wR: 1.6, wT: 1.3, sw: 0, wz: -1.5, wy: 1.45, dih: 0.03, nose: 0.95, stab: 3.4, fin: 1.6, finC: 1.2, gc: 2.25 },
+    heli: { L: 13, R: 0.9, heli: 1, gc: 1.65 },
+  };
+  const TYPES = {};
+  const typ = (fam, list) => { for (const e of list.split(' ')) { const [k, l] = e.split(':'); TYPES[k] = [fam, +l]; } };
+  typ('narrow', 'A318:31.4 A319:33.8 A320:37.6 A321:44.5 A19N:33.8 A20N:37.6 A21N:44.5 B736:31.2 B737:33.6 B738:39.5 B739:42.1 B37M:35.6 B38M:39.5 B39M:42.2 B3XM:43.8 B752:47.3 B753:54.4 BCS1:35 BCS3:38.7 E170:29.9 E75L:31.7 E75S:31.7 E190:36.2 E195:38.7 E290:36.2 E295:41.5 A148:29.1 SU95:29.9');
+  typ('wide', 'A306:54 A310:46.7 A332:58.8 A333:63.7 A338:58.8 A339:63.7 A359:66.8 A35K:73.8 B762:48.5 B763:54.9 B764:61.4 B772:63.7 B77L:63.7 B773:73.9 B77W:73.9 B778:70.9 B779:76.7 B788:56.7 B789:62.8 B78X:68.3 MD11:61.6 K35R:41.5 A330:58.8');
+  typ('quad', 'B742:70.7 B744:70.7 B748:76.3 A342:59.4 A343:63.7 A345:67.9 A346:75.4 A124:69.1 IL76:46.6');
+  typ('a380', 'A388:72.7');
+  typ('rj', 'CRJ1:26.8 CRJ2:26.8 CRJ7:32.5 CRJ9:36.2 CRJX:39.1 E135:26.3 E145:29.9 F70:30.9 F100:35.5 MD81:45 MD82:45 MD83:45 MD87:39.8 MD88:45 MD90:46.5 B712:37.8');
+  typ('biz', 'C25A:15.6 C25B:16.3 C25C:16.9 C525:14.4 C510:12.4 C550:14.4 C560:16 C56X:15.8 C650:16.9 C680:19.4 C68A:19.4 C700:22.3 C750:22 CL30:20.9 CL35:20.9 CL60:20.9 GL5T:29.5 GLEX:30.3 GL7T:33.8 G280:20.3 GLF4:26.9 GLF5:29.4 GLF6:30.4 GA6C:30.4 FA50:18.5 FA7X:23.2 FA8X:24.5 F2TH:20.2 F900:20.2 E35L:26.3 E50P:12.8 E55P:15.6 E545:20.7 E550:20.7 LJ35:14.8 LJ45:17.7 LJ60:17.9 LJ75:17.7 PC24:16.9 HA4T:21 H25B:15.6 PRM1:17 SF50:9.4 EA50:10.4');
+  typ('tprop', 'AT43:22.7 AT45:22.7 AT46:22.7 AT72:27.2 AT75:27.2 AT76:27.2 DH8A:22.3 DH8B:22.3 DH8C:25.7 DH8D:32.8 D328:21.3 SF34:19.7 SB20:27.3 B350:14.2 BE20:13.4 BE9L:10.8 C130:29.8 C30J:29.8 A400:45.1 C295:24.5 CN35:21.4 P180:14.4 DHC6:15.8 L410:14.4 JS41:19.3 E120:20');
+  typ('single', 'PC12:14.4 TBM7:10.6 TBM8:10.6 TBM9:10.7 C208:11.5 PC21:11.2 PC9:10.1 PC7:10.1 P46T:8.8 PA46:8.8 M600:9 SR22:8 SR20:8 DA40:8 DA42:8.6 DA62:9.2 BE36:8.4 BE58:9.1 PA34:8.7 P32R:8.4 C210:8.6 M20P:7.5 M20T:8.2 PA31:10.6 C340:10.5 C414:11.1 C421:11.1 PC6:11');
+  typ('light', 'C150:7.3 C152:7.3 C162:7 C172:8.3 C177:8.4 C182:8.8 P28A:7.3 P28B:7.3 P28R:7.3 PA18:6.9 PA22:6.2 DR40:7 DV20:7.2 DA20:7.2 SW21:6.4 VIRU:6.4 SINU:6.6 PIVI:6.4 ALPI:6.5 TECN:6.4 WT9:6.4 C42:6.2 G115:7.4 EV97:6 ATLA:6.6 GLID:7');
+  typ('heli', 'EC35:12.2 EC45:13 H160:13.5 AS50:12.9 AS55:12.9 AS65:13.7 EC30:12.6 EC20:10.9 EC55:14.3 EC75:16.8 R44:11.7 R22:8.8 R66:11.8 B06:11.9 B407:12.7 B412:17.1 A109:13 A119:13 A139:16.7 A169:14.6 S76:16 NH90:19.6 UH60:19.8 H500:9.4 MI8:25.3 AS32:19.5');
+  function famFor(a) {
+    const t = TYPES[(a.t || '').toUpperCase()];
+    if (t) return t;
+    const c = a.category || '', alt = typeof a.alt_baro === 'number' ? a.alt_baro : 0, gs = a.gs || 0;
+    if (c === 'A7') return ['heli', 13];
+    if (c === 'A1' || c === 'B1' || c === 'B4') return ['light', 8];
+    if (c === 'A2') return alt > 18000 || gs > 260 ? ['biz', 17] : ['tprop', 22];
+    if (c === 'A3') return ['narrow', 38];
+    if (c === 'A4') return ['narrow', 47];
+    if (c === 'A5') return ['wide', 64];
+    if (c === 'A6') return ['biz', 15];
+    return alt > 20000 || gs > 280 ? ['narrow', 38] : alt > 9000 || gs > 160 ? ['tprop', 22] : ['light', 8];
+  }
+  // airline colours: [fuselage top, fuselage bottom, tail, accent, engines]
+  const LIV = {
+    RYR: [0xf6f7f9, 0x0c2d6b, 0x0c2d6b, 0xf2c12e, 0x0c2d6b], EZY: [0xf6f7f9, 0xf6f7f9, 0xff6a00, 0xff6a00, 0xff6a00], EJU: [0xf6f7f9, 0xf6f7f9, 0xff6a00, 0xff6a00, 0xff6a00], EZS: [0xf6f7f9, 0xf6f7f9, 0xff6a00, 0xff6a00, 0xff6a00],
+    WZZ: [0xf6f7f9, 0xf6f7f9, 0xc6007e, 0x2b0d5b, 0xc6007e], WMT: [0xf6f7f9, 0xf6f7f9, 0xc6007e, 0x2b0d5b, 0xc6007e], WUK: [0xf6f7f9, 0xf6f7f9, 0xc6007e, 0x2b0d5b, 0xc6007e],
+    DLH: [0xf6f7f9, 0xf6f7f9, 0x05164d, 0x05164d, 0x05164d], CLH: [0xf6f7f9, 0xf6f7f9, 0x05164d, 0x05164d, 0x05164d], AUA: [0xf6f7f9, 0xf6f7f9, 0xd81e05, 0xd81e05, 0xd5d9de],
+    SWR: [0xf6f7f9, 0xf6f7f9, 0xe30613, 0xe30613, 0xd5d9de], EWG: [0xf6f7f9, 0xf6f7f9, 0x8a0e43, 0xd60b52, 0x8a0e43], AFR: [0xf6f7f9, 0xf6f7f9, 0x002157, 0xe1000f, 0xd5d9de],
+    KLM: [0x00a1de, 0xf6f7f9, 0x00a1de, 0x00a1de, 0xd5d9de], BAW: [0xf6f7f9, 0x1d2f5f, 0x1d2f5f, 0xd6001c, 0xd5d9de], THY: [0xf6f7f9, 0xf6f7f9, 0xc8102e, 0xc8102e, 0xd5d9de],
+    UAE: [0xf6f7f9, 0xf6f7f9, 0xd71921, 0xd71921, 0xd5d9de], QTR: [0xeeeeee, 0xeeeeee, 0x5c0632, 0x5c0632, 0x5c0632], ETD: [0xebe3d3, 0xebe3d3, 0xbd8b3c, 0xbd8b3c, 0xd5d9de],
+    LOT: [0xf6f7f9, 0xf6f7f9, 0x113468, 0x113468, 0x113468], CTN: [0xf6f7f9, 0xf6f7f9, 0x1f3c88, 0xe1001b, 0xd5d9de], ASL: [0xf6f7f9, 0xf6f7f9, 0x0c2340, 0xd2232a, 0x0c2340],
+    TAP: [0xf6f7f9, 0xf6f7f9, 0xe41c23, 0x00a650, 0xd5d9de], SAS: [0xf6f7f9, 0xf6f7f9, 0x000d42, 0x000d42, 0x000d42], AEE: [0xf6f7f9, 0xf6f7f9, 0x0a2d6e, 0x0a2d6e, 0x0a2d6e],
+    ITY: [0xf6f7f9, 0xf6f7f9, 0x0033a1, 0x0033a1, 0xd5d9de], VLG: [0xf6f7f9, 0xd8dbdf, 0xf6c700, 0xf6c700, 0x2b2b2b], IBE: [0xf6f7f9, 0xf6f7f9, 0xd7192d, 0xf1b800, 0xd5d9de],
+    TRA: [0xf6f7f9, 0xf6f7f9, 0x00d66c, 0x00d66c, 0x00d66c], TVS: [0xf6f7f9, 0xf6f7f9, 0x0071bb, 0x0071bb, 0xd5d9de], ENT: [0xf6f7f9, 0xf6f7f9, 0x1d2f5f, 0x1d2f5f, 0xd5d9de],
+    FDX: [0xf6f7f9, 0xd5d9de, 0x4d148c, 0xff6200, 0xd5d9de], UPS: [0x5a3e2b, 0x5a3e2b, 0x5a3e2b, 0xffb500, 0x5a3e2b], DHK: [0xf6f7f9, 0xf6f7f9, 0xffcc00, 0xd40511, 0xffcc00],
+  };
+  function livFor(a, fam) {
+    const cs = (a.flight || '').trim().toUpperCase(), op = /^[A-Z]{3}\d/.test(cs) ? cs.slice(0, 3) : '';
+    let h = 2166136261; for (const ch of op || a.hex) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+    const hu = (h >>> 0) % 24, tp = ((h >>> 0) >>> 8) % 6, c = new THREE.Color().setHSL(hu / 24, 0.62, 0.36).getHex();
+    if (LIV[op]) { const [top, bot, tail, acc, eng] = LIV[op]; return { key: op, top, bot, tail, acc, eng }; }
+    if (fam === 'light' || fam === 'single' || fam === 'heli') return { key: `g${tp}_${hu}`, top: [0xf4f4f1, 0xf4f4f1, 0xc9302c, 0xf4f4f1, 0x1f4e9a, 0xf2c230][tp], bot: 0xf4f4f1, tail: c, acc: c, eng: 0xd5d9de };
+    return { key: 'x' + hu, top: 0xf6f7f9, bot: 0xf6f7f9, tail: c, acc: c, eng: 0xd5d9de };
+  }
+  // merge parts into one geometry with vertex colours, scaled to unit length
+  function mergeParts(parts, k) {
+    const P = [], N = [], C = [], c = new THREE.Color();
+    for (const [g0, col] of parts) {
+      const g = g0.index ? g0.toNonIndexed() : g0; if (!g.attributes.normal) g.computeVertexNormals();
+      const p = g.attributes.position, n = g.attributes.normal, cc = g.attributes.color; if (!cc) c.setHex(col);
+      for (let i = 0; i < p.count; i++) { P.push(p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k); N.push(n.getX(i), n.getY(i), n.getZ(i)); if (cc) C.push(cc.getX(i), cc.getY(i), cc.getZ(i)); else C.push(c.r, c.g, c.b); }
     }
-    const jet = kind === 'jet';
-    add(trPart(kind + 'fus', () => new THREE.CylinderGeometry(jet ? 0.055 : 0.07, jet ? 0.04 : 0.03, 0.84, 10).rotateX(Math.PI / 2)), trBody, 0, 0, 0.06);
-    add(trPart(kind + 'nose', () => new THREE.SphereGeometry(jet ? 0.055 : 0.07, 10, 8).scale(1, 1, jet ? 1.9 : 1.2)), trBody, 0, 0, -0.36);
-    add(trPart(kind + 'wing', () => { const w = new THREE.BoxGeometry(jet ? 0.98 : 1.15, 0.014, jet ? 0.15 : 0.13); return w; }), trBody, 0, jet ? -0.02 : 0.06, jet ? 0.0 : -0.08);
-    add(trPart(kind + 'stab', () => new THREE.BoxGeometry(jet ? 0.36 : 0.38, 0.01, 0.08)), trBody, 0, jet ? 0.01 : 0.0, 0.44);
-    add(trPart(kind + 'fin', () => new THREE.BoxGeometry(0.014, jet ? 0.17 : 0.14, 0.12)), trTail, 0, jet ? 0.09 : 0.08, 0.43);
-    if (jet) for (const s of [-1, 1]) add(trPart('eng', () => new THREE.CylinderGeometry(0.03, 0.027, 0.13, 8).rotateX(Math.PI / 2)), trDark, s * 0.17, -0.06, -0.06);
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+    g.computeBoundingSphere(); return g;
+  }
+  const WIN = 0x222c38, WING = 0xe1e4e8, DARK = 0x2b2f35, TIRE = 0x1b1c1e;
+  const geoAt = (g, x, y, z, rx = 0, ry = 0, rz = 0) => g.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, rz)).setPosition(x, y, z));
+  function heliParts(f, lv) {
+    const parts = [], add = (g, c) => parts.push([g, c]);
+    const st = [[-6.4, 0.05, 0.05, -0.1], [-6.0, 0.55, 0.6, 0], [-4.8, 0.85, 0.95, 0.05], [-2.6, 0.9, 1.0, 0.1], [-1.2, 0.7, 0.8, 0.25], [0.2, 0.22, 0.25, 0.55], [5.6, 0.12, 0.14, 0.6], [6.4, 0.08, 0.1, 0.62]];
+    add(tubeGeo(st, 14, -Math.PI / 2, Math.PI * 1.5, 0, (a) => (Math.sin(a) < -0.35 ? lv.bot : lv.top)), 0);
+    add(tubeGeo(sampleSt(st, -6.1, -4.9, 3), 8, 0.05, Math.PI - 0.05, 0.02), WIN);
+    add(finSlab(5.2, 6.4, 0.5, 5.8, 6.6, 2.3, 0.06).geometry, lv.tail);
+    add(geoAt(new THREE.BoxGeometry(1.8, 0.06, 0.5), 0, 0.62, 5.5), lv.tail);
+    add(geoAt(new THREE.CylinderGeometry(0.22, 0.3, 0.5, 10), 0, 1.15, -2.6), DARK);
+    for (const r of [0, Math.PI / 2]) add(geoAt(new THREE.BoxGeometry(0.28, 0.05, 11), 0, 1.42, -2.6, 0, r + 0.4), DARK);
+    for (const sx of [-1, 1]) { add(geoAt(new THREE.BoxGeometry(0.1, 0.1, 4.2), sx * 0.9, -1.4, -3.0), DARK); add(geoAt(new THREE.BoxGeometry(0.08, 0.6, 0.08), sx * 0.8, -1.1, -4.2), DARK); add(geoAt(new THREE.BoxGeometry(0.08, 0.6, 0.08), sx * 0.8, -1.1, -1.9), DARK); }
+    add(geoAt(new THREE.CylinderGeometry(0.8, 0.8, 0.05, 12), 0.18, 0.62, 6.0, 0, 0, Math.PI / 2), DARK);
+    return parts;
+  }
+  function planeParts(f, lv, gear) {
+    const parts = [], add = (g, c) => parts.push([g, c]), L = f.L, R = f.R, hw = f.span / 2;
+    const nz = -L / 2, tz = L / 2, prop = !!(f.nose || f.props), nl = L * (prop ? 0.16 : 0.11), tl = L * (prop ? 0.4 : 0.27), up = R * (prop ? 0.5 : 0.72);
+    const rh = f.deck ? R * 1.22 : R, cy = f.deck ? R * 0.22 : 0, nd = f.nose ? 0 : 0.2;
+    const st = [[nz, 0.04 * R, 0.04 * R, cy - nd * R], [nz + nl * 0.1, 0.36 * R, 0.34 * rh, cy - nd * 0.9 * R], [nz + nl * 0.32, 0.66 * R, 0.66 * rh, cy - nd * 0.6 * R], [nz + nl * 0.64, 0.9 * R, 0.91 * rh, cy - nd * 0.25 * R], [nz + nl, R, rh, cy], [tz - tl, R, rh, cy], [tz - tl * 0.55, R * 0.74, rh * 0.74, cy + up * 0.38], [tz - tl * 0.16, R * 0.34, rh * 0.36, cy + up * 0.84], [tz, R * 0.12, R * 0.15, cy + up]];
+    const stripe = (a, z) => { const s = Math.sin(a); if (s < (f.wy > 0 ? -0.5 : -0.38)) return lv.bot; if (s > -0.2 && s < -0.06 && z > nz + nl && z < tz - tl * 0.5) return lv.acc; return lv.top; };
+    add(tubeGeo(st, 18, -Math.PI / 2, Math.PI * 1.5, 0, stripe), 0);
+    if (f.hump) add(tubeGeo([[nz + nl * 0.4, 0.3 * R, 0.25 * R, 0.5 * R], [nz + nl * 1.05, 0.72 * R, 0.66 * R, 0.62 * R], [nz + 0.27 * L, 0.72 * R, 0.66 * R, 0.62 * R], [nz + 0.36 * L, 0.2 * R, 0.15 * R, 0.85 * R]], 14, -Math.PI / 2, Math.PI * 1.5, 0, () => lv.top), 0);
+    // windscreen and cabin windows
+    add(tubeGeo(sampleSt(st, nz + nl * 0.36, nz + nl * 0.66, 2), 8, 0.42, Math.PI - 0.42, 0.012 * R), WIN);
+    if (!prop || f.props) for (const [a0, a1] of f.deck ? [[0.1, 0.2], [Math.PI - 0.2, Math.PI - 0.1], [0.56, 0.66], [Math.PI - 0.66, Math.PI - 0.56]] : [[0.18, 0.32], [Math.PI - 0.32, Math.PI - 0.18]]) add(tubeGeo(sampleSt(st, nz + nl * 1.05, tz - tl * 0.95, 1), 2, a0, a1, 0.01 * R), WIN);
+    else for (const sx of [-1, 1]) add(tubeGeo(sampleSt(st, nz + nl * 0.7, nz + nl * 1.6, 2), 3, sx > 0 ? 0.1 : Math.PI - 0.6, sx > 0 ? 0.6 : Math.PI - 0.1, 0.012 * R), WIN);
+    // wing
+    const x0 = R * 0.5, wy = f.wy * R, rootT = f.wR * (f.sw > 0.3 ? 0.11 : 0.15), wzt = f.wz + (hw - x0) * f.sw, wyt = wy + (hw - x0) * f.dih;
+    const wLE = (x) => f.wz + (Math.abs(x) - x0) * f.sw, wYat = (x) => wy + (Math.abs(x) - x0) * f.dih;
+    if (f.wy > 0) add(geoAt(new THREE.BoxGeometry(R * 1.1, rootT, f.wR), 0, wy + rootT / 2, f.wz + f.wR / 2), lv.top);
+    for (const sx of [-1, 1]) {
+      add(panel(sx * x0, sx * hw, { le: f.wz, te: f.wz + f.wR, y: wy, t: rootT }, { le: wzt, te: wzt + f.wT, y: wyt, t: f.wT * 0.1 }).geometry, WING);
+      if (f.wl) add(hexa([P(sx * (hw - 0.1), wyt, wzt), P(sx * hw, wyt, wzt), P(sx * hw, wyt, wzt + f.wT), P(sx * (hw - 0.1), wyt, wzt + f.wT), P(sx * (hw + 0.25), wyt + f.wl, wzt + f.wT * 0.6), P(sx * (hw + 0.3), wyt + f.wl, wzt + f.wT * 0.6), P(sx * (hw + 0.3), wyt + f.wl, wzt + f.wT * 1.1), P(sx * (hw + 0.25), wyt + f.wl, wzt + f.wT * 1.1)]).geometry, lv.tail);
+      for (const [ef, r, len] of f.eng || []) {
+        const ex = sx * ef * hw, ey = wYat(ex) - r * 1.25, ez = wLE(ex) - len * 0.62;
+        add(geoAt(nacGeo(r, len), ex, ey, ez), lv.eng);
+        add(geoAt(new THREE.CircleGeometry(r * 0.84, 12), ex, ey, ez + 0.04, 0, Math.PI), DARK);
+        add(geoAt(new THREE.BoxGeometry(r * 0.3, r * 1.0, len * 0.8), ex, ey + r * 0.95, ez + len * 0.55), WING);
+      }
+      for (const [ef, r, len, pr] of f.props || []) {
+        const ex = sx * ef * hw, ey = wYat(ex) - r * 0.3, ez = wLE(ex) - len * 0.4;
+        add(geoAt(nacGeo(r, len), ex, ey, ez), lv.top);
+        add(geoAt(new THREE.ConeGeometry(r * 0.5, r * 1.1, 10), ex, ey, ez - r * 0.45, -Math.PI / 2), DARK);
+        for (let k = 0; k < 2; k++) add(geoAt(new THREE.BoxGeometry(0.16, pr * 2, 0.06), ex, ey, ez - 0.1, 0, 0, 0.5 + k * Math.PI / 2), DARK);
+      }
+      if (f.rear) {
+        const [r, len] = f.rear, ex = sx * (R + r * 1.05), ez = tz - tl - len * 0.15, ey = cy + R * 0.38;
+        add(geoAt(nacGeo(r, len), ex, ey, ez), lv.eng);
+        add(geoAt(new THREE.CircleGeometry(r * 0.84, 12), ex, ey, ez + 0.03, 0, Math.PI), DARK);
+        add(geoAt(new THREE.BoxGeometry(r * 1.2, r * 0.35, len * 0.5), sx * (R + r * 0.2), ey, ez + len * 0.5), lv.top);
+      }
+    }
+    if (f.nose) {
+      add(geoAt(new THREE.ConeGeometry(R * 0.42, R * 0.7, 10), 0, 0, nz - R * 0.2, -Math.PI / 2), DARK);
+      for (let k = 0; k < 2; k++) add(geoAt(new THREE.BoxGeometry(0.14, f.nose * 2, 0.05), 0, 0, nz - 0.1, 0, 0, 0.6 + k * Math.PI / 2), DARK);
+    }
+    // tail
+    const fc = f.finC, fz0 = tz - fc - L * 0.015, fy0 = prof(st, fz0 + fc * 0.5)[3] + R * 0.45, fsw = prop ? 0.45 : 0.85, fy1 = fy0 + f.fin, ftz = fz0 + f.fin * fsw;
+    add(finSlab(fz0, fz0 + fc, fy0, ftz, ftz + fc * 0.42, fy1, Math.max(0.06, fc * 0.024)).geometry, lv.tail);
+    const sc = f.stab * (prop ? 0.2 : 0.26), ssw = prop ? 0.15 : 0.62, sy = f.T ? fy1 - 0.1 : prof(st, tz - sc)[3] + (prop ? 0 : R * 0.05), sz = f.T ? ftz - sc * 0.2 : tz - sc - L * 0.035;
+    for (const sx of [-1, 1]) add(panel(0, sx * f.stab / 2, { le: sz, te: sz + sc, y: sy, t: sc * 0.08 }, { le: sz + (f.stab / 2) * ssw, te: sz + (f.stab / 2) * ssw + sc * 0.45, y: sy + (f.T || prop ? 0 : f.stab * 0.05), t: sc * 0.04 }).geometry, f.T ? lv.tail : WING);
+    // landing gear for aircraft on the ground
+    if (gear) {
+      const gy = -f.gc * R, mz = f.wz + f.wR * 0.75, mx = f.wy > 0 || prop ? R * 1.0 : Math.min(hw * 0.2, R * 1.9), wr = R * (f.L > 30 ? 0.3 : 0.32), noseZ = nz + nl * 0.9;
+      for (const sx of [-1, 1]) { add(geoAt(new THREE.BoxGeometry(R * 0.12, -gy - R * 0.6, R * 0.12), sx * mx, gy / 2 - R * 0.2, mz), 0x9aa1a8); add(geoAt(new THREE.CylinderGeometry(wr, wr, wr * 0.8, 10), sx * mx, gy + wr, mz, 0, 0, Math.PI / 2), TIRE); }
+      add(geoAt(new THREE.BoxGeometry(R * 0.1, -gy - R * 0.6, R * 0.1), 0, gy / 2 - R * 0.2, noseZ), 0x9aa1a8); add(geoAt(new THREE.CylinderGeometry(wr * 0.75, wr * 0.75, wr * 0.6, 10), 0, gy + wr * 0.75, noseZ, 0, 0, Math.PI / 2), TIRE);
+    }
+    return parts;
+  }
+  const trMat = new THREE.MeshLambertMaterial({ vertexColors: true }), trCache = new Map();
+  function trGeo(fam, lv, gear) {
+    const key = `${fam}|${lv.key}|${gear ? 1 : 0}`;
+    let g = trCache.get(key);
+    if (!g) { const f = FAM[fam]; g = mergeParts(f.heli ? heliParts(f, lv) : planeParts(f, lv, gear), 1 / f.L); trCache.set(key, g); }
     return g;
   }
-  function trKind(a) {
-    const c = a.category || '';
-    if (c === 'A7') return 'heli';
-    if (c === 'A1' || c === 'B1' || c === 'B4' || c === 'A2') return 'prop';
-    if (c >= 'A3' && c <= 'A6') return 'jet';
-    return (typeof a.alt_baro === 'number' && a.alt_baro > 15000) || (a.gs || 0) > 220 ? 'jet' : 'prop';
+  // contrails: one ribbon mesh for every trail, billboarded towards the camera each frame
+  const CT_MAX = 48, CT_PTS = 40;
+  const ctPos = new Float32Array(CT_MAX * CT_PTS * 2 * 3), ctCol = new Float32Array(CT_MAX * CT_PTS * 2 * 4), ctGeo = new THREE.BufferGeometry();
+  ctGeo.setAttribute('position', new THREE.BufferAttribute(ctPos, 3).setUsage(THREE.DynamicDrawUsage));
+  ctGeo.setAttribute('color', new THREE.BufferAttribute(ctCol, 4).setUsage(THREE.DynamicDrawUsage));
+  { const ix = []; for (let k = 0; k < CT_MAX; k++) for (let i = 0; i < CT_PTS - 1; i++) { const a = (k * CT_PTS + i) * 2; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } ctGeo.setIndex(ix); }
+  const ctMesh = new THREE.Mesh(ctGeo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
+  ctMesh.frustumCulled = false; ctMesh.renderOrder = 3; scene.add(ctMesh);
+  const myTrail = { trail: [], lastT: 0, del: 2.2 }, _c1 = V3(), _c2 = V3(), _c3 = V3();
+  function trailFeed(src, x, y, z, make, now) {
+    const l = src.trail[src.trail.length - 1]; if (l && Math.abs(l.x - x) + Math.abs(l.z - z) > 6000) src.trail.length = 0;
+    if (make && now - src.lastT > 1000) { src.trail.push({ x, y, z, t: now }); src.lastT = now; }
+    while (src.trail.length && (now - src.trail[0].t > 39000 || src.trail.length > CT_PTS - 1)) src.trail.shift();
   }
-  const trSize = (a, kind) => kind === 'heli' ? 13 : ({ A1: 9, A2: 15, A3: 38, A4: 47, A5: 66, A6: 20, B1: 8 })[a.category] || (kind === 'jet' ? 40 : 11);
+  function drawTrails(now) {
+    const cp = camera.position, srcs = [];
+    if (myTrail.trail.length) srcs.push([myTrail, S.pos.x, S.pos.y, S.pos.z, AC.jet && S.pos.y > 7600 && !S.crashed]);
+    for (const t of LIVE.values()) if (t.trail.length && t.obj.visible) srcs.push([t, t.obj.position.x, t.obj.position.y, t.obj.position.z, t.ct]);
+    let k = 0;
+    for (const [src, hx, hy, hz, live] of srcs) {
+      if (k >= CT_MAX) break;
+      const pts = src.trail.slice(); if (live) pts.push({ x: hx, y: hy, z: hz, t: now });
+      const n = pts.length, base = k * CT_PTS * 2;
+      for (let i = 0; i < CT_PTS; i++) {
+        const q = pts[Math.min(i, n - 1)], age = (now - q.t) / 1000, j = base + i * 2;
+        const qa = pts[Math.max(0, Math.min(i, n - 1) - 1)], qb = pts[Math.min(n - 1, i + 1)];
+        _c1.set(qb.x - qa.x, qb.y - qa.y, qb.z - qa.z); _c2.set(cp.x - q.x, cp.y - q.y, cp.z - q.z);
+        _c3.crossVectors(_c1, _c2); const l = _c3.length() || 1, w = (6 + age * 1.7) / 2 / l, dl = src.del || 0.5;
+        ctPos[j * 3] = q.x + _c3.x * w; ctPos[j * 3 + 1] = q.y + _c3.y * w; ctPos[j * 3 + 2] = q.z + _c3.z * w;
+        ctPos[j * 3 + 3] = q.x - _c3.x * w; ctPos[j * 3 + 4] = q.y - _c3.y * w; ctPos[j * 3 + 5] = q.z - _c3.z * w;
+        const al = i >= n ? 0 : 0.7 * clamp((age - dl) / 1.4, 0, 1) * Math.pow(clamp(1 - age / 39, 0, 1), 1.3);
+        for (const o of [0, 4]) { ctCol[j * 4 + o] = 1; ctCol[j * 4 + o + 1] = 1; ctCol[j * 4 + o + 2] = 1; ctCol[j * 4 + o + 3] = al; }
+      }
+      k++;
+    }
+    ctGeo.setDrawRange(0, k * (CT_PTS - 1) * 6);
+    ctGeo.attributes.position.needsUpdate = true; ctGeo.attributes.color.needsUpdate = true;
+    ctMesh.visible = k > 0;
+  }
   function trRemove(id) {
     const t = LIVE.get(id); if (!t) return;
     scene.remove(t.obj); scene.remove(t.lab); const i = labels.indexOf(t.lab); if (i >= 0) labels.splice(i, 1);
     t.lab.material.map.dispose(); t.lab.material.dispose(); LIVE.delete(id);
+    if (tgt === id) { setTarget(null, true); toast(`${t.name} je ušel iz dosega podatkov.`, 2600); }
   }
   function trClear() { for (const id of [...LIVE.keys()]) trRemove(id); }
+  const wrapDeg = (d) => ((d % 360) + 540) % 360 - 180;
   function trIngest(list) {
     const now = performance.now(), seen = new Set(); let fresh = false;
     for (const a of list) {
-      if (typeof a.lat !== 'number' || typeof a.lon !== 'number' || !a.hex) continue;
+      if (typeof a.lat !== 'number' || typeof a.lon !== 'number' || !a.hex || /^C/.test(a.category || '')) continue;
       const [x0, z0] = geo(a.lat, a.lon);
       if (x0 < X0 - 30000 || x0 > XM + 30000 || z0 < Z0 - 30000 || z0 > ZM + 30000) continue;
       const ground = a.alt_baro === 'ground', ft = typeof a.alt_geom === 'number' ? a.alt_geom - 155 : typeof a.alt_baro === 'number' ? a.alt_baro : null;
       if (!ground && ft == null) continue;
-      const hdg = THREE.MathUtils.degToRad(((a.track ?? a.true_heading ?? 0) - D.conv)), sp = (a.gs || 0) * 0.5144, vs = ((a.geom_rate ?? a.baro_rate) || 0) * 0.00508;
+      const trk = a.track ?? a.true_heading ?? 0, hdg = THREE.MathUtils.degToRad(trk - D.conv), sp = (a.gs || 0) * 0.5144, vs = ((a.geom_rate ?? a.baro_rate) || 0) * 0.00508;
       const age = clamp(a.seen_pos || 0, 0, 20);
       const x = x0 + Math.sin(hdg) * sp * age, z = z0 - Math.cos(hdg) * sp * age;
       const y = ground ? null : ft * 0.3048 + vs * age;
       seen.add(a.hex);
       let t = LIVE.get(a.hex);
       if (!t) {
-        const kind = trKind(a), size = trSize(a, kind), name = ((a.flight || '').trim() || a.r || a.hex.toUpperCase());
-        const obj = trModel(kind); scene.add(obj);
+        const [fam, len] = famFor(a), lv = livFor(a, fam), name = (a.flight || '').trim() || a.r || a.hex.toUpperCase();
+        const obj = new THREE.Mesh(trGeo(fam, lv, ground), trMat); scene.add(obj);
         const lab = addLabel(a.t ? `${name} · ${a.t}` : name, 'traffic', x, 0, z, 60000, 15); lab.userData.pri = 1.8;
-        t = { obj, lab, size, kind, x, z, y: y ?? 0, ground, ex: 0, ey: 0, ez: 0, born: now };
-        LIVE.set(a.hex, t);
-        fresh = true;
+        t = { obj, lab, fam, lv, size: len, name, type: a.t || '', x, z, y: y ?? 0, ground, ex: 0, ey: 0, ez: 0, hdg, trk, trate: 0, bank: 0, pitch: 0, trail: [], lastT: 0, tUpd: now, ct: false };
+        LIVE.set(a.hex, t); fresh = true;
       } else {
         const px = t.x + t.ex, py = t.y + t.ey, pz = t.z + t.ez;
         t.x = x; t.z = z; if (y != null) t.y = y;
         t.ex = px - t.x; t.ez = pz - t.z; t.ey = t.ground || ground ? 0 : py - t.y;
         if (Math.hypot(t.ex, t.ez) > 5000) t.ex = t.ez = t.ey = 0;
+        const dtu = (now - t.tUpd) / 1000;
+        t.trate = typeof a.track_rate === 'number' ? a.track_rate : dtu > 0.5 && dtu < 30 ? clamp(wrapDeg(trk - t.trk) / dtu, -4, 4) : 0;
+        t.tUpd = now; t.trk = trk;
+        if (ground !== t.ground) t.obj.geometry = trGeo(t.fam, t.lv, ground);
+        // the heading jumps to the reported track; the drawn heading turns smoothly towards it
+        t.hdgErr = (wrapDeg(THREE.MathUtils.radToDeg(t.hdg + (t.hdgErr || 0) - hdg)) * Math.PI) / 180;
       }
-      t.ground = ground; t.hdg = hdg; t.sp = ground ? Math.min(sp, 15) : sp; t.vs = ground ? 0 : vs; t.seen = now; t.alt = y;
+      t.hdg = hdg; t.ground = ground; t.sp = ground ? Math.min(sp, 15) : sp; t.vs = ground ? 0 : vs; t.seen = now; t.alt = y; t.roll = typeof a.roll === 'number' ? a.roll : null;
+      t.ct = !ground && y > 7600 && sp > 150 && /narrow|wide|quad|a380|rj|biz/.test(t.fam);
     }
     for (const [id, t] of LIVE) if (!seen.has(id) && now - t.seen > 30000) trRemove(id);
     if (fresh) sizeLabels();
@@ -1781,7 +2162,7 @@ async function main(hot) {
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const d = await res.json(), n = trIngest(d.ac || d.aircraft || []);
       if (trFirst || trOk === false) toast(n ? `Promet v živo: ${n} ${n === 1 ? 'letalo' : n === 2 ? 'letali' : n < 5 ? 'letala' : 'letal'} nad Slovenijo` : 'Promet v živo: trenutno ni letal nad Slovenijo', 3200);
-      trOk = true; trFirst = false; trNext = performance.now() + 6000;
+      trOk = true; trFirst = false; trNext = performance.now() + 4000;
     } catch (e) {
       console.warn('traffic', e);
       if (trOk !== false) toast('Prometa v živo ni bilo mogoče naložiti. Preveri internetno povezavo.', 3600);
@@ -1789,44 +2170,113 @@ async function main(hot) {
     }
     trBusy = false;
   }
+  const _tq = new THREE.Quaternion(), _te = new THREE.Euler(0, 0, 0, 'YXZ');
   function updateTraffic(dt) {
     const now = performance.now();
-    if (!settings.traffic) { if (LIVE.size) trClear(); trOk = null; trFirst = true; return; }
+    trailFeed(myTrail, S.pos.x - S.vel.x * 0.15, S.pos.y, S.pos.z - S.vel.z * 0.15, AC.jet && S.pos.y > 7600 && state === 'fly', now);
+    if (!settings.traffic) { if (LIVE.size) trClear(); trOk = null; trFirst = true; drawTrails(now); tgtMarker(); return; }
     if (!trBusy && now > trNext && !document.hidden) trPoll();
     const k = Math.exp(-dt / 1.6), cp = camera.position;
     for (const t of LIVE.values()) {
+      const tr = THREE.MathUtils.degToRad(t.trate) * (t.ground ? 0 : 1);
+      t.hdg += tr * dt; t.hdgErr = (t.hdgErr || 0) * Math.exp(-dt / 1.2);
       t.x += Math.sin(t.hdg) * t.sp * dt; t.z -= Math.cos(t.hdg) * t.sp * dt; if (!t.ground) t.y += t.vs * dt;
       t.ex *= k; t.ey *= k; t.ez *= k;
-      const x = t.x + t.ex, z = t.z + t.ez, gh = surface(x, z).h;
-      const y = t.ground ? gh + t.size * 0.12 : Math.max(t.y + t.ey, gh + 20);
+      const x = t.x + t.ex, z = t.z + t.ez, gh = surface(x, z).h, f = FAM[t.fam];
+      const y = t.ground ? gh + (f.gc * f.R * t.size) / f.L : Math.max(t.y + t.ey, gh + 20);
       const d = Math.hypot(x - cp.x, y - cp.y, z - cp.z), s = t.size * clamp(d / 5000, 1, 4);
-      t.obj.position.set(x, y, z); t.obj.rotation.set(0, -t.hdg, 0); t.obj.scale.setScalar(s);
-      t.obj.visible = d < 70000;
-      t.lab.position.set(x, y + s * 0.3 + 12, z);
+      const bankT = t.ground ? 0 : t.roll != null ? THREE.MathUtils.degToRad(t.roll) : Math.atan((t.sp * tr) / 9.81);
+      t.bank += (clamp(bankT, -0.6, 0.6) - t.bank) * (1 - Math.exp(-dt * 1.5));
+      t.pitch += ((t.ground ? 0 : Math.atan2(t.vs, Math.max(t.sp, 30)) + 0.03) - t.pitch) * (1 - Math.exp(-dt * 1.5));
+      t.obj.position.set(x, y, z); t.obj.quaternion.setFromEuler(_te.set(t.pitch, -(t.hdg + t.hdgErr), -t.bank, 'YXZ')); t.obj.scale.setScalar(s);
+      t.obj.visible = d < 75000;
+      t.lab.position.set(x, y + s * 0.32 + 12, z);
+      trailFeed(t, x - Math.sin(t.hdg) * t.size * 0.6, y, z + Math.cos(t.hdg) * t.size * 0.6, t.ct, now);
     }
+    drawTrails(now);
+    tgtMarker();
   }
   function trDraw(g, P, sc, clip) {
     if (!settings.traffic) return;
     g.save(); g.lineWidth = 2 * sc; g.strokeStyle = '#06121c';
-    for (const t of LIVE.values()) {
+    for (const [id, t] of LIVE) {
       const [x, y] = P(t.x + t.ex, t.z + t.ez); if (clip && !clip(x, y)) continue;
-      g.save(); g.translate(x, y); g.rotate(t.hdg); g.fillStyle = t.ground ? '#b9c6d2' : '#5fd0ff';
-      g.beginPath(); g.moveTo(0, -8 * sc); g.lineTo(5.5 * sc, 6 * sc); g.lineTo(0, 3 * sc); g.lineTo(-5.5 * sc, 6 * sc); g.closePath(); g.stroke(); g.fill(); g.restore();
+      const me = id === tgt, k = me ? sc * 1.45 : sc;
+      g.save(); g.translate(x, y); g.rotate(t.hdg); g.fillStyle = me ? '#ffc93c' : t.ground ? '#b9c6d2' : '#5fd0ff';
+      g.beginPath(); g.moveTo(0, -8 * k); g.lineTo(5.5 * k, 6 * k); g.lineTo(0, 3 * k); g.lineTo(-5.5 * k, 6 * k); g.closePath(); g.stroke(); g.fill();
+      if (me) { g.strokeStyle = '#ffc93c'; g.beginPath(); g.arc(0, 0, 13 * k, 0, 7); g.stroke(); }
+      g.restore();
     }
     g.restore();
   }
+  // ---------------------------------------------------------------- following another aircraft
+  const tgtEl = $('tgt'), mkEl = $('tgMk'), arEl = $('tgArr');
+  function tgtDist(t) { return Math.hypot(t.x + t.ex - S.pos.x, (t.ground ? 0 : t.y + t.ey) - S.pos.y, t.z + t.ez - S.pos.z); }
+  function setTarget(id, quiet) {
+    tgt = id && LIVE.has(id) ? id : null; const t = tgt && LIVE.get(tgt);
+    tgtEl.hidden = !t; $('bFollow').classList.toggle('on', !!t); $('bFollow').textContent = t ? 'Naslednji' : 'Sledi';
+    if (t) { $('tgName').textContent = t.type ? `${t.name} · ${t.type}` : t.name; tgtCard(); if (!quiet) toast(`Slediš letalu ${t.name}`, 1800); }
+    if (!t) { mkEl.hidden = arEl.hidden = true; }
+  }
+  $('bFollow').addEventListener('click', () => {
+    if (!settings.traffic) { toast('Najprej v nastavitvah vklopi Promet v živo.', 2600); return; }
+    const L = [...LIVE.entries()].filter(([, t]) => !t.ground).sort((a, b) => tgtDist(a[1]) - tgtDist(b[1]));
+    if (!L.length) { toast(trOk ? 'V zraku trenutno ni nobenega letala.' : 'Podatki o prometu se še nalagajo.', 2400); return; }
+    const i = L.findIndex(([id]) => id === tgt);
+    if (tgt && i === L.length - 1) { setTarget(null); toast('Sledenje je izklopljeno.', 1600); return; }
+    setTarget(L[i + 1][0]);
+  });
+  $('tgX').addEventListener('click', () => setTarget(null));
+  $('tgGo').addEventListener('click', jumpBehind);
+  function tgtCard() {
+    const t = tgt && LIVE.get(tgt); if (!t) return;
+    const d = tgtDist(t), dy = (t.ground ? surface(t.x, t.z).h : t.y + t.ey) - (S.pos.y - AC.gear);
+    $('tgInfo').textContent = `${fmt(d / 1000, d < 10000 ? 1 : 0)} km · ${Math.abs(dy) < 30 ? 'enaka višina' : `${dy > 0 ? 'višje' : 'nižje'} ${Math.round(Math.abs(dy))} m`}`;
+    $('tgSpd').textContent = t.ground ? 'Na tleh' : `${Math.round(t.y + t.ey)} m · ${Math.round(t.sp * 3.6)} km/h (ti ${Math.round(S.vel.length() * 3.6)})`;
+    $('tgGo').hidden = t.ground;
+  }
+  function tgtMarker() {
+    const t = tgt && LIVE.get(tgt);
+    if (!t || (state !== 'fly' && state !== 'crash')) { mkEl.hidden = arEl.hidden = true; return; }
+    camera.updateMatrixWorld(); _lp.copy(t.obj.position).project(camera);
+    const W = innerWidth, H = innerHeight, behind = _lp.z > 1;
+    let x = ((_lp.x + 1) / 2) * W, y = ((1 - _lp.y) / 2) * H;
+    if (!behind && x > 24 && x < W - 24 && y > 24 && y < H - 24) {
+      mkEl.hidden = false; arEl.hidden = true; mkEl.style.transform = `translate(${x}px,${y}px)`;
+      $('tgMkD').textContent = `${fmt(tgtDist(t) / 1000, 1)} km`;
+    } else {
+      if (behind) { x = W - x; y = H - y; }
+      const cx = W / 2, cy = H / 2, dx = x - cx, dy = y - cy || 0.001, kk = Math.min((W / 2 - 44) / Math.max(Math.abs(dx), 1e-3), (H / 2 - 44) / Math.max(Math.abs(dy), 1e-3));
+      arEl.hidden = false; mkEl.hidden = true; arEl.style.transform = `translate(${cx + dx * kk}px,${cy + dy * kk}px) rotate(${Math.atan2(dy, dx)}rad)`;
+    }
+  }
+  // put the player behind the target: same height, heading and (as far as the plane can) speed
+  function jumpBehind() {
+    const t = tgt && LIVE.get(tgt); if (!t || t.ground) return;
+    const h = t.hdg, d = 1200 + t.size * 10, x = t.x + t.ex - Math.sin(h) * d, z = t.z + t.ez + Math.cos(h) * d;
+    const top = AC.jet ? 12500 : AC.turbo ? 7600 : 4500, y = Math.min(Math.max(t.y + t.ey, surface(x, z).h + 300), top), rs = Math.sqrt(sigAt(y));
+    const vmax = Math.min((AC.vne * 0.85) / rs, AC.mmo ? AC.mmo * 0.96 * sosAt(y) : 1e9), spd = clamp(t.sp, (AC.vs * 1.6) / rs, vmax);
+    $('mapOv').classList.remove('on');
+    placeStart({ kind: 'air', x, z, alt: y, hdg: THREE.MathUtils.radToDeg(h), spd, thr: null, flaps: 0 });
+    state = 'fly'; last = performance.now(); myTrail.trail.length = 0; cam.q.copy(S.q);
+    const slow = t.sp > vmax * 1.04, low = t.y + t.ey > top + 200;
+    toast(AC.jet && slow ? `${t.name} leti s ${Math.round(t.sp * 3.6)} km/h glede na tla, verjetno z močnim vetrom v hrbet. Hitreje ne gre, zato bo počasi ušel.`
+      : slow || low ? `${t.name} leti ${low ? `na ${Math.round((t.y + t.ey) / 100) * 100} m` : `s ${Math.round(t.sp * 3.6)} km/h`}, ${AC.name} tega ne zmore. Za sledenje potniškim letalom izberi Airbus A320neo.`
+      : `Si ${fmt(d / 1000, 1)} km za letalom ${t.name}. Plin je na ${Math.round(S.thr * 100)} %, za dohitevanje ga dodaj.`, 4800);
+  }
   const optSync = () => {
-    $('oAssist').checked = settings.assist; $('oInvert').checked = settings.invert; $('oSound').checked = settings.sound; $('oLabels').checked = settings.labels; $('oTraffic').checked = settings.traffic; $('oTilt').checked = settings.tilt;
+    $('oAssist').checked = settings.assist; $('oInvert').checked = settings.invert; $('oSound').checked = settings.sound; $('oLabels').checked = settings.labels; $('oTraffic').checked = settings.traffic; $('oTilt').checked = settings.tilt; $('oTurb').checked = settings.turb;
     $('invDesc').textContent = settings.invert ? 'Palica navzgor dvigne nos.' : 'Palica navzdol (proti sebi) dvigne nos, kot v pravem letalu.';
     $('cStick').textContent = settings.invert ? 'Potisni navzgor: nos gor in vzpenjanje. Povleci navzdol: spuščanje. Levo ali desno: nagib in zavoj. Na tleh zavija prednje kolo.' : 'Povleci navzdol (proti sebi): nos gor in vzpenjanje. Potisni navzgor: spuščanje. Levo ali desno: nagib in zavoj. Na tleh zavija prednje kolo.';
   };
-  for (const [id, key] of [['oAssist', 'assist'], ['oInvert', 'invert'], ['oSound', 'sound'], ['oLabels', 'labels'], ['oTraffic', 'traffic'], ['oTilt', 'tilt']]) $(id).addEventListener('change', (e) => { settings[key] = e.target.checked; saveSettings(); optSync(); if (key === 'tilt') tiltEnable(); });
+  for (const [id, key] of [['oAssist', 'assist'], ['oInvert', 'invert'], ['oSound', 'sound'], ['oLabels', 'labels'], ['oTraffic', 'traffic'], ['oTilt', 'tilt'], ['oTurb', 'turb']]) $(id).addEventListener('change', (e) => { settings[key] = e.target.checked; saveSettings(); optSync(); if (key === 'tilt') tiltEnable(); });
   function begin() {
     $('menu').classList.add('hide'); document.body.classList.add('fly');
     tiltEnable().then(() => tiltCal()); if (tilt.on && isTouch && !settings.tiltTold) { settings.tiltTold = true; saveSettings(); setTimeout(() => toast('Nagibanje: drži telefon kot volan. Lega ob vzletu je sredina, gumb Sredina jo ponastavi.', 4500), 1200); }
     sfx.init(); state = 'fly'; last = performance.now(); setView(view); setThrUI(); setGearUI();
     if (!settings.coached) { document.body.classList.add('coaching'); setTimeout(() => document.body.classList.remove('coaching'), 9000); settings.coached = true; saveSettings(); }
-    toast(curStart.kind === 'rwy' ? `Dodaj plin do konca in pri ${AC.vr} km/h ${settings.invert ? 'potisni palico navzgor' : 'povleci palico navzdol'}.${AC.retract ? ' Po vzletu dvigni kolesa.' : ''}` : curStart.kind === 'app' ? `Za spuščanje drži palico rahlo ${settings.invert ? 'navzdol' : 'navzgor'}. Lučke PAPI ob stezi: dve beli in dve rdeči pomenita pravilno višino.` : 'Srečen let!', 4200);
+    if (AC.jet && curStart.kind === 'rwy') toast(`Zakrilca so na ${S.flapT}°. Dodaj plin do konca – motorja se zavrtita v nekaj sekundah. Pri ${AC.vr} km/h ${settings.invert ? 'potisni palico navzgor' : 'povleci palico navzdol'}, po vzletu dvigni kolesa.`, 5200);
+    else toast(curStart.kind === 'rwy' ? `Dodaj plin do konca in pri ${AC.vr} km/h ${settings.invert ? 'potisni palico navzgor' : 'povleci palico navzdol'}.${AC.retract ? ' Po vzletu dvigni kolesa.' : ''}` : curStart.kind === 'app' ? `Za spuščanje drži palico rahlo ${settings.invert ? 'navzdol' : 'navzgor'}. Lučke PAPI ob stezi: dve beli in dve rdeči pomenita pravilno višino.` : 'Srečen let!', 4200);
   }
   $('go').onclick = begin;
   function pause() { if (state !== 'fly') return; state = 'pause'; $('pInfo').textContent = `${Math.round(S.vel.length() * 3.6)} km/h · ${Math.round(S.pos.y)} m n. m.`; $('dPause').classList.add('on'); }
@@ -1855,7 +2305,7 @@ async function main(hot) {
     if (AC.electric && hot.bat != null) S.bat = hot.bat;
     setView(hot.view || 0); setThrUI(); setFlapUI(); setGearUI(); primeTerrain(S.pos);
   }
-  window.__sim = { tilt, onMotion, LIVE, trIngest, geo, S, inp, settings, get state() { return state; }, get AC() { return AC; }, begin, selectStart, selectPlane, setView, placeStart, STARTS, PLANES, surface, groundH, step, RW, renderer, camera, openMap, toggleGear, drawn: () => drawn.length, nodes: () => nodes.size };
+  window.__sim = { tilt, onMotion, LIVE, trIngest, trClear, cam, mapXY: (x, z) => mapFit && [(mapFit.ox + ((x - X0) / CELL) * mapFit.s) / mapFit.dpr, (mapFit.oy + ((z - Z0) / CELL) * mapFit.s) / mapFit.dpr], get rig() { return rig; }, geo, setTarget, jumpBehind, myTrail, get tgt() { return tgt; }, S, inp, settings, get state() { return state; }, get AC() { return AC; }, begin, selectStart, selectPlane, setView, placeStart, STARTS, PLANES, surface, groundH, step, RW, renderer, camera, openMap, toggleGear, drawn: () => drawn.length, nodes: () => nodes.size };
   setLoad('Pripravljeno', 1);
   $('load').classList.add('hide');
   if (state === 'menu') $('menu').classList.remove('hide');

@@ -2,9 +2,11 @@
 
 Letalski simulator nad pravim reliefom Slovenije, kot Android aplikacija.
 
-- Štiri letala: Cessna 172, Pipistrel Virus SW 121, Pipistrel Velis Electro in Pilatus PC-9M Hudournik
+- Pet letal: Cessna 172, Pipistrel Virus SW 121, Pipistrel Velis Electro, Pilatus PC-9M Hudournik in potniški Airbus A320neo
 - Pravi relief Slovenije, 16 letališč, mesta, vrhovi, reke in jezera
-- **Promet v živo**: prava letala, ki so ta trenutek nad Slovenijo (ADS-B)
+- **Promet v živo**: prava letala, ki so ta trenutek nad Slovenijo (ADS-B), z modeli po tipu letala, barvami letalskih družb in kondenznimi sledmi na višini
+- **Sledenje**: gumb *Sledi* izbere letalo iz prometa, *Za njim* te postavi v zrak za njim; letalo lahko izbereš tudi na karti
+- Mehanika letenja: standardna atmosfera, indicirana hitrost in Mach, učinek tal, turbulenca (lahko jo izklopiš), počasno navijanje reaktivnih motorjev, zaščite letalnih omejitev pri Airbusu, padec krila pri izgubi vzgona pri malih letalih
 - **Upravljanje z nagibanjem telefona**: telefon držiš kot volan
 - Igra deluje brez interneta; internet je potreben samo za promet v živo
 
@@ -21,6 +23,8 @@ Prenesi `CessnaSLO.apk` z [Releases](../../releases), ga odpri na telefonu in do
 | Spust | potisni stran | zgornji rob stran od sebe |
 
 Plin je drsnik desno, smerno krmilo spodaj. Gumb **Sredina** ponastavi lego telefona za raven let.
+
+Airbus vzleti z zakrilci 10° pri približno 270 km/h. Po vzletu dvigni kolesa, na potovalni višini (10 000 m) leti s približno 830 km/h. Za sledenje vklopi *Promet v živo* v nastavitvah, pritisni **Sledi** (vsak naslednji pritisk izbere naslednje letalo) in nato **Za njim**.
 
 ## Gradnja
 
