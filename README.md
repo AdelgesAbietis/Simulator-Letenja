@@ -7,6 +7,8 @@ Letalski simulator nad pravim reliefom Slovenije in sosednjih držav, kot Androi
 - Gozdovi po lidarskem modelu krošenj in gozdnih sestojih: višina dreves ter iglavci in listavci, kot rastejo v resnici
 - **Prave ceste in železnice** iz OpenStreetMap, od avtocest do ulic; hiše stojijo ob ulicah in so obrnjene proti njim, drevesa ne rastejo na cestah
 - Njive, naselja, skale, ledeniki, reke, jezera in morje z valovi in odsevi
+- **Prave visoke stavbe, dimniki in cerkve** iz OpenStreetMap: nebotičniki z okni (Ljubljana, Zagreb, Gradec …), Trboveljski dimnik (360 m) in drugi dimniki z rdeče-belimi pasovi, hladilni stolp v Šoštanju, TV stolpi in oddajniki ter okoli 11.000 cerkva z zvoniki
+- **Trki**: zabiješ se lahko v hišo, stavbo, cerkev, dimnik, stolp, drevo, letališko stavbo ali v drugo letalo
 - **Vreme**: jasno, oblačno, dež, nevihta s strelami in grmenjem, megla po dolinah ali sneg (pokrajina pobeli); ali **vreme v živo** – tako, kot je ta trenutek tam, kjer letiš (Open-Meteo). Veter in sunki vplivajo na let, puščica na zaslonu kaže smer in moč vetra
 - 35 letališč, med njimi Celovec, Gradec, Trst, Benetke, Zagreb, Reka in Pulj; meje na karti in obvestilo, ko preletiš mejo
 - **Promet v živo**: prava letala, ki so ta trenutek v zraku okoli tebe (ADS-B), z modeli po tipu letala, barvami letalskih družb in kondenznimi sledmi na višini
@@ -67,8 +69,10 @@ Prva gradnja ustvari ključ za podpis `release.jks`. Shrani ga, ker telefon poso
 - `app/assets/teren.bin`: relief in raba tal (mreža 100 m, opis zapisa v `tools/terrain/README.md`)
 - `app/assets/teren.json`: letališča, kraji, vrhovi, meje in izhodišča
 - `app/assets/roads.bin`: ceste in železnice (opis zapisa v `tools/roads/README.md`)
+- `app/assets/zgradbe.bin`: visoke stavbe, dimniki, stolpi in cerkve (opis zapisa v `tools/buildings/README.md`)
 - `tools/terrain/`: skripte, ki iz javnih podatkov naredijo teren
 - `tools/roads/`: skripte, ki iz OpenStreetMap (prek Overture Maps) naredijo ceste
+- `tools/buildings/`: skripte, ki iz OpenStreetMap (prek Overture Maps) naredijo visoke stavbe, dimnike in cerkve
 - `app/src/si/cessna/sim/MainActivity.java`: WebView, ki igro streže iz paketa, in posrednik za promet v živo
 
 ## Viri in licence
@@ -79,7 +83,7 @@ Prva gradnja ustvari ključ za podpis `release.jks`. Shrani ga, ker telefon poso
 - Relief: Copernicus DEM GLO-90, © DLR e.V. 2010–2014 in © Airbus Defence and Space GmbH 2014–2018, na voljo v programu Copernicus Evropske unije in ESA; v gozdu popravljen z lidarskim modelom krošenj
 - Lidarski model krošenj DMK 2023–2025 in gozdni sestoji: [Zavod za gozdove Slovenije](https://prostor.zgs.gov.si) (javni podatki)
 - Raba tal, vode in pozidana območja: © ESA WorldCover project 2021 / vsebuje spremenjene podatke Copernicus Sentinel (2021), ki jih je obdelal konzorcij ESA WorldCover (CC BY 4.0)
-- Ceste in železnice: © sodelavci [OpenStreetMap](https://www.openstreetmap.org/copyright), prek [Overture Maps](https://overturemaps.org); `app/assets/roads.bin` je na voljo pod licenco ODbL 1.0
+- Ceste, železnice, visoke stavbe, dimniki in cerkve: © sodelavci [OpenStreetMap](https://www.openstreetmap.org/copyright), prek [Overture Maps](https://overturemaps.org); `app/assets/roads.bin` in `app/assets/zgradbe.bin` sta na voljo pod licenco ODbL 1.0
 - Letališča: [OurAirports](https://ourairports.com) (javna domena)
 - Meje držav: [Natural Earth](https://www.naturalearthdata.com) (javna domena)
 - Vreme v živo: [Open-Meteo.com](https://open-meteo.com) (CC BY 4.0)
