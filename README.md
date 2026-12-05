@@ -1,1 +1,86 @@
-# Simulator-Letenja
+# Cessna SLO
+
+Letalski simulator nad pravim reliefom Slovenije in sosednjih držav, kot Android aplikacija.
+
+- Pet letal: Cessna 172, Pipistrel Virus SW 121, Pipistrel Velis Electro, Pilatus PC-9M Hudournik in potniški Airbus A320neo
+- Pravi relief Slovenije in sosednjih držav (Avstrija, Furlanija in Benetke, Istra in Kvarner, Zagreb, del Madžarske in Bosne), približno 400 × 320 km v celicah po 100 m
+- Gozdovi po lidarskem modelu krošenj in gozdnih sestojih: višina dreves ter iglavci in listavci, kot rastejo v resnici
+- **Prave ceste in železnice** iz OpenStreetMap, od avtocest do ulic; hiše stojijo ob ulicah in so obrnjene proti njim, drevesa ne rastejo na cestah
+- Njive, naselja, skale, ledeniki, reke, jezera in morje z valovi in odsevi
+- 35 letališč, med njimi Celovec, Gradec, Trst, Benetke, Zagreb, Reka in Pulj; meje na karti in obvestilo, ko preletiš mejo
+- **Promet v živo**: prava letala, ki so ta trenutek v zraku okoli tebe (ADS-B), z modeli po tipu letala, barvami letalskih družb in kondenznimi sledmi na višini
+- **Sledenje**: gumb *Sledi* izbere letalo iz prometa, *Za njim* te postavi v zrak za njim; letalo lahko izbereš tudi na karti
+- **Avtopilot**: sam leti za izbranim letalom (smer, višina in hitrost), brez izbranega letala drži višino, smer in hitrost; premik palice ali plina ga izklopi
+- **Igralni plošček** prek Bluetootha (Xbox, PlayStation in podobni)
+- Mehanika letenja: standardna atmosfera, indicirana hitrost in Mach, učinek tal, turbulenca (lahko jo izklopiš), počasno navijanje reaktivnih motorjev, zaščite letalnih omejitev pri Airbusu, padec krila pri izgubi vzgona pri malih letalih
+- **Upravljanje z nagibanjem telefona** (privzeto izklopljeno): telefon držiš kot volan; vklopiš ga v nastavitvah ali med letom v meniju *Pavza*
+- Igra deluje brez interneta; internet je potreben samo za promet v živo
+
+## Namestitev
+
+Prenesi `CessnaSLO.apk` z [Releases](../../releases), ga odpri na telefonu in dovoli nameščanje iz tega vira. Potreben je Android 6.0 ali novejši.
+
+## Upravljanje
+
+| | Palica na zaslonu | Nagibanje telefona |
+|---|---|---|
+| Zavoj | levo / desno | zasuči kot volan |
+| Vzpon | povleci proti sebi | zgornji rob proti sebi |
+| Spust | potisni stran | zgornji rob stran od sebe |
+
+Plin je drsnik desno, smerno krmilo spodaj. Gumb **Sredina** ponastavi lego telefona za raven let.
+
+Airbus vzleti z zakrilci 10° pri približno 270 km/h. Po vzletu dvigni kolesa, na potovalni višini (10 000 m) leti s približno 830 km/h. Za sledenje vklopi *Promet v živo* v nastavitvah, pritisni **Sledi** (vsak naslednji pritisk izbere naslednje letalo) in nato **Za njim**.
+
+### Igralni plošček
+
+| Tipka | Ukaz |
+|---|---|
+| Levi ročaj | palica (nagib in višina) |
+| Desni ročaj | pogled naokoli, pritisk nanj ga poravna |
+| RT / LT | plin gor / dol |
+| LB / RB | smerno krmilo |
+| A | zavore (v menijih potrdi) |
+| B | kolesa |
+| X / Y | zakrilca dol / gor |
+| View | menjava pogleda |
+| Menu | pavza |
+| Smerni križ | gor avtopilot, desno *Sledi*, levo nehaj slediti, dol *Za njim* |
+
+Android ploščka ne posreduje WebViewu, zato ga `MainActivity` bere sama in stanje ponudi strani prek `AndroidPad`.
+
+## Gradnja
+
+Gradnja ne potrebuje Gradla ali Android Studia, le orodja iz paketov Ubuntu/Debian:
+
+```bash
+sudo apt-get install android-sdk-platform-23 aapt apksigner zipalign dalvik-exchange openjdk-17-jdk-headless
+./build.sh
+```
+
+Prva gradnja ustvari ključ za podpis `release.jks`. Shrani ga, ker telefon posodobitev sprejme le, če je podpisana z istim ključem. Geslo nastaviš z `KEYSTORE_PASS`.
+
+## Zgradba
+
+- `app/assets/index.html`: celoten simulator (three.js, WebGL)
+- `app/assets/teren.bin`: relief in raba tal (mreža 100 m, opis zapisa v `tools/terrain/README.md`)
+- `app/assets/teren.json`: letališča, kraji, vrhovi, meje in izhodišča
+- `app/assets/roads.bin`: ceste in železnice (opis zapisa v `tools/roads/README.md`)
+- `tools/terrain/`: skripte, ki iz javnih podatkov naredijo teren
+- `tools/roads/`: skripte, ki iz OpenStreetMap (prek Overture Maps) naredijo ceste
+- `app/src/si/cessna/sim/MainActivity.java`: WebView, ki igro streže iz paketa, in posrednik za promet v živo
+
+## Viri in licence
+
+- Koda: MIT (glej `LICENSE`)
+- [three.js](https://threejs.org) 0.170: MIT
+- Pisavi Barlow in Barlow Semi Condensed: SIL Open Font License 1.1
+- Relief: Copernicus DEM GLO-90, © DLR e.V. 2010–2014 in © Airbus Defence and Space GmbH 2014–2018, na voljo v programu Copernicus Evropske unije in ESA; v gozdu popravljen z lidarskim modelom krošenj
+- Lidarski model krošenj DMK 2023–2025 in gozdni sestoji: [Zavod za gozdove Slovenije](https://prostor.zgs.gov.si) (javni podatki)
+- Raba tal, vode in pozidana območja: © ESA WorldCover project 2021 / vsebuje spremenjene podatke Copernicus Sentinel (2021), ki jih je obdelal konzorcij ESA WorldCover (CC BY 4.0)
+- Ceste in železnice: © sodelavci [OpenStreetMap](https://www.openstreetmap.org/copyright), prek [Overture Maps](https://overturemaps.org); `app/assets/roads.bin` je na voljo pod licenco ODbL 1.0
+- Letališča: [OurAirports](https://ourairports.com) (javna domena)
+- Meje držav: [Natural Earth](https://www.naturalearthdata.com) (javna domena)
+- Promet v živo: [airplanes.live](https://airplanes.live), [adsb.lol](https://adsb.lol) (ODbL), [adsb.fi](https://adsb.fi); samo za nekomercialno rabo
+
+Simulator je igra in ni namenjen pravemu letalskemu usposabljanju ali navigaciji.
