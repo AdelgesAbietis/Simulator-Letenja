@@ -55,6 +55,7 @@ public class MainActivity extends Activity {
                     Map<String, String> h = new HashMap<String, String>();
                     h.put("Access-Control-Allow-Origin", "*");
                     h.put("Cache-Control", "no-cache");
+                    try { h.put("Content-Length", String.valueOf(getAssets().openFd(p).getLength())); } catch (Exception e) { }
                     return new WebResourceResponse(mime(p), mime(p).startsWith("text") || p.endsWith(".js") || p.endsWith(".json") ? "utf-8" : null, 200, "OK", h, in);
                 } catch (Exception e) {
                     return notFound();
@@ -90,7 +91,7 @@ public class MainActivity extends Activity {
             try {
                 c = (HttpURLConnection) new URL(String.format(FEEDS[f], lat, lon, r)).openConnection();
                 c.setConnectTimeout(6000); c.setReadTimeout(8000);
-                c.setRequestProperty("User-Agent", "CessnaSLO/1.6 (flight sim)");
+                c.setRequestProperty("User-Agent", "CessnaSLO/1.7 (flight sim)");
                 c.setRequestProperty("Accept", "application/json");
                 if (c.getResponseCode() != 200) continue;
                 InputStream in = c.getInputStream();

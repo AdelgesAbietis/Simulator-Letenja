@@ -32,7 +32,7 @@ button{font:inherit;color:inherit}
 #load.err #loadTxt{background:rgba(150,28,20,.8);padding:10px 12px;border-radius:10px}
 #c{position:fixed;inset:0;width:100%;height:100%;display:block}
 </style>
-<div id="load"><div class="lbox"><h1>Cessna nad Slovenijo</h1><p>Letalski simulator nad pravim reliefom Slovenije</p><div class="bar"><div id="loadBar"></div></div><div id="loadTxt">Nalagam …</div></div></div>
+<div id="load"><div class="lbox"><h1>Cessna nad Slovenijo</h1><p>Letalski simulator nad pravim reliefom Slovenije in sosednjih držav</p><div class="bar"><div id="loadBar"></div></div><div id="loadTxt">Nalagam …</div></div></div>
 <canvas id="c"></canvas>
 
 <style>
@@ -161,7 +161,7 @@ body.coaching .coach{display:block}
 <div id="menu" class="hide">
   <div class="card">
     <h1>Cessna nad Slovenijo</h1>
-    <p class="sub">Štiri letala nad pravim reliefom Slovenije, od Triglava do morja. Šestnajst letališč, mesta, reke in jezera.</p>
+    <p class="sub">Letala nad pravim reliefom Slovenije in sosednjih držav, od Grossglocknerja do Kvarnerja. 35 letališč, mesta, gozdovi, reke, jezera in morje.</p>
     <h2>Letalo</h2>
     <div class="starts" id="planes"></div>
     <h2>Kje začneš?</h2>
@@ -173,9 +173,9 @@ body.coaching .coach{display:block}
     <label class="tg"><input type="checkbox" id="oLabels"><b>Imena krajev, vrhov in letališč</b></label>
     <label class="tg"><input type="checkbox" id="oTilt"><b>Upravljanje z nagibanjem telefona</b><small>Telefon drži kot volan. Nagni levo ali desno za zavoj, zgornji rob proti sebi za vzpon, stran od sebe za spust. Gumb Sredina ponastavi lego, v kateri letalo leti naravnost. Palica na zaslonu deluje še naprej. Vklopiš ali izklopiš ga tudi med letom v meniju Pavza.</small></label>
     <label class="tg"><input type="checkbox" id="oTurb"><b>Turbulenca</b><small>Rahlo premetavanje v zraku, močnejše nizko nad hribi. Lahka letala ga čutijo bolj kot potniško.</small></label>
-    <label class="tg"><input type="checkbox" id="oTraffic"><b>Promet v živo</b><small>Prava letala, ki so ta trenutek v zraku nad Slovenijo (ADS-B, airplanes.live in adsb.lol). Potrebuje internet.</small></label>
+    <label class="tg"><input type="checkbox" id="oTraffic"><b>Promet v živo</b><small>Prava letala, ki so ta trenutek v zraku okoli tebe (ADS-B, airplanes.live in adsb.lol). Potrebuje internet.</small></label>
     <div class="gorow"><button class="go" id="go">Vzleti</button><button class="go sec" id="mCtl">Kontrole</button></div>
-    <p class="note">Relief: DEM Slovenije 200 m (geocompx/tmapdata), steze: OurAirports, obala in reke: Natural Earth. Pokrajina onkraj meje je približna.</p>
+    <p class="note">Relief: Copernicus DEM GLO-90 (© DLR e.V. 2010–2014 in © Airbus Defence and Space GmbH 2014–2018, Copernicus, EU in ESA), v Sloveniji popravljen z lidarskim modelom krošenj. Gozdovi: lidarski model krošenj DMK 2023–2025 in gozdni sestoji (Zavod za gozdove Slovenije). Raba tal, vode in naselja: ESA WorldCover 2021 (CC BY 4.0). Steze: OurAirports. Meje: Natural Earth.</p>
   </div>
 </div>
 
@@ -243,7 +243,7 @@ body.coaching .coach{display:block}
   <div class="row"><button class="pri" id="ctlOk">V redu</button></div>
 </div></div>
 <div class="dlg" id="dCrash"><div class="dbox"><h3>Nesreča</h3><p id="cWhy"></p><div class="row"><button class="pri" id="cRe">Poskusi znova</button><button id="cMenu">Glavni meni</button></div></div></div>
-<div id="mapOv"><h3>Karta Slovenije</h3><div id="mapBox"><canvas id="bigmap"></canvas></div><div class="mrow"><p id="mapHint">Tapni točko na karti in izberi Leti tja. Letalo se prestavi tja v zrak.</p><button class="b" id="mGo" disabled>Leti tja</button><button class="b" id="mClose">Zapri</button></div></div>
+<div id="mapOv"><h3>Karta</h3><div id="mapBox"><canvas id="bigmap"></canvas></div><div class="mrow"><p id="mapHint">Tapni točko na karti in izberi Leti tja. Letalo se prestavi tja v zrak.</p><button class="b" id="mGo" disabled>Leti tja</button><button class="b" id="mClose">Zapri</button></div></div>
 
 <script type="module">
 {
@@ -278,6 +278,18 @@ async function inflate(b64) {
   const st = new Blob([bin]).stream().pipeThrough(new DecompressionStream('deflate'));
   return new Uint8Array(await new Response(st).arrayBuffer());
 }
+async function fetchBin(url, onp) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(url + ': HTTP ' + res.status);
+  const total = +res.headers.get('Content-Length') || 0;
+  if (!res.body || !res.body.getReader) return new Uint8Array(await res.arrayBuffer());
+  const rd = res.body.getReader(), parts = []; let got = 0;
+  for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; onp(got, total); }
+  const buf = new Uint8Array(got); let o = 0;
+  for (const p of parts) { buf.set(p, o); o += p.length; }
+  return buf;
+}
+const inflateBytes = async (u8) => new Uint8Array(await new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
 const rng = (seed) => () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const strSeed = (s) => { let h = 2166136261; for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h; };
 function hash2(i, j) { let h = (Math.imul(i, 374761393) + Math.imul(j, 668265263)) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); h ^= h >>> 16; return (h >>> 0) / 4294967296; }
@@ -295,46 +307,77 @@ async function main(hot) {
     try { THREE = await import(u); break; } catch (e) { console.warn('three', u, e); }
   }
   if (!THREE) return fail('3D knjižnice ni bilo mogoče naložiti. Preveri povezavo in osveži stran.');
-  setLoad('Nalagam relief Slovenije …', 0.1);
-  const txt = await fetchText('teren.json', (g, t) => setLoad(`Nalagam relief Slovenije … ${fmt(g / 1048576, 1)} MB`, 0.1 + 0.55 * clamp(t ? g / t : g / 1.6e6, 0, 1)));
-  const D = JSON.parse(txt);
-  setLoad('Razpakiram teren …', 0.68);
-  const [pl, cls] = await Promise.all([inflate(D.hgt), inflate(D.cls)]);
-  const W = D.w, H = D.h, CELL = D.cell, X0 = D.x0, Z0 = D.z0, NC = W * H, XM = X0 + W * CELL, ZM = Z0 + H * CELL;
-  const hgt = new Float32Array(NC);
-  for (let j = 0; j < H; j++) {
-    let acc = 0;
-    for (let i = 0; i < W; i++) { const k = j * W + i; let v = pl[k] | (pl[NC + k] << 8); if (v >= 32768) v -= 65536; acc = i === 0 ? v : acc + v; hgt[k] = acc; }
+  setLoad('Nalagam relief …', 0.1);
+  const D = await (await fetch('teren.json')).json();
+  const bin = await fetchBin('teren.bin', (g, t) => setLoad(`Nalagam relief … ${fmt(g / 1048576, 1)} MB`, 0.1 + 0.5 * clamp(t ? g / t : g / 2.1e7, 0, 1)));
+  setLoad('Razpakiram teren …', 0.62);
+  const SEC = {};
+  {
+    const dv = new DataView(bin.buffer, bin.byteOffset, bin.byteLength), n = dv.getUint32(4, true), jobs = [];
+    let o = 8;
+    for (let k = 0; k < n; k++) { const L = dv.getUint32(o, true); jobs.push(inflateBytes(bin.subarray(o + 4, o + 4 + L))); o += 4 + L; }
+    const out = await Promise.all(jobs);
+    D.sections.forEach((nm, k) => (SEC[nm] = out[k]));
   }
+  const W = D.w, H = D.h, CELL = D.cell, X0 = D.x0, Z0 = D.z0, NC = W * H, XM = X0 + W * CELL, ZM = Z0 + H * CELL;
+  // heights in whole metres, planar prediction (left + up - up-left)
+  const hgt = new Int16Array(NC);
+  {
+    const pl = SEC.hgt;
+    for (let j = 0; j < H; j++) for (let i = 0, r = j * W; i < W; i++) {
+      const k = r + i; let v = pl[k] | (pl[NC + k] << 8); if (v >= 32768) v -= 65536;
+      if (i) v += hgt[k - 1];
+      if (j) { v += hgt[k - W]; if (i) v -= hgt[k - W - 1]; }
+      hgt[k] = v;
+    }
+    delete SEC.hgt;
+  }
+  // land cover, 4 bits each: A tree cover | conifer share, B canopy height /2.5 m | built-up,
+  // C cropland | bare rock, D water | snow flag, flat (airfield) flag, type (0 land or river, 1 lake, 2 sea)
+  const LA = SEC.lcA, LB = SEC.lcB, LCc = SEC.lcC, LDw = SEC.lcD;
   const tick = (t, f) => { setLoad(t, f); return new Promise((r) => setTimeout(r, 0)); };
   await tick('Pripravljam relief …', 0.72);
 
   // ---------------------------------------------------------------- sampling
   const ci = (i) => (i < 0 ? 0 : i >= W ? W - 1 : i), cj = (j) => (j < 0 ? 0 : j >= H ? H - 1 : j);
   const hA = (i, j) => hgt[cj(j) * W + ci(i)];
-  const cA = (i, j) => cls[cj(j) * W + ci(i)];
+  const pA = (P, i, j) => P[cj(j) * W + ci(i)];
   const cub = (p0, p1, p2, p3, t) => p1 + 0.5 * t * (p2 - p0 + t * (2 * p0 - 5 * p1 + 4 * p2 - p3 + t * (3 * (p1 - p2) + p3 - p0)));
   function bicubic(x, z) {
     const fx = (x - X0) / CELL - 0.5, fz = (z - Z0) / CELL - 0.5, i = Math.floor(fx), j = Math.floor(fz), tx = fx - i, tz = fz - j;
     const r = (jj) => cub(hA(i - 1, jj), hA(i, jj), hA(i + 1, jj), hA(i + 2, jj), tx);
     return cub(r(j - 1), r(j), r(j + 1), r(j + 2), tz);
   }
-  function clsBil(fx, fz, sh, mk) {
+  function bil(P, fx, fz, sh, mk) {
     const i = Math.floor(fx), j = Math.floor(fz), tx = fx - i, tz = fz - j;
-    const a = (cA(i, j) >> sh) & mk, b = (cA(i + 1, j) >> sh) & mk, c = (cA(i, j + 1) >> sh) & mk, d = (cA(i + 1, j + 1) >> sh) & mk;
+    const a = (pA(P, i, j) >> sh) & mk, b = (pA(P, i + 1, j) >> sh) & mk, c = (pA(P, i, j + 1) >> sh) & mk, d = (pA(P, i + 1, j + 1) >> sh) & mk;
     return a + (b - a) * tx + (c - a) * tz + (a - b - c + d) * tx * tz;
   }
-  const flatAt = (fx, fz) => clsBil(fx, fz, 2, 1), riverAt = (fx, fz) => clsBil(fx, fz, 4, 15);
+  const flatAt = (fx, fz) => bil(LDw, fx, fz, 2, 1), watAt = (fx, fz) => bil(LDw, fx, fz, 4, 15) / 15;
+  const treeAt = (fx, fz) => bil(LA, fx, fz, 4, 15) / 15, conAt = (fx, fz) => bil(LA, fx, fz, 0, 15) / 15;
+  const chAt = (fx, fz) => bil(LB, fx, fz, 4, 15) * 2.5, urbAt = (fx, fz) => bil(LB, fx, fz, 0, 15) / 15;
+  const cropAt = (fx, fz) => bil(LCc, fx, fz, 4, 15) / 15, rockAt = (fx, fz) => bil(LCc, fx, fz, 0, 15) / 15;
+  const typAt = (i, j) => pA(LDw, i, j) & 3;
+  const seaAt = (fx, fz) => {
+    const i = Math.floor(fx), j = Math.floor(fz), tx = fx - i, tz = fz - j, s = (a, b) => ((pA(LDw, a, b) & 3) === 2 ? 1 : 0);
+    const a = s(i, j), b = s(i + 1, j), c = s(i, j + 1), d = s(i + 1, j + 1);
+    return a + (b - a) * tx + (c - a) * tz + (a - b - c + d) * tx * tz;
+  };
+  // countries on a 1 km grid
+  const CTRY = SEC.ctry, ctryAt = (x, z) => { const i = Math.floor((x - X0) / D.cc), j = Math.floor((z - Z0) / D.cc); return i < 0 || j < 0 || i >= D.cw || j >= D.ch ? 0 : CTRY[j * D.cw + i]; };
   function leafH(x, z) {
-    const hb = bicubic(x, z), fx = (x - X0) / CELL - 0.5, fz = (z - Z0) / CELL - 0.5;
-    if ((cA(Math.round(fx), Math.round(fz)) & 3) >= 2) return hb;
+    const hb = bicubic(x, z), fx = (x - X0) / CELL - 0.5, fz = (z - Z0) / CELL - 0.5, ri = Math.round(fx), rj = Math.round(fz);
+    const dd = pA(LDw, ri, rj);
+    if ((dd & 3) || dd >> 4 >= 6) return hb;
     const fl = flatAt(fx, fz);
     if (fl >= 0.999) return hb;
-    const mt = clamp((hb - 1200) / 900, 0, 1), amp = (3 + 9 * clamp((hb - 400) / 1400, 0, 1) + 14 * mt) * (1 - fl);
+    const soft = (1 - fl) * (1 - clamp(watAt(fx, fz) * 2.5, 0, 1)) * (1 - 0.6 * cropAt(fx, fz)) * (1 - 0.6 * urbAt(fx, fz));
+    if (soft <= 0.001) return hb;
+    const mt = clamp((hb - 1300) / 900, 0, 1), amp = (1.6 + 5 * clamp((hb - 400) / 1400, 0, 1) + 9 * mt) * soft;
     const rd = 1 - Math.abs(vn(x * 0.0042 - 3.1, z * 0.0042 + 8.7) * 2 - 1);
-    return hb + amp * ((vn(x * 0.0059, z * 0.0059) - 0.5) * 2 + (vn(x * 0.016 + 17.3, z * 0.016 - 4.1) - 0.5)) + mt * (rd - 0.5) * 34 * (1 - fl);
+    return hb + amp * ((vn(x * 0.0083, z * 0.0083) - 0.5) * 2 + (vn(x * 0.021 + 17.3, z * 0.021 - 4.1) - 0.5)) + mt * (rd - 0.5) * 18 * soft;
   }
-  const LS = 100;
+  const LS = 50;
   function groundH(x, z) {
     const fx = (x - X0) / LS, fz = (z - Z0) / LS, i = Math.floor(fx), j = Math.floor(fz), tx = fx - i, tz = fz - j, xa = X0 + i * LS, za = Z0 + j * LS;
     const hb = leafH(xa + LS, za), hc = leafH(xa, za + LS);
@@ -342,23 +385,28 @@ async function main(hot) {
     const hd = leafH(xa + LS, za + LS);
     return hd + (hc - hd) * (1 - tx) + (hb - hd) * (1 - tz);
   }
-  const LAKES = D.lakes.map((l) => { let cx = 0, cz = 0; for (const p of l.poly) { cx += p[0]; cz += p[1]; } return { ...l, cx: cx / l.poly.length, cz: cz / l.poly.length }; });
   let rwList = [];
+  const N8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]];
   function surface(x, z) {
     let g = groundH(x, z);
-    const t = cA(Math.floor((x - X0) / CELL), Math.floor((z - Z0) / CELL)) & 3;
-    if (flatAt((x - X0) / CELL - 0.5, (z - Z0) / CELL - 0.5) > 0.5) for (const r of rwList) {
+    const fx = (x - X0) / CELL - 0.5, fz = (z - Z0) / CELL - 0.5;
+    if (flatAt(fx, fz) > 0.5) for (const r of rwList) {
       const rx = x - r.ax, rz = z - r.az, al = rx * r.ux + rz * r.uz;
       if (al > -5 && al < r.len + 5 && Math.abs(-rx * r.uz + rz * r.ux) < r.w / 2 + 2) { g = Math.max(g, r.elev + 0.12); break; }
     }
-    if (t === 3) { let best = LAKES[0], bd = 1e18; for (const l of LAKES) { const d = (l.cx - x) ** 2 + (l.cz - z) ** 2; if (d < bd) { bd = d; best = l; } } if (best.level > g) return { h: best.level, water: true }; }
-    if (g < 0) return { h: 0, water: true };
+    if (watAt(fx, fz) > 0.5) {
+      const ri = Math.round(fx), rj = Math.round(fz), t = typAt(ri, rj);
+      if (t === 2) return { h: 0, water: true };
+      if (t === 1) return { h: hA(ri, rj), water: true };
+      for (const [a, b] of N8) { const u = typAt(ri + a, rj + b); if (u === 2) return { h: 0, water: true }; if (u === 1) return { h: hA(ri + a, rj + b), water: true }; }
+      return { h: g, water: true };
+    }
     return { h: g, water: false };
   }
   const slopeAt = (x, z) => (Math.abs(groundH(x + 20, z) - groundH(x - 20, z)) + Math.abs(groundH(x, z + 20) - groundH(x, z - 20))) / 40;
   // box-filtered pyramid for distant terrain
   const mips = [{ w: W, h: H, a: hgt, c: CELL }];
-  for (let k = 1; k < 8; k++) {
+  for (let k = 1; k < 9; k++) {
     const p = mips[k - 1], w = Math.ceil(p.w / 2), h = Math.ceil(p.h / 2), a = new Float32Array(w * h);
     for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
       const i0 = 2 * i, i1 = Math.min(2 * i + 1, p.w - 1), j0 = 2 * j, j1 = Math.min(2 * j + 1, p.h - 1);
@@ -372,51 +420,45 @@ async function main(hot) {
     const p = a[j0 * m.w + i0], q = a[j0 * m.w + i1], r = a[j1 * m.w + i0], s = a[j1 * m.w + i1];
     return p + (q - p) * tx + (r - p) * tz + (p - q - r + s) * tx * tz;
   }
-  // urban density raster from towns
-  const urban = new Uint8Array(NC);
-  const TR = [0, 3600, 1500, 950, 620, 380];
-  for (const p of D.places) {
-    const R = p.name === 'Ljubljana' ? 4300 : p.name === 'Maribor' ? 2700 : TR[p.t];
-    p.R = R;
-    for (let j = Math.floor((p.z - R - Z0) / CELL); j <= Math.ceil((p.z + R - Z0) / CELL); j++) for (let i = Math.floor((p.x - R - X0) / CELL); i <= Math.ceil((p.x + R - X0) / CELL); i++) {
-      if (i < 0 || j < 0 || i >= W || j >= H) continue;
-      const k = j * W + i, d = Math.hypot(X0 + (i + 0.5) * CELL - p.x, Z0 + (j + 0.5) * CELL - p.z) / R;
-      if (d >= 1 || (cls[k] & 3) >= 2) continue;
-      const v = Math.round(255 * (1 - d * d));
-      if (v > urban[k]) urban[k] = v;
-    }
-  }
-  function urbAt(fx, fz) {
-    const i = Math.floor(fx), j = Math.floor(fz), tx = fx - i, tz = fz - j, u = (a, b) => urban[cj(b) * W + ci(a)];
-    const a = u(i, j), b = u(i + 1, j), c = u(i, j + 1), d = u(i + 1, j + 1);
-    return a + (b - a) * tx + (c - a) * tz + (a - b - c + d) * tx * tz;
-  }
   const lin = (c) => Math.pow(c, 2.2);
   const hx = (h) => [((h >> 16) & 255) / 255, ((h >> 8) & 255) / 255, (h & 255) / 255];
-  const PAL = { f1: hx(0x86a95a), f2: hx(0xaab268), f3: hx(0x6e9a4b), fo1: hx(0x32582b), fo2: hx(0x406a38), me: hx(0x9ba86b), ro: hx(0xb3afa6), ro2: hx(0x928e86), sn: hx(0xf4f6f8), u1: hx(0xab9f92), u2: hx(0x8e8a85), gr: hx(0x8ab35f), rv: hx(0x3f8da6), rs: hx(0x4f8f86), sh: hx(0xc4ba95), sb: hx(0x5d7a6c) };
+  const PAL = {
+    m1: hx(0x7c9e53), m2: hx(0x96a860), m3: hx(0x679146), me: hx(0x9ba86b), c1: hx(0xb4a56c), c2: hx(0x98a55b), c3: hx(0xa08a62),
+    b1: hx(0x35592b), b2: hx(0x406532), k1: hx(0x1e3823), k2: hx(0x264429), sc: hx(0x7c8a52), ro: hx(0xa59f95), ro2: hx(0x8a847b), sn: hx(0xf4f6f8),
+    u1: hx(0xa69a8c), u2: hx(0x8d8984), gr: hx(0x8ab35f), wg: hx(0x5d7a50), sh: hx(0xcdc29b),
+  };
   function mix3(o, a, t) { if (t <= 0) return; if (t > 1) t = 1; o[0] += (a[0] - o[0]) * t; o[1] += (a[1] - o[1]) * t; o[2] += (a[2] - o[2]) * t; }
-  function forestF(x, z, h, sl, n1, n2, n3) {
-    let fo = clamp(sstep(0.04, 0.16, sl) * 0.9 + sstep(320, 650, h) * 0.55 + (n1 - 0.5) * 1.1 + (n3 - 0.5) * 0.8 - 0.3, 0, 1);
-    const tl = 1650 + (n2 - 0.5) * 260;
-    return fo * (1 - sstep(tl - 120, tl + 60, h)) * (1 - sstep(0.75, 1.05, sl));
-  }
+  const lc4 = [0, 0, 0, 0];
+  // vertex colour from the land cover; lc4 gets water, cropland, built-up and forest for the per-pixel detail
   function tcol(x, z, h, ny, o) {
     const fx = (x - X0) / CELL - 0.5, fz = (z - Z0) / CELL - 0.5;
-    const n1 = vn(x * 0.0011, z * 0.0011), n2 = vn(x * 0.0037 + 31.7, z * 0.0037 - 7.3), n3 = vn(x * 0.0003 - 5.1, z * 0.0003 + 9.2);
+    const n1 = vn(x * 0.0011, z * 0.0011), n2 = vn(x * 0.0037 + 31.7, z * 0.0037 - 7.3);
     const sl = Math.sqrt(Math.max(0, 1 - ny * ny)) / Math.max(ny, 0.05);
-    o[0] = PAL.f1[0]; o[1] = PAL.f1[1]; o[2] = PAL.f1[2];
-    mix3(o, PAL.f2, sstep(0.55, 0.8, n2));
-    mix3(o, PAL.f3, sstep(0.62, 0.86, 1 - n2) * 0.8);
+    o[0] = PAL.m1[0]; o[1] = PAL.m1[1]; o[2] = PAL.m1[2];
+    mix3(o, PAL.m2, sstep(0.55, 0.8, n2));
+    mix3(o, PAL.m3, sstep(0.62, 0.86, 1 - n2) * 0.8);
     mix3(o, PAL.me, sstep(1250, 1700, h));
-    mix3(o, n2 > 0.5 ? PAL.fo1 : PAL.fo2, forestF(x, z, h, sl, n1, n2, n3));
-    mix3(o, n1 > 0.5 ? PAL.ro : PAL.ro2, Math.max(sstep(1620, 1980, h + (n1 - 0.5) * 300), sstep(0.62, 0.95, sl) * sstep(900, 1500, h), sstep(0.8, 1.15, sl)));
-    mix3(o, PAL.sn, sstep(2380, 2560, h + (n2 - 0.5) * 260) * (1 - sstep(0.55, 0.95, sl)));
+    const cr = cropAt(fx, fz); if (cr > 0.01) mix3(o, n1 > 0.62 ? PAL.c3 : n1 > 0.4 ? PAL.c1 : PAL.c2, cr * 0.8);
+    const tr = treeAt(fx, fz);
+    let fo = 0;
+    if (tr > 0.01) {
+      const cf = conAt(fx, fz), bc = n2 > 0.5 ? PAL.b1 : PAL.b2, kc = n2 > 0.5 ? PAL.k1 : PAL.k2, fc = [bc[0] + (kc[0] - bc[0]) * cf, bc[1] + (kc[1] - bc[1]) * cf, bc[2] + (kc[2] - bc[2]) * cf];
+      const low = chAt(fx, fz) < 9 ? 0.45 : 0;
+      if (low) mix3(fc, PAL.sc, low);
+      fo = sstep(0.04, 0.8, tr); mix3(o, fc, fo);
+    }
+    const rk = rockAt(fx, fz);
+    mix3(o, n1 > 0.5 ? PAL.ro : PAL.ro2, Math.max(sstep(0.1, 0.7, rk), sstep(1750, 2100, h + (n1 - 0.5) * 300) * (1 - fo * 0.7), sstep(0.62, 0.95, sl) * sstep(900, 1500, h), sstep(0.85, 1.2, sl)));
+    const snowF = (pA(LDw, Math.round(fx), Math.round(fz)) >> 3) & 1;
+    mix3(o, PAL.sn, Math.max(sstep(2750, 3000, h + (n2 - 0.5) * 300), snowF * sstep(2150, 2450, h)) * (1 - sstep(0.6, 1.0, sl)));
     const ur = urbAt(fx, fz);
-    if (ur > 2) mix3(o, n2 > 0.45 ? PAL.u1 : PAL.u2, clamp((ur / 255) * (0.75 + 0.6 * (n1 - 0.5)) * 1.15, 0, 0.92));
+    if (ur > 0.02) mix3(o, n2 > 0.45 ? PAL.u1 : PAL.u2, clamp(ur * (0.8 + 0.5 * (n1 - 0.5)) * 1.05, 0, 0.9));
     const fl = flatAt(fx, fz); if (fl > 0) mix3(o, PAL.gr, fl * 0.85);
-    const rv = riverAt(fx, fz); if (rv > 2.5) mix3(o, rv > 9 ? PAL.rv : PAL.rs, sstep(3, 6, rv) * (rv > 9 ? 0.85 : 0.5));
-    if (h < 3) mix3(o, h < 0 ? PAL.sb : PAL.sh, h < 0 ? 0.8 : 0.6);
+    const wt = watAt(fx, fz);
+    if (wt > 0.04) mix3(o, PAL.wg, sstep(0.04, 0.45, wt) * 0.6);
+    if (h < 3 && wt < 0.5 && tr < 0.3 && ur < 0.3) { const sa = seaAt(fx, fz); if (sa > 0) mix3(o, PAL.sh, sa * 0.7 * sstep(3, 1, h)); }
     o[0] = lin(o[0] * 1.06); o[1] = lin(o[1] * 1.06); o[2] = lin(o[2] * 1.06);
+    lc4[0] = wt; lc4[1] = cr * (1 - fo) * (1 - fl); lc4[2] = ur * (1 - fl); lc4[3] = fo * (1 - fl);
   }
 
   // ---------------------------------------------------------------- renderer & scene
@@ -474,11 +516,81 @@ async function main(hot) {
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     return t;
   }
+  // terrain material: vertex colours from the land cover, plus per-pixel fields, streets, forest canopy and water
+  const TU = { uT: { value: 0 }, uSun: { value: sunDir }, uSky: { value: TOP }, uHor: { value: HOR } };
   const tMat = new THREE.MeshLambertMaterial({ vertexColors: true, map: detailTex() });
+  tMat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, TU);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec4 lc; varying vec4 vLC; varying vec3 vWP;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvLC = lc; vWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>
+uniform float uT; uniform vec3 uSun; uniform vec3 uSky; uniform vec3 uHor;
+varying vec4 vLC; varying vec3 vWP;
+float h21(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+{
+  vec2 P = vWP.xz;
+  float near = 1.0 - smoothstep(13000.0, 24000.0, distance(cameraPosition, vWP));
+  if (near > 0.0) {
+    vec2 blk = floor(P / 1200.0);
+    float ang = h21(blk) * 3.14159;
+    vec2 cs = vec2(cos(ang), sin(ang));
+    vec2 q = vec2(cs.x * P.x + cs.y * P.y, -cs.y * P.x + cs.x * P.y);
+    float cr = vLC.y * near;
+    if (cr > 0.01) {
+      float sw = 55.0 + 60.0 * h21(vec2(floor(q.x / 170.0), blk.x + blk.y));
+      vec2 cell = vec2(170.0, sw), id = floor(q / cell), f = (fract(q / cell) - 0.5) * cell;
+      float r = h21(id + blk * 7.13);
+      vec3 fc = r < 0.28 ? vec3(0.50, 0.40, 0.14) : r < 0.5 ? vec3(0.20, 0.30, 0.07) : r < 0.68 ? vec3(0.26, 0.17, 0.08) : r < 0.86 ? vec3(0.31, 0.36, 0.11) : vec3(0.42, 0.42, 0.20);
+      float edge = smoothstep(0.0, 2.5, min(cell.x * 0.5 - abs(f.x), cell.y * 0.5 - abs(f.y)));
+      diffuseColor.rgb = mix(diffuseColor.rgb, fc * (0.78 + 0.22 * edge), clamp(cr * 0.8, 0.0, 0.75));
+    }
+    float ub = vLC.z * near;
+    if (ub > 0.02) {
+      vec2 g = q / 38.0, id2 = floor(g), f2 = fract(g);
+      float st = step(0.15, f2.x) * step(0.15, f2.y);
+      float r2 = h21(id2 + 3.7);
+      vec3 rc = r2 < 0.45 ? vec3(0.40, 0.12, 0.07) : r2 < 0.75 ? vec3(0.30, 0.29, 0.28) : vec3(0.58, 0.56, 0.53);
+      float lot = step(1.0 - ub * 1.15, h21(id2 + 9.1));
+      vec3 uc = mix(vec3(0.17), mix(diffuseColor.rgb, rc, lot), st);
+      diffuseColor.rgb = mix(diffuseColor.rgb, uc, clamp(ub * 1.2, 0.0, 0.8));
+    }
+    float fo = vLC.w * near;
+    if (fo > 0.02) {
+      float t1 = texture2D(map, fract(P / 1472.0) * 64.0).r, t2 = texture2D(map, fract(P / 4544.0) * 64.0 + 0.37).r;
+      diffuseColor.rgb *= 1.0 + fo * ((t1 - 0.91) * 2.8 + (t2 - 0.91) * 1.3);
+    }
+  }
+}`)
+      .replace('#include <opaque_fragment>', `{
+  float wm = smoothstep(0.44, 0.56, vLC.x);
+  if (wm > 0.0) {
+    vec2 P = vWP.xz;
+    float dcam = distance(cameraPosition, vWP), fade = 1.0 - smoothstep(1500.0, 14000.0, dcam);
+    vec2 a1 = fract((P + vec2(uT * 0.9, uT * 0.6)) / 3648.0) * 64.0, a2 = fract((P + vec2(-uT * 0.7, uT * 1.1)) / 2176.0) * 64.0;
+    float c1 = texture2D(map, a1).r, c2 = texture2D(map, a2).r, e = 1.0 / 128.0;
+    float dx = texture2D(map, a1 + vec2(e, 0.0)).r - c1 + texture2D(map, a2 + vec2(e, 0.0)).r - c2;
+    float dz = texture2D(map, a1 + vec2(0.0, e)).r - c1 + texture2D(map, a2 + vec2(0.0, e)).r - c2;
+    vec3 N = normalize(vec3(-dx * 5.0 * fade, 1.0, -dz * 5.0 * fade));
+    vec3 V = normalize(cameraPosition - vWP);
+    float fr = 0.03 + 0.97 * pow(1.0 - max(dot(N, V), 0.0), 5.0);
+    vec3 deep = vWP.y > 40.0 ? vec3(0.022, 0.105, 0.11) : vec3(0.012, 0.06, 0.12);
+    vec3 R = reflect(-V, N);
+    float sd = max(dot(R, uSun), 0.0);
+    float sp = pow(sd, 240.0) * 6.0 * (0.25 + 0.75 * fade) + pow(sd, 16.0) * 0.1;
+    vec3 sky = mix(uHor, uSky, clamp(R.y * 1.6, 0.0, 1.0));
+    vec3 wc = deep * (0.55 + 0.6 * max(uSun.y, 0.0)) + sky * fr * 0.95 + vec3(1.0, 0.93, 0.8) * sp;
+    outgoingLight = mix(outgoingLight, wc, wm);
+  }
+}
+#include <opaque_fragment>`);
+  };
 
   await tick('Gradim pokrajino …', 0.78);
   // ---------------------------------------------------------------- quadtree terrain
-  const NQ = 32, LEAF = 3200, TOPL = 7, V1 = NQ + 1;
+  const NQ = 32, LEAF = 1600, TOPL = 8, V1 = NQ + 1;
   const tGroup = new THREE.Group(); scene.add(tGroup);
   const ring = [];
   for (let i = 0; i <= NQ; i++) ring.push(i);
@@ -491,13 +603,13 @@ async function main(hot) {
   const sharedIdx = new THREE.BufferAttribute(new Uint16Array(idxArr), 1);
   const nodes = new Map();
   let frameNo = 0;
-  const SPLIT = isTouch ? 1.1 : 1.35;
+  const SPLIT = isTouch ? 1.0 : 1.3;
   function getNode(L, ix, iz) {
     const k = L * 1e6 + iz * 1000 + ix;
     let n = nodes.get(k);
     if (!n) {
       const size = LEAF * 2 ** L;
-      n = { L, ix, iz, size, x: X0 + ix * size, z: Z0 + iz * size, mesh: null, minH: -40, maxH: 2900, used: 0, want: 0, d: 0 };
+      n = { L, ix, iz, size, x: X0 + ix * size, z: Z0 + iz * size, mesh: null, minH: -40, maxH: 3900, used: 0, want: 0, d: 0 };
       n.inMap = n.x < XM && n.z < ZM;
       nodes.set(k, n);
     }
@@ -507,7 +619,7 @@ async function main(hot) {
   function buildNode(n) {
     const s = n.size / NQ, P = V1 + 2, hs = new Float32Array(P * P), L = n.L;
     for (let j = 0; j < P; j++) { const z = n.z + (j - 1) * s; for (let i = 0; i < P; i++) { const x = n.x + (i - 1) * s; hs[j * P + i] = L === 0 ? leafH(x, z) : mipH(L - 1, x, z); } }
-    const nv = V1 * V1 + ring.length, pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3), uv = new Float32Array(nv * 2);
+    const nv = V1 * V1 + ring.length, pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), lcb = new Uint8Array(nv * 4);
     let mn = 1e9, mx = -1e9;
     for (let j = 0; j < V1; j++) for (let i = 0; i < V1; i++) {
       const k = j * V1 + i, x = n.x + i * s, z = n.z + j * s, h = hs[(j + 1) * P + i + 1];
@@ -517,6 +629,7 @@ async function main(hot) {
       nor[k * 3] = -dx * il; nor[k * 3 + 1] = il; nor[k * 3 + 2] = -dz * il;
       tcol(x, z, h, il, c3);
       col[k * 3] = c3[0]; col[k * 3 + 1] = c3[1]; col[k * 3 + 2] = c3[2];
+      lcb[k * 4] = lc4[0] * 255; lcb[k * 4 + 1] = lc4[1] * 255; lcb[k * 4 + 2] = lc4[2] * 255; lcb[k * 4 + 3] = lc4[3] * 255;
       uv[k * 2] = x / 160; uv[k * 2 + 1] = z / 160;
       if (h < mn) mn = h; if (h > mx) mx = h;
     }
@@ -524,6 +637,7 @@ async function main(hot) {
     for (let r = 0; r < ring.length; r++) {
       const e = ring[r], k = V1 * V1 + r;
       for (let c = 0; c < 3; c++) { pos[k * 3 + c] = pos[e * 3 + c]; nor[k * 3 + c] = nor[e * 3 + c]; col[k * 3 + c] = col[e * 3 + c]; }
+      for (let c = 0; c < 4; c++) lcb[k * 4 + c] = lcb[e * 4 + c];
       pos[k * 3 + 1] -= drop; uv[k * 2] = uv[e * 2]; uv[k * 2 + 1] = uv[e * 2 + 1];
     }
     const g = new THREE.BufferGeometry();
@@ -531,6 +645,7 @@ async function main(hot) {
     g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    g.setAttribute('lc', new THREE.BufferAttribute(lcb, 4, true));
     g.setIndex(sharedIdx);
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(n.size / 2, (mn + mx) / 2, n.size / 2), Math.hypot(n.size * 0.7072, (mx - mn) / 2 + drop));
     const m = new THREE.Mesh(g, tMat);
@@ -567,22 +682,17 @@ async function main(hot) {
     return want.length;
   }
   function primeTerrain(p) { for (let k = 0; k < 40; k++) if (!updateTerrain(p, 1e9)) break; }
-  (function prebuild(n) { if (!n.inMap) return; buildNode(n); if (n.L > 3) for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) prebuild(getNode(n.L - 1, n.ix * 2 + a, n.iz * 2 + b)); })(getNode(TOPL, 0, 0));
+  (function prebuild(n) { if (!n.inMap) return; buildNode(n); if (n.L > 4) for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) prebuild(getNode(n.L - 1, n.ix * 2 + a, n.iz * 2 + b)); })(getNode(TOPL, 0, 0));
 
   await tick('Polnim jezera in morje …', 0.85);
   // ---------------------------------------------------------------- water
-  const waterMat = new THREE.MeshPhongMaterial({ color: 0x2a6b94, specular: 0x9dbfd9, shininess: 80 });
   {
-    const sw = new THREE.Mesh(new THREE.PlaneGeometry(W * CELL * 0.55 + 90000, H * CELL * 0.5 + 90000), waterMat);
-    sw.rotation.x = -Math.PI / 2; sw.position.set(X0 + W * CELL * 0.275 - 45000, 0, Z0 + H * CELL * 0.75 + 45000); sw.receiveShadow = true; scene.add(sw);
-    const outer = new THREE.Mesh(new THREE.PlaneGeometry(900000, 900000), new THREE.MeshLambertMaterial({ color: 0x6f8f5a }));
-    outer.rotation.x = -Math.PI / 2; outer.position.set(X0 + W * CELL / 2, -45, Z0 + H * CELL / 2); scene.add(outer);
-    for (const l of LAKES) {
-      const sh = new THREE.Shape(l.poly.map((p) => new THREE.Vector2(p[0], -p[1])));
-      const g = new THREE.ShapeGeometry(sh); g.rotateX(-Math.PI / 2);
-      const m = new THREE.Mesh(g, new THREE.MeshPhongMaterial({ color: 0x2b7a8c, specular: 0x9dbfd9, shininess: 80 }));
-      m.position.y = l.level + 0.4; m.receiveShadow = true; scene.add(m);
-    }
+    // beyond the map: land, and the open Adriatic south and west of it
+    const outer = new THREE.Mesh(new THREE.PlaneGeometry(1400000, 1400000), new THREE.MeshLambertMaterial({ color: 0x6f8f5a }));
+    outer.rotation.x = -Math.PI / 2; outer.position.set(X0 + W * CELL / 2, -80, Z0 + H * CELL / 2); scene.add(outer);
+    const seaM = new THREE.MeshLambertMaterial({ color: 0x1d5a84 });
+    const s1 = new THREE.Mesh(new THREE.PlaneGeometry(520000, 500000), seaM); s1.rotation.x = -Math.PI / 2; s1.position.set(X0 + 170000 - 260000, -3, ZM + 250000); scene.add(s1);
+    const s2 = new THREE.Mesh(new THREE.PlaneGeometry(350000, ZM - 115000), seaM); s2.rotation.x = -Math.PI / 2; s2.position.set(X0 - 175000, -3, (115000 + ZM) / 2); scene.add(s2);
   }
 
   // ---------------------------------------------------------------- runways, PAPI, airport buildings
@@ -680,30 +790,56 @@ async function main(hot) {
   const WALLC = [0xf1ece2, 0xe8dfcf, 0xdcd6cb, 0xf7f3ea, 0xe5d4bd, 0xd7dbe0].map((c) => new THREE.Color(c));
   const ROOFC = [0xa5432f, 0xb4543b, 0x8c3d2f, 0x6f7174, 0x9b5b3e, 0xb85f3c].map((c) => new THREE.Color(c));
   const BLOCKC = [0xcfcbc4, 0xb9bcc0, 0xe1ddd5, 0xa9adb2].map((c) => new THREE.Color(c));
-  const COUNT = [0, 700, 150, 70, 30, 12];
+  // buildings near the camera, from the built-up share of every 100 m cell (ESA WorldCover)
+  const BL_CH = 1600, BL_R = isTouch ? 3200 : 5200, houses = new Map();
   const _m4 = new THREE.Matrix4(), _q4 = new THREE.Quaternion(), _s4 = V3(), _p4 = V3(), YUP = new THREE.Vector3(0, 1, 0);
-  for (const p of D.places) {
-    const n = p.name === 'Ljubljana' ? 1300 : p.name === 'Maribor' ? 650 : COUNT[p.t];
-    const walls = new THREE.InstancedMesh(boxG, wallMat, n), roofs = new THREE.InstancedMesh(roofG, roofMat, n);
-    const rnd = rng(strSeed(p.name)), R = p.R * 0.85;
-    let nw = 0, nr = 0;
-    for (let k = 0; k < n * 4 && nw < n; k++) {
-      const a = rnd() * Math.PI * 2, rr = R * Math.pow(rnd(), 0.7), x = p.x + Math.cos(a) * rr, z = p.z + Math.sin(a) * rr;
-      const fx = (x - X0) / CELL - 0.5, fz = (z - Z0) / CELL - 0.5;
-      if ((cA(Math.round(fx), Math.round(fz)) & 3) >= 2 || flatAt(fx, fz) > 0.03 || riverAt(fx, fz) > 3.5) continue;
+  // tall blocks only in the centres of towns
+  const CITY = D.places.filter((p) => p.t <= 3).map((p) => ({ x: p.x, z: p.z, R: [0, 5200, 2600, 1300][p.t], t: p.t }));
+  const cityAt = (x, z) => { let best = 0; for (const c of CITY) { const d = Math.hypot(c.x - x, c.z - z); if (d < c.R) best = Math.max(best, (1 - d / c.R) * (c.t === 1 ? 1 : c.t === 2 ? 0.75 : 0.45)); } return best; };
+  function buildHouses(ci2, cj2) {
+    const ox = X0 + ci2 * BL_CH, oz = Z0 + cj2 * BL_CH, L = [], N = BL_CH / 30;
+    for (let b = 0; b < N; b++) for (let a = 0; a < N; a++) {
+      const gi = Math.round(ox / 30) + a, gj = Math.round(oz / 30) + b;
+      const x = gi * 30 + (hash2(gi + 5, gj) - 0.5) * 14, z = gj * 30 + (hash2(gi, gj + 9) - 0.5) * 14;
+      if (x < ox || x >= ox + BL_CH || z < oz || z >= oz + BL_CH) continue;
+      const fx = (x - X0) / CELL - 0.5, fz = (z - Z0) / CELL - 0.5, ub = urbAt(fx, fz);
+      if (ub < 0.04 || hash2(gi - 31, gj + 17) > sstep(0.04, 0.75, ub) * 0.92) continue;
+      if (watAt(fx, fz) > 0.25 || flatAt(fx, fz) > 0.03) continue;
       const h0 = leafH(x, z);
-      if (h0 < 1.5 || Math.abs(leafH(x + 14, z) - h0) > 5 || Math.abs(leafH(x, z + 14) - h0) > 5) continue;
-      const core = rr < R * 0.3 && p.t <= 2, big = core && rnd() < 0.6;
-      const w = big ? 18 + rnd() * 24 : 8 + rnd() * 6, d = big ? 14 + rnd() * 20 : 8 + rnd() * 5;
-      const hh = big ? 12 + rnd() * (p.t === 1 ? 45 : 16) : 5.5 + rnd() * 3;
-      _q4.setFromAxisAngle(YUP, rnd() * Math.PI);
-      _m4.compose(_p4.set(x, h0 - 2, z), _q4, _s4.set(w, hh + 2, d)); walls.setMatrixAt(nw, _m4);
-      walls.setColorAt(nw, big ? BLOCKC[(rnd() * BLOCKC.length) | 0] : WALLC[(rnd() * WALLC.length) | 0]); nw++;
-      if (!big) { _m4.compose(_p4.set(x, h0 + hh, z), _q4, _s4.set(w + 1.2, 3 + rnd() * 1.8, d + 1.2)); roofs.setMatrixAt(nr, _m4); roofs.setColorAt(nr, ROOFC[(rnd() * ROOFC.length) | 0]); nr++; }
+      if (Math.abs(leafH(x + 12, z) - h0) > 5 || Math.abs(leafH(x, z + 12) - h0) > 5) continue;
+      const r = hash2(gi * 3 + 1, gj * 7 - 2), cty = ub > 0.5 ? cityAt(x, z) : 0, big = cty > 0 && r < cty * (ub - 0.4) * 1.2;
+      const w = big ? 16 + hash2(gi + 3, gj) * 30 : 8 + hash2(gi, gj - 4) * 6, d = big ? 12 + hash2(gi + 2, gj) * 16 : 7 + hash2(gi - 4, gj) * 5;
+      const hh = big ? 9 + hash2(gi, gj + 33) * (8 + 34 * cty * cty) : 5 + hash2(gi + 8, gj) * 3.5;
+      const ang = hash2(Math.floor(x / 400), Math.floor(z / 400)) * Math.PI + (hash2(gi, gj) < 0.15 ? Math.PI / 2 : 0) + (hash2(gi + 1, gj + 1) - 0.5) * 0.12;
+      L.push([x, h0, z, w, hh, d, ang, big, hash2(gi - 7, gj + 3)]);
     }
-    walls.count = nw; roofs.count = nr;
-    for (const im of [walls, roofs]) { im.computeBoundingSphere(); im.visible = false; scene.add(im); }
-    p.objs = [walls, roofs];
+    const nr = L.filter((q) => !q[7]).length, walls = new THREE.InstancedMesh(boxG, wallMat, Math.max(1, L.length)), roofs = new THREE.InstancedMesh(roofG, roofMat, Math.max(1, nr));
+    let nw = 0, nn = 0;
+    for (const [x, y, z, w, hh, d, ang, big, c] of L) {
+      _q4.setFromAxisAngle(YUP, ang);
+      _m4.compose(_p4.set(x, y - 2, z), _q4, _s4.set(w, hh + 2, d)); walls.setMatrixAt(nw, _m4);
+      walls.setColorAt(nw++, big ? BLOCKC[(c * BLOCKC.length) | 0] : WALLC[(c * WALLC.length) | 0]);
+      if (!big) { _m4.compose(_p4.set(x, y + hh, z), _q4, _s4.set(w + 1.2, 2.6 + c * 2, d + 1.2)); roofs.setMatrixAt(nn, _m4); roofs.setColorAt(nn++, ROOFC[((c * 7.3) % 1 * ROOFC.length) | 0]); }
+    }
+    walls.count = nw; roofs.count = nn;
+    for (const im of [walls, roofs]) { im.computeBoundingSphere(); scene.add(im); }
+    return [walls, roofs];
+  }
+  function updateHouses(p, agl) {
+    const show = agl < 4500, c0 = Math.floor((p.x - X0) / BL_CH), r0 = Math.floor((p.z - Z0) / BL_CH), rc = Math.ceil(BL_R / BL_CH);
+    for (const [k, t] of houses) {
+      const d = Math.hypot(t.cx - p.x, t.cz - p.z);
+      if (d > BL_R + 2400) { for (const im of t.ims) { scene.remove(im); im.dispose(); } houses.delete(k); } else for (const im of t.ims) im.visible = show && d < BL_R + 900;
+    }
+    if (!show) return;
+    let best = null, bd = 1e18;
+    for (let b = -rc; b <= rc; b++) for (let a = -rc; a <= rc; a++) {
+      const ci2 = c0 + a, cj2 = r0 + b, key = ci2 * 10000 + cj2;
+      if (houses.has(key) || ci2 < 0 || cj2 < 0 || ci2 * BL_CH >= W * CELL || cj2 * BL_CH >= H * CELL) continue;
+      const cx = X0 + (ci2 + 0.5) * BL_CH, cz = Z0 + (cj2 + 0.5) * BL_CH, d = Math.hypot(cx - p.x, cz - p.z);
+      if (d < BL_R && d < bd) { bd = d; best = [key, ci2, cj2, cx, cz]; }
+    }
+    if (best) houses.set(best[0], { ims: buildHouses(best[1], best[2]), cx: best[3], cz: best[4] });
   }
   // Bled island church, Bled castle, Ljubljana castle
   {
@@ -748,42 +884,57 @@ async function main(hot) {
   function sizeLabels() { const k = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) / innerHeight; for (const s of labels) { const h = s.userData.px * 1.62 * k; s.scale.set(h * s.userData.ar, h, 1); } }
 
   // ---------------------------------------------------------------- trees near the camera
-  const TREE_CH = 800, TREE_R = isTouch ? 2000 : 2600;
-  const treeGeo = new THREE.ConeGeometry(1, 1, 6, 1, true); treeGeo.translate(0, 0.5, 0);
+  // forest cover, canopy height (lidar in Slovenia) and conifer share (forest stands in Slovenia) decide where and what grows
+  const TREE_CH = isTouch ? 1000 : 800, TREE_R = isTouch ? 2200 : 3000, TS = 25;
+  const coneG = new THREE.ConeGeometry(1, 1, 6, 1, true); coneG.translate(0, 0.5, 0);
+  const crownG = new THREE.IcosahedronGeometry(1, 0);
   const treeMat = new THREE.MeshLambertMaterial({ flatShading: true });
-  const TREEC = [0x2d4f27, 0x335a2c, 0x3b6331, 0x284624, 0x46703a].map((c) => new THREE.Color(c));
+  const CONC = [0x24432a, 0x2b4d2e, 0x305433, 0x203c25, 0x37593a].map((c) => new THREE.Color(c));
+  const BROC = [0x3f6a2f, 0x4a7836, 0x56803a, 0x38622c, 0x648c40, 0x4f7330].map((c) => new THREE.Color(c));
   const treeChunks = new Map();
   function buildTrees(ci2, cj2) {
-    const ox = X0 + ci2 * TREE_CH, oz = Z0 + cj2 * TREE_CH, im = new THREE.InstancedMesh(treeGeo, treeMat, 420);
-    let n = 0;
-    for (let b = 0; b < 16 && n < 420; b++) for (let a = 0; a < 16 && n < 420; a++) {
-      const gi = Math.round(ox / 50) + a, gj = Math.round(oz / 50) + b;
-      const x = gi * 50 + (hash2(gi, gj) - 0.5) * 44, z = gj * 50 + (hash2(gj + 7, gi - 3) - 0.5) * 44;
+    const ox = X0 + ci2 * TREE_CH, oz = Z0 + cj2 * TREE_CH, C = [], B = [], N = TREE_CH / TS;
+    for (let b = 0; b < N; b++) for (let a = 0; a < N; a++) {
+      const gi = Math.round(ox / TS) + a, gj = Math.round(oz / TS) + b;
+      const x = gi * TS + (hash2(gi, gj) - 0.5) * TS * 0.9, z = gj * TS + (hash2(gj + 7, gi - 3) - 0.5) * TS * 0.9;
       if (x < ox || x >= ox + TREE_CH || z < oz || z >= oz + TREE_CH) continue;
-      const fx = (x - X0) / CELL - 0.5, fz = (z - Z0) / CELL - 0.5;
-      if ((cA(Math.round(fx), Math.round(fz)) & 3) >= 2 || flatAt(fx, fz) > 0.02 || riverAt(fx, fz) > 4 || urbAt(fx, fz) > 90) continue;
-      const hb = mipH(0, x, z), ddx = mipH(0, x + 100, z) - mipH(0, x - 100, z), ddz = mipH(0, x, z + 100) - mipH(0, x, z - 100);
-      const sl = Math.hypot(ddx, ddz) / 200;
-      const n1 = vn(x * 0.0011, z * 0.0011), n2 = vn(x * 0.0037 + 31.7, z * 0.0037 - 7.3), n3 = vn(x * 0.0003 - 5.1, z * 0.0003 + 9.2);
-      if (hash2(gi + 911, gj - 77) > sstep(0.3, 0.72, forestF(x, z, hb, sl, n1, n2, n3)) * 0.97 || sl > 1.0) continue;
-      const y = groundH(x, z), hh = 13 + hash2(gi, gj + 5) * 13, rr = hh * (0.2 + hash2(gi - 9, gj) * 0.08);
-      _m4.compose(_p4.set(x, y - 1, z), _q4.identity(), _s4.set(rr, hh, rr)); im.setMatrixAt(n, _m4); im.setColorAt(n, TREEC[(hash2(gi, gj - 2) * TREEC.length) | 0]); n++;
+      const fx = (x - X0) / CELL - 0.5, fz = (z - Z0) / CELL - 0.5, tr = treeAt(fx, fz);
+      if (tr < 0.03 || hash2(gi + 911, gj - 77) > sstep(0.03, 0.85, tr) * 0.96) continue;
+      if (watAt(fx, fz) > 0.3 || flatAt(fx, fz) > 0.02 || urbAt(fx, fz) > 0.5) continue;
+      const y = groundH(x, z);
+      if (Math.abs(groundH(x + 8, z) - y) > 9) continue;
+      const hh = Math.max(6, chAt(fx, fz) * 1.45) * (0.7 + hash2(gi, gj + 5) * 0.5), v = hash2(gi - 9, gj);
+      (hash2(gi - 5, gj + 11) < conAt(fx, fz) ? C : B).push(x, y, z, hh, v);
     }
-    im.count = n; im.computeBoundingSphere(); scene.add(im);
-    return im;
+    const ci = new THREE.InstancedMesh(coneG, treeMat, Math.max(1, C.length / 5)), bi = new THREE.InstancedMesh(crownG, treeMat, Math.max(1, B.length / 5));
+    for (let k = 0, n = 0; k < C.length; k += 5, n++) {
+      const hh = C[k + 3], r = hh * (0.2 + 0.09 * C[k + 4]);
+      _m4.compose(_p4.set(C[k], C[k + 1] - 1, C[k + 2]), _q4.identity(), _s4.set(r, hh, r)); ci.setMatrixAt(n, _m4); ci.setColorAt(n, CONC[(C[k + 4] * CONC.length) | 0]);
+    }
+    for (let k = 0, n = 0; k < B.length; k += 5, n++) {
+      const hh = B[k + 3], r = Math.min(hh * (0.3 + 0.12 * B[k + 4]), 11);
+      _q4.setFromAxisAngle(YUP, B[k + 4] * 6.28);
+      _m4.compose(_p4.set(B[k], B[k + 1] + hh - r * 0.85, B[k + 2]), _q4, _s4.set(r, r * 0.85, r)); bi.setMatrixAt(n, _m4); bi.setColorAt(n, BROC[(B[k + 4] * BROC.length) | 0]);
+    }
+    ci.count = C.length / 5; bi.count = B.length / 5;
+    for (const im of [ci, bi]) { im.computeBoundingSphere(); scene.add(im); }
+    return [ci, bi];
   }
   function updateTrees(p, agl) {
-    const show = agl < 1400, c0 = Math.floor((p.x - X0) / TREE_CH), r0 = Math.floor((p.z - Z0) / TREE_CH), rc = Math.ceil(TREE_R / TREE_CH);
-    let built = 0;
-    for (const [k, t] of treeChunks) { const d = Math.hypot(t.cx - p.x, t.cz - p.z); if (d > TREE_R + 1600) { scene.remove(t.im); t.im.dispose(); treeChunks.delete(k); } else t.im.visible = show && d < TREE_R + 600; }
+    const show = agl < 1500, c0 = Math.floor((p.x - X0) / TREE_CH), r0 = Math.floor((p.z - Z0) / TREE_CH), rc = Math.ceil(TREE_R / TREE_CH);
+    for (const [k, t] of treeChunks) {
+      const d = Math.hypot(t.cx - p.x, t.cz - p.z);
+      if (d > TREE_R + 1600) { for (const im of t.ims) { scene.remove(im); im.dispose(); } treeChunks.delete(k); } else for (const im of t.ims) im.visible = show && d < TREE_R + 600;
+    }
     if (!show) return;
+    let best = null, bd = 1e18;
     for (let b = -rc; b <= rc; b++) for (let a = -rc; a <= rc; a++) {
       const ci2 = c0 + a, cj2 = r0 + b, key = ci2 * 10000 + cj2;
-      if (treeChunks.has(key) || built > 0) continue;
-      const cx = X0 + (ci2 + 0.5) * TREE_CH, cz = Z0 + (cj2 + 0.5) * TREE_CH;
-      if (Math.hypot(cx - p.x, cz - p.z) > TREE_R) continue;
-      treeChunks.set(key, { im: buildTrees(ci2, cj2), cx, cz }); built++;
+      if (treeChunks.has(key)) continue;
+      const cx = X0 + (ci2 + 0.5) * TREE_CH, cz = Z0 + (cj2 + 0.5) * TREE_CH, d = Math.hypot(cx - p.x, cz - p.z);
+      if (d < TREE_R && d < bd) { bd = d; best = [key, ci2, cj2, cx, cz]; }
     }
+    if (best) treeChunks.set(best[0], { ims: buildTrees(best[1], best[2]), cx: best[3], cz: best[4] });
   }
 
   // ---------------------------------------------------------------- clouds
@@ -1403,6 +1554,15 @@ async function main(hot) {
   rwyStart('LJMB', '32', 'Maribor');
   rwyStart('LJCE', '27', 'Cerklje ob Krki');
   rwyStart('LJAJ', '26', 'Ajdovščina');
+  rwyStart('LOWK', '28R', 'Celovec');
+  rwyStart('LOWG', '34C', 'Gradec');
+  rwyStart('LIPQ', '27', 'Trst – Ronke');
+  rwyStart('LIPZ', '04R', 'Benetke');
+  rwyStart('LDZA', '23', 'Zagreb');
+  rwyStart('LDRI', '32', 'Reka – Krk');
+  rwyStart('LDPL', '27', 'Pulj');
+  STARTS.push({ key: 'GROSS', name: 'Visoke Ture', desc: 'Proti Grossglocknerju · 4000 m', kind: 'air', x: -169000, z: -86000, alt: 4000, hdg: 303, spd: 56, flaps: 0, thr: 0.9, jet: false });
+  STARTS.push({ key: 'KVAR', name: 'Kvarner', desc: 'V zraku nad Opatijo · 900 m', kind: 'air', x: -44000, z: 92000, alt: 900, hdg: 169, spd: 52, flaps: 0, thr: 0.68, jet: false });
   for (const s of STARTS) if (s.key === 'LJCE:27') s.desc += ' · baza Hudournikov'; else if (s.key === 'LJAJ:26') s.desc += ' · dom Pipistrela';
   // the airliner needs a long paved runway; the small planes skip the cruise start
   const startOk = (s) => (s.jet != null ? s.jet === !!AC.jet : !(AC.jet && s.kind === 'rwy' && s.r.len < 1800));
@@ -1688,41 +1848,48 @@ async function main(hot) {
   // ---------------------------------------------------------------- HUD, minimap, big map, instruments
   const toastEl = $('toast'); let toastT = 0;
   function toast(t, ms = 2600) { toastEl.textContent = t; toastEl.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('on'), ms); }
-  const mapCv = document.createElement('canvas'); mapCv.width = W; mapCv.height = H;
+  // map image at 200 m per pixel: relief, forests, fields, towns, water, borders, runways
+  const MS = 2, MC = CELL * MS, MW = Math.floor(W / MS), MH = Math.floor(H / MS);
+  const mapCv = document.createElement('canvas'); mapCv.width = MW; mapCv.height = MH;
   {
-    const g = mapCv.getContext('2d'), im = g.createImageData(W, H), d = im.data;
-    const stops = [[-50, [47, 108, 156]], [0, [143, 178, 106]], [300, [150, 182, 108]], [600, [176, 186, 120]], [1000, [196, 186, 140]], [1500, [186, 168, 140]], [2000, [190, 184, 176]], [2400, [245, 245, 245]]];
+    const g = mapCv.getContext('2d'), im = g.createImageData(MW, MH), d = im.data;
+    const stops = [[-50, [47, 108, 156]], [0, [143, 178, 106]], [300, [150, 182, 108]], [600, [176, 186, 120]], [1000, [196, 186, 140]], [1500, [186, 168, 140]], [2000, [190, 184, 176]], [2500, [245, 245, 245]]];
     const hyp = (h) => { for (let i = 1; i < stops.length; i++) if (h < stops[i][0]) { const a = stops[i - 1], b = stops[i], t = (h - a[0]) / (b[0] - a[0]); return [lerp(a[1][0], b[1][0], t), lerp(a[1][1], b[1][1], t), lerp(a[1][2], b[1][2], t)]; } return stops[stops.length - 1][1]; };
-    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
-      const k = j * W + i, c = cls[k], t = c & 3, h = hgt[k];
+    const mx = (c, a, t) => { c[0] += (a[0] - c[0]) * t; c[1] += (a[1] - c[1]) * t; c[2] += (a[2] - c[2]) * t; };
+    for (let j = 0; j < MH; j++) for (let i = 0; i < MW; i++) {
+      const ii = i * MS, jj = j * MS, k = jj * W + ii, h = hgt[k], dd = LDw[k], o = (j * MW + i) * 4;
       let col;
-      if (t === 2 || h < 0) col = [52, 112, 160]; else if (t === 3) col = [56, 128, 184];
+      if ((dd & 3) || dd >> 4 >= 8) col = (dd & 3) === 1 ? [56, 128, 184] : [52, 112, 160];
       else {
         col = hyp(h);
-        const sh = clamp(0.82 + ((hA(i - 1, j) - hA(i + 1, j)) * 0.7 + (hA(i, j - 1) - hA(i, j + 1)) * 0.7) / (2 * CELL) * 1.6, 0.45, 1.25);
+        mx(col, [196, 190, 128], ((LCc[k] >> 4) / 15) * 0.35);
+        mx(col, [84, 124, 72], ((LA[k] >> 4) / 15) * 0.45);
+        mx(col, [168, 156, 150], ((LB[k] & 15) / 15) * 0.75);
+        const sh = clamp(0.82 + ((hA(ii - MS, jj) - hA(ii + MS, jj)) * 0.7 + (hA(ii, jj - MS) - hA(ii, jj + MS)) * 0.7) / (2 * MC) * 1.6, 0.45, 1.25);
         col = col.map((v) => v * sh);
-        if ((c >> 4) >= 5) col = [60, 120, 175];
-        if (t === 0) col = col.map((v) => v * 0.72 + 60);
+        if (ctryAt(X0 + (ii + 0.5) * CELL, Z0 + (jj + 0.5) * CELL) !== 1) col = col.map((v) => v * 0.84 + 34);
       }
-      d[k * 4] = col[0]; d[k * 4 + 1] = col[1]; d[k * 4 + 2] = col[2]; d[k * 4 + 3] = 255;
-    }
-    for (let j = 1; j < H - 1; j++) for (let i = 1; i < W - 1; i++) {
-      const k = j * W + i; if ((cls[k] & 3) !== 1) continue;
-      if ((cls[k - 1] & 3) === 0 || (cls[k + 1] & 3) === 0 || (cls[k - W] & 3) === 0 || (cls[k + W] & 3) === 0) { d[k * 4] = 255; d[k * 4 + 1] = 212; d[k * 4 + 2] = 74; }
+      d[o] = col[0]; d[o + 1] = col[1]; d[o + 2] = col[2]; d[o + 3] = 255;
     }
     g.putImageData(im, 0, 0);
-    g.strokeStyle = '#fff'; g.lineWidth = 2.5; g.lineCap = 'round';
-    for (const r of RW) { g.beginPath(); g.moveTo((r.ax - X0) / CELL, (r.az - Z0) / CELL); g.lineTo((r.bx - X0) / CELL, (r.bz - Z0) / CELL); g.stroke(); }
+    g.lineCap = g.lineJoin = 'round';
+    g.strokeStyle = 'rgba(20,16,8,.6)'; g.lineWidth = 5.5;
+    for (const pass of [0, 1]) {
+      for (const ln of D.borders) { g.beginPath(); ln.forEach(([x, z], k) => (k ? g.lineTo : g.moveTo).call(g, (x - X0) / MC, (z - Z0) / MC)); g.stroke(); }
+      g.strokeStyle = '#ffd44a'; g.lineWidth = 2.8;
+    }
+    g.strokeStyle = '#fff'; g.lineWidth = 2;
+    for (const r of RW) { g.beginPath(); g.moveTo((r.ax - X0) / MC, (r.az - Z0) / MC); g.lineTo((r.bx - X0) / MC, (r.bz - Z0) / MC); g.stroke(); }
   }
   const mm = $('mm'), mmg = mm.getContext('2d');
   function heading() { basis(); return ((Math.atan2(_f.x, -_f.z) * 180) / Math.PI + 360) % 360; }
   function drawMini() {
-    const S2 = 256, span = 120, cx = (S.pos.x - X0) / CELL, cz = (S.pos.z - Z0) / CELL;
+    const S2 = 256, span = 120, cx = (S.pos.x - X0) / MC, cz = (S.pos.z - Z0) / MC;
     mmg.save(); mmg.clearRect(0, 0, S2, S2); mmg.beginPath(); mmg.arc(128, 128, 127, 0, 7); mmg.clip();
     mmg.fillStyle = '#6f8f5a'; mmg.fillRect(0, 0, S2, S2);
-    const sx0 = cx - span / 2, sz0 = cz - span / 2, ax = Math.max(0, sx0), az = Math.max(0, sz0), bx = Math.min(W, sx0 + span), bz = Math.min(H, sz0 + span), k = S2 / span;
+    const sx0 = cx - span / 2, sz0 = cz - span / 2, ax = Math.max(0, sx0), az = Math.max(0, sz0), bx = Math.min(MW, sx0 + span), bz = Math.min(MH, sz0 + span), k = S2 / span;
     if (bx > ax && bz > az) mmg.drawImage(mapCv, ax, az, bx - ax, bz - az, (ax - sx0) * k, (az - sz0) * k, (bx - ax) * k, (bz - az) * k);
-    trDraw(mmg, (x, z) => [((x - X0) / CELL - sx0) * k, ((z - Z0) / CELL - sz0) * k], 1.4, (x, y) => (x - 128) ** 2 + (y - 128) ** 2 < 120 ** 2);
+    trDraw(mmg, (x, z) => [((x - X0) / MC - sx0) * k, ((z - Z0) / MC - sz0) * k], 1.4, (x, y) => (x - 128) ** 2 + (y - 128) ** 2 < 120 ** 2);
     mmg.translate(128, 128); mmg.rotate((heading() * Math.PI) / 180);
     mmg.fillStyle = '#ffc93c'; mmg.strokeStyle = '#17130a'; mmg.lineWidth = 3;
     mmg.beginPath(); mmg.moveTo(0, -17); mmg.lineTo(11, 12); mmg.lineTo(0, 6); mmg.lineTo(-11, 12); mmg.closePath(); mmg.stroke(); mmg.fill();
@@ -1734,11 +1901,11 @@ async function main(hot) {
   function drawBig() {
     const r = bigmap.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 2);
     bigmap.width = Math.max(1, Math.round(r.width * dpr)); bigmap.height = Math.max(1, Math.round(r.height * dpr));
-    const s = Math.min(bigmap.width / W, bigmap.height / H), ox = (bigmap.width - W * s) / 2, oy = (bigmap.height - H * s) / 2;
+    const s = Math.min(bigmap.width / MW, bigmap.height / MH), ox = (bigmap.width - MW * s) / 2, oy = (bigmap.height - MH * s) / 2;
     mapFit = { s, ox, oy, dpr };
     bmg.fillStyle = '#0b131d'; bmg.fillRect(0, 0, bigmap.width, bigmap.height);
-    bmg.drawImage(mapCv, ox, oy, W * s, H * s);
-    const P = (x, z) => [ox + ((x - X0) / CELL) * s, oy + ((z - Z0) / CELL) * s];
+    bmg.drawImage(mapCv, ox, oy, MW * s, MH * s);
+    const P = (x, z) => [ox + ((x - X0) / MC) * s, oy + ((z - Z0) / MC) * s];
     bmg.textAlign = 'center'; bmg.lineJoin = 'round';
     for (const p of D.places) {
       if (p.t > 3) continue;
@@ -1760,10 +1927,10 @@ async function main(hot) {
     if (!mapFit) return;
     const r = bigmap.getBoundingClientRect(), x = (e.clientX - r.left) * mapFit.dpr, y = (e.clientY - r.top) * mapFit.dpr;
     const gx = (x - mapFit.ox) / mapFit.s, gy = (y - mapFit.oy) / mapFit.s;
-    if (gx < 2 || gy < 2 || gx > W - 2 || gy > H - 2) return;
+    if (gx < 2 || gy < 2 || gx > MW - 2 || gy > MH - 2) return;
     if (settings.traffic) {
       let best = null, bd = (24 * mapFit.dpr) ** 2;
-      for (const [id, t] of LIVE) { const px = mapFit.ox + ((t.x + t.ex - X0) / CELL) * mapFit.s, py = mapFit.oy + ((t.z + t.ez - Z0) / CELL) * mapFit.s, dd = (px - x) ** 2 + (py - y) ** 2; if (dd < bd) { bd = dd; best = id; } }
+      for (const [id, t] of LIVE) { const px = mapFit.ox + ((t.x + t.ex - X0) / MC) * mapFit.s, py = mapFit.oy + ((t.z + t.ez - Z0) / MC) * mapFit.s, dd = (px - x) ** 2 + (py - y) ** 2; if (dd < bd) { bd = dd; best = id; } }
       if (best) {
         const t = LIVE.get(best); setTarget(best, true); mapTarget = null;
         $('mapHint').textContent = t.ground ? `${t.name} je na tleh.` : `${t.type ? `${t.name} · ${t.type}` : t.name}: ${Math.round(t.y + t.ey)} m, ${Math.round(t.sp * 3.6)} km/h. Za njim te postavi v zrak za tem letalom.`;
@@ -1771,7 +1938,7 @@ async function main(hot) {
       }
     }
     $('mGo').textContent = 'Leti tja'; $('mGo').dataset.m = '';
-    mapTarget = { x: X0 + gx * CELL, z: Z0 + gy * CELL };
+    mapTarget = { x: X0 + gx * MC, z: Z0 + gy * MC };
     let near = null, nd = 1e18; for (const p of D.places) { const dd = (p.x - mapTarget.x) ** 2 + (p.z - mapTarget.z) ** 2; if (dd < nd) { nd = dd; near = p; } }
     $('mapHint').textContent = near && nd < 6000 * 6000 ? `Izbrano: blizu kraja ${near.name}.` : 'Točka je izbrana.';
     $('mGo').disabled = false; drawBig();
@@ -1814,7 +1981,7 @@ async function main(hot) {
     label(`${Math.round(ft)} ft`, X(2), Y + 30, 14);
     needle(X(2), Y, -Math.PI / 2 + ((ft / 10000) % 1) * Math.PI * 2, R - 34, 6); needle(X(2), Y, -Math.PI / 2 + ((ft / 1000) % 1) * Math.PI * 2, R - 10, 3.5);
     // heading indicator
-    const hd = (heading() + D.conv + 360) % 360;
+    const hd = (heading() + conv + 360) % 360;
     dial(X(3), Y, R); pg.save(); pg.translate(X(3), Y); pg.rotate((-hd * Math.PI) / 180);
     for (let i = 0; i < 36; i++) { const a = (i / 36) * Math.PI * 2 - Math.PI / 2; pg.strokeStyle = '#e8e8e8'; pg.lineWidth = i % 3 ? 1.5 : 3; pg.beginPath(); pg.moveTo(Math.cos(a) * R, Math.sin(a) * R); pg.lineTo(Math.cos(a) * (R - (i % 3 ? 7 : 12)), Math.sin(a) * (R - (i % 3 ? 7 : 12))); pg.stroke(); if (i % 9 === 0) { pg.save(); pg.rotate(a + Math.PI / 2); label('SVJZ'[i / 9], 0, -R + 24, 20); pg.restore(); } }
     pg.restore(); pg.fillStyle = '#ffb020'; pg.beginPath(); pg.moveTo(X(3), Y - R + 2); pg.lineTo(X(3) - 7, Y - R + 16); pg.lineTo(X(3) + 7, Y - R + 16); pg.fill(); label(String(Math.round(hd)).padStart(3, '0'), X(3), Y + 8, 20);
@@ -1835,7 +2002,7 @@ async function main(hot) {
     const V = S.vel.length();
     RD.spd.textContent = Math.round(V * 3.6); RD.alt.textContent = Math.round(S.pos.y - AC.gear);
     RD.vs.textContent = (S.vel.y >= 0.05 ? '+' : '') + fmt(S.vel.y, 1); RD.thr.textContent = AC.electric ? Math.round((S.bat / AC.bat) * 100) : Math.round(S.thr * 100);
-    RD.hdg.textContent = String(Math.round((heading() + D.conv + 360) % 360) % 360).padStart(3, '0'); RD.agl.textContent = Math.max(0, Math.round(S.agl));
+    RD.hdg.textContent = String(Math.round((heading() + conv + 360) % 360) % 360).padStart(3, '0'); RD.agl.textContent = Math.max(0, Math.round(S.agl));
     const w = [];
     if (!S.ground && !S.crashed && S.stall < 0.05 && V > 3) w.push('<div class="w">IZGUBA VZGONA – SPUSTI NOS</div>');
     if (!S.ground && !S.crashed && S.vel.y < -6 && S.agl < Math.min(260, -S.vel.y * 8)) w.push('<div class="w">PREBLIZU TAL – DVIGNI NOS</div>');
@@ -1867,7 +2034,6 @@ async function main(hot) {
     const cp = camera.position;
     sky.position.copy(cp);
     let lb = 0;
-    for (const p of D.places) { const vis = Math.abs(p.x - cp.x) < 24000 && Math.abs(p.z - cp.z) < 24000; p.objs[0].visible = p.objs[1].visible = vis; }
     const vis = [];
     for (const s of labels) { const d = Math.hypot(s.position.x - cp.x, s.position.z - cp.z); s.visible = false; if (settings.labels && d < s.userData.maxD && d > 350) vis.push(s); }
     vis.sort((a, b) => a.userData.pri - b.userData.pri);
@@ -1886,14 +2052,27 @@ async function main(hot) {
     }
     papi.instanceColor.needsUpdate = true;
     updateClouds(cp);
-    updateTrees(cp, cp.y - surface(cp.x, cp.z).h);
+    const agl = cp.y - surface(cp.x, cp.z).h;
+    updateTrees(cp, agl); updateHouses(cp, agl);
+    TU.uT.value = (performance.now() / 1000) % 3600;
+    // see further from high up: fog and far plane follow the camera height
+    const far = 80000 + clamp((cp.y - 1500) * 13, 0, 140000);
+    if (Math.abs(far - scene.fog.far) > 2000) { scene.fog.far = far; scene.fog.near = 7000 + (far - 80000) * 0.35; camera.far = far + 6000; camera.updateProjectionMatrix(); }
+    if (state === 'fly' && (worldT -= dt) < 0) {
+      worldT = 1;
+      const [la, lo] = toLL(S.pos.x, S.pos.z); conv = convLL(la, lo); S.lat = la; S.lon = lo;
+      const c = ctryAt(S.pos.x, S.pos.z);
+      if (c && c !== curCtry) { if (curCtry) toast(`Letiš nad ${CACC[c]}`, 2600); curCtry = c; }
+    }
   }
+  let worldT = 0, curCtry = 0;
+  const CACC = ['', 'Slovenijo', 'Avstrijo', 'Italijo', 'Hrvaško', 'Madžarsko', 'Bosno in Hercegovino'];
   function bounds() {
     const m = 1200;
     if (S.pos.x < X0 + m || S.pos.x > XM - m || S.pos.z < Z0 + m || S.pos.z > ZM - m) {
       S.pos.x = clamp(S.pos.x, X0 + m + 50, XM - m - 50); S.pos.z = clamp(S.pos.z, Z0 + m + 50, ZM - m - 50);
       S.vel.x = -S.vel.x; S.vel.z = -S.vel.z; S.q.premultiply(_dq.setFromAxisAngle(YUP, Math.PI)); S.pv.copy(S.vel).normalize();
-      toast('Konec karte. Obrnili smo te nazaj nad Slovenijo.', 3200);
+      toast('Konec karte. Obrnili smo te nazaj.', 3200);
     }
   }
 
@@ -1925,8 +2104,27 @@ async function main(hot) {
   }
   startsEl.addEventListener('click', (e) => { const b = e.target.closest('.st'); if (b) selectStart(b.dataset.k); });
   // ---------------------------------------------------------------- live traffic (ADS-B, through the Android app)
-  const GX = [4189.4, -7006.3, 77342.4, -1079.5, -1196.9, -3.2], GZ = [17776.2, -110759.8, -5235.0, 615.9, -950.9, -599.0];
-  const geo = (la, lo) => { const a = la - 46, b = lo - 15, t = [1, a, b, a * b, a * a, b * b]; let x = 0, z = 0; for (let i = 0; i < 6; i++) { x += GX[i] * t[i]; z += GZ[i] * t[i]; } return [x, z]; };
+  // exact ETRS89-LAEA (EPSG:3035) projection: the terrain grid is laid out in it
+  const DG = Math.PI / 180, LA0 = 52 * DG, LO0 = 10 * DG, EA = 6378137, E2 = 0.00669438002290, EE = Math.sqrt(E2);
+  const qf = (s) => (1 - E2) * (s / (1 - E2 * s * s) - (1 / (2 * EE)) * Math.log((1 - EE * s) / (1 + EE * s)));
+  const QP = qf(1), BB0 = Math.asin(qf(Math.sin(LA0)) / QP), RQ = EA * Math.sqrt(QP / 2), DDp = (EA * Math.cos(LA0)) / Math.sqrt(1 - E2 * Math.sin(LA0) ** 2) / (RQ * Math.cos(BB0));
+  function geo(la, lo) {
+    const b = Math.asin(qf(Math.sin(la * DG)) / QP), dl = lo * DG - LO0, cb = Math.cos(b), sb = Math.sin(b);
+    const B = RQ * Math.sqrt(2 / (1 + Math.sin(BB0) * sb + Math.cos(BB0) * cb * Math.cos(dl)));
+    return [4321000 + B * DDp * cb * Math.sin(dl) - D.e0, -(3210000 + (B / DDp) * (Math.cos(BB0) * sb - Math.sin(BB0) * cb * Math.cos(dl)) - D.n0)];
+  }
+  function toLL(x, z) {
+    let la = 46.1 - z / 111200, lo = 14.96 + x / 77300;
+    for (let k = 0; k < 4; k++) {
+      const [x0, z0] = geo(la, lo), [x1, z1] = geo(la, lo + 0.01), [x2, z2] = geo(la + 0.01, lo);
+      const a = (x1 - x0) / 0.01, b = (x2 - x0) / 0.01, c = (z1 - z0) / 0.01, d = (z2 - z0) / 0.01, det = a * d - b * c, ex = x - x0, ez = z - z0;
+      lo += (d * ex - b * ez) / det; la += (a * ez - c * ex) / det;
+    }
+    return [la, lo];
+  }
+  // angle from grid north to true north (degrees): true heading = grid heading + convLL
+  const convLL = (la, lo) => { const [x0, z0] = geo(la, lo), [x1, z1] = geo(la + 0.02, lo); return -Math.atan2(x1 - x0, -(z1 - z0)) / DG; };
+  let conv = convLL(46.1, 14.8);
   const LIVE = new Map(); let trNext = 0, trBusy = false, trOk = null, trFirst = true, tgt = null;
   // aircraft families: reference size in metres, the shape is built once per family, livery and gear state
   const FAM = {
@@ -2132,7 +2330,7 @@ async function main(hot) {
       if (x0 < X0 - 30000 || x0 > XM + 30000 || z0 < Z0 - 30000 || z0 > ZM + 30000) continue;
       const ground = a.alt_baro === 'ground', ft = typeof a.alt_geom === 'number' ? a.alt_geom - 155 : typeof a.alt_baro === 'number' ? a.alt_baro : null;
       if (!ground && ft == null) continue;
-      const trk = a.track ?? a.true_heading ?? 0, hdg = THREE.MathUtils.degToRad(trk - D.conv), sp = (a.gs || 0) * 0.5144, vs = ((a.geom_rate ?? a.baro_rate) || 0) * 0.00508;
+      const trk = a.track ?? a.true_heading ?? 0, hdg = THREE.MathUtils.degToRad(trk - convLL(a.lat, a.lon)), sp = (a.gs || 0) * 0.5144, vs = ((a.geom_rate ?? a.baro_rate) || 0) * 0.00508;
       const age = clamp(a.seen_pos || 0, 0, 20);
       const x = x0 + Math.sin(hdg) * sp * age, z = z0 - Math.cos(hdg) * sp * age;
       const y = ground ? null : ft * 0.3048 + vs * age;
@@ -2166,10 +2364,10 @@ async function main(hot) {
   async function trPoll() {
     trBusy = true;
     try {
-      const res = await fetch('traffic?lat=46.12&lon=14.82&r=140', { cache: 'no-store' });
+      const [la, lo] = toLL(S.pos.x, S.pos.z), res = await fetch(`traffic?lat=${la.toFixed(3)}&lon=${lo.toFixed(3)}&r=150`, { cache: 'no-store' });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const d = await res.json(), n = trIngest(d.ac || d.aircraft || []);
-      if (trFirst || trOk === false) toast(n ? `Promet v živo: ${n} ${n === 1 ? 'letalo' : n === 2 ? 'letali' : n < 5 ? 'letala' : 'letal'} nad Slovenijo` : 'Promet v živo: trenutno ni letal nad Slovenijo', 3200);
+      if (trFirst || trOk === false) toast(n ? `Promet v živo: ${n} ${n === 1 ? 'letalo' : n === 2 ? 'letali' : n < 5 ? 'letala' : 'letal'} v bližini` : 'Promet v živo: trenutno ni letal v bližini', 3200);
       trOk = true; trFirst = false; trNext = performance.now() + 4000;
     } catch (e) {
       console.warn('traffic', e);
@@ -2239,7 +2437,7 @@ async function main(hot) {
   function tgtCard() {
     const t = tgt && LIVE.get(tgt);
     if (!t) {
-      if (ap.on) { $('tgName').textContent = 'Avtopilot'; $('tgInfo').textContent = `Drži ${Math.round(ap.alt)} m, smer ${String(Math.round(THREE.MathUtils.radToDeg(ap.hdg) + D.conv + 360) % 360).padStart(3, '0')}°`; $('tgSpd').textContent = `${Math.round(ap.spd * 3.6)} km/h`; $('tgGo').hidden = true; }
+      if (ap.on) { $('tgName').textContent = 'Avtopilot'; $('tgInfo').textContent = `Drži ${Math.round(ap.alt)} m, smer ${String(Math.round(THREE.MathUtils.radToDeg(ap.hdg) + conv + 360) % 360).padStart(3, '0')}°`; $('tgSpd').textContent = `${Math.round(ap.spd * 3.6)} km/h`; $('tgGo').hidden = true; }
       return;
     }
     const d = tgtDist(t), dy = (t.ground ? surface(t.x, t.z).h : t.y + t.ey) - (S.pos.y - AC.gear);
@@ -2425,7 +2623,7 @@ async function main(hot) {
     if (AC.electric && hot.bat != null) S.bat = hot.bat;
     setView(hot.view || 0); setThrUI(); setFlapUI(); setGearUI(); primeTerrain(S.pos);
   }
-  window.__sim = { ap, apStep, apSet, pad, padPoll, tilt, onMotion, LIVE, trIngest, trClear, cam, mapXY: (x, z) => mapFit && [(mapFit.ox + ((x - X0) / CELL) * mapFit.s) / mapFit.dpr, (mapFit.oy + ((z - Z0) / CELL) * mapFit.s) / mapFit.dpr], get rig() { return rig; }, geo, setTarget, jumpBehind, myTrail, get tgt() { return tgt; }, S, inp, settings, get state() { return state; }, get AC() { return AC; }, begin, selectStart, selectPlane, setView, placeStart, STARTS, PLANES, surface, groundH, step, RW, renderer, camera, openMap, toggleGear, drawn: () => drawn.length, nodes: () => nodes.size };
+  window.__sim = { ctryAt, toLL, convLL, get conv() { return conv; }, houses, treeChunks, TU, MC, treeAt, conAt, watAt, urbAt, cropAt, chAt, rockAt, leafH, tcol, lc4, X0, Z0, CELL, ap, apStep, apSet, pad, padPoll, tilt, onMotion, LIVE, trIngest, trClear, cam, mapXY: (x, z) => mapFit && [(mapFit.ox + ((x - X0) / MC) * mapFit.s) / mapFit.dpr, (mapFit.oy + ((z - Z0) / MC) * mapFit.s) / mapFit.dpr], get rig() { return rig; }, geo, setTarget, jumpBehind, myTrail, get tgt() { return tgt; }, S, inp, settings, get state() { return state; }, get AC() { return AC; }, begin, selectStart, selectPlane, setView, placeStart, STARTS, PLANES, surface, groundH, step, RW, renderer, camera, openMap, toggleGear, drawn: () => drawn.length, nodes: () => nodes.size };
   setLoad('Pripravljeno', 1);
   $('load').classList.add('hide');
   if (state === 'menu') $('menu').classList.remove('hide');
