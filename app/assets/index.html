@@ -175,7 +175,7 @@ body.coaching .coach{display:block}
     <label class="tg"><input type="checkbox" id="oTurb"><b>Turbulenca</b><small>Rahlo premetavanje v zraku, močnejše nizko nad hribi. Lahka letala ga čutijo bolj kot potniško.</small></label>
     <label class="tg"><input type="checkbox" id="oTraffic"><b>Promet v živo</b><small>Prava letala, ki so ta trenutek v zraku okoli tebe (ADS-B, airplanes.live in adsb.lol). Potrebuje internet.</small></label>
     <div class="gorow"><button class="go" id="go">Vzleti</button><button class="go sec" id="mCtl">Kontrole</button></div>
-    <p class="note">Relief: Copernicus DEM GLO-90 (© DLR e.V. 2010–2014 in © Airbus Defence and Space GmbH 2014–2018, Copernicus, EU in ESA), v Sloveniji popravljen z lidarskim modelom krošenj. Gozdovi: lidarski model krošenj DMK 2023–2025 in gozdni sestoji (Zavod za gozdove Slovenije). Raba tal, vode in naselja: ESA WorldCover 2021 (CC BY 4.0). Steze: OurAirports. Meje: Natural Earth.</p>
+    <p class="note">Relief: Copernicus DEM GLO-90 (© DLR e.V. 2010–2014 in © Airbus Defence and Space GmbH 2014–2018, Copernicus, EU in ESA), v Sloveniji popravljen z lidarskim modelom krošenj. Gozdovi: lidarski model krošenj DMK 2023–2025 in gozdni sestoji (Zavod za gozdove Slovenije). Raba tal, vode in naselja: ESA WorldCover 2021 (CC BY 4.0). Ceste in železnice: © sodelavci OpenStreetMap (ODbL), prek Overture Maps. Steze: OurAirports. Meje: Natural Earth.</p>
   </div>
 </div>
 
@@ -309,6 +309,7 @@ async function main(hot) {
   if (!THREE) return fail('3D knjižnice ni bilo mogoče naložiti. Preveri povezavo in osveži stran.');
   setLoad('Nalagam relief …', 0.1);
   const D = await (await fetch('teren.json')).json();
+  let roadsP = fetchBin('roads.bin', () => {}).catch((e) => { console.warn('roads', e); return null; });
   const bin = await fetchBin('teren.bin', (g, t) => setLoad(`Nalagam relief … ${fmt(g / 1048576, 1)} MB`, 0.1 + 0.5 * clamp(t ? g / t : g / 2.1e7, 0, 1)));
   setLoad('Razpakiram teren …', 0.62);
   const SEC = {};
@@ -516,8 +517,136 @@ async function main(hot) {
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     return t;
   }
-  // terrain material: vertex colours from the land cover, plus per-pixel fields, streets, forest canopy and water
+  // terrain material: vertex colours from the land cover, plus per-pixel fields, real roads, forest canopy and water
   const TU = { uT: { value: 0 }, uSun: { value: sunDir }, uSky: { value: TOP }, uHor: { value: HOR } };
+  // ---------------------------------------------------------------- roads (OpenStreetMap via Overture Maps)
+  // roads.bin: 2048 m tiles, per class merged polylines, delta varints in 2 m steps
+  let RDS = null;
+  try {
+    const rb = await roadsP; roadsP = null;
+    if (rb && rb.length > 8) {
+      const raw = await inflateBytes(rb.subarray(8)), dv = new DataView(raw.buffer);
+      const NX = dv.getUint32(4, true), NZ = dv.getUint32(8, true);
+      RDS = { raw, NX, NZ, TS: dv.getUint32(12, true), x0: dv.getFloat32(16, true), z0: dv.getFloat32(20, true), q: dv.getFloat32(24, true), offs: new Uint32Array(raw.buffer, 28, NX * NZ + 1), base: 28 + 4 * (NX * NZ + 1) };
+    }
+  } catch (e) { console.warn('roads', e); }
+  // core width and verge (each side) in metres per class
+  // 0 motorway 1 trunk 2 primary 3 secondary 4 tertiary 5 unclassified 6 residential 7 living street 8 service 9 parking 10 pedestrian 11 unknown 13 rail 14 narrow rail 15 link
+  const RWD = [[10, 1.5], [9, 1.5], [7.5, 1.5], [6.5, 1.5], [6, 1.5], [4.5, 0.8], [5, 2], [5, 1.5], [3.5, 0.8], [5, 5], [0, 4], [4, 0.8], [3, 0], [4.5, 0], [3, 0], [6, 1]];
+  const rdCache = new Map();
+  function rdTile(i, j) {
+    if (!RDS || i < 0 || j < 0 || i >= RDS.NX || j >= RDS.NZ) return null;
+    const k = j * RDS.NX + i; let t = rdCache.get(k);
+    if (t) return t;
+    const r = RDS.raw; let p = RDS.base + RDS.offs[k];
+    const rv = () => { let v = 0, s = 0, b; do { b = r[p++]; v |= (b & 127) << s; s += 7; } while (b >= 128); return v; };
+    const ox = RDS.x0 + i * RDS.TS, oz = RDS.z0 + j * RDS.TS, q = RDS.q, ng = rv();
+    t = [];
+    for (let g = 0; g < ng; g++) {
+      const c = r[p++], nc = rv(); let x = 0, z = 0;
+      for (let n = 0; n < nc; n++) {
+        const np = rv(), a = new Float32Array(np * 2); let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
+        for (let m = 0; m < np; m++) {
+          const u = rv(), v = rv(); x += (u >>> 1) ^ -(u & 1); z += (v >>> 1) ^ -(v & 1);
+          const wx = ox + x * q, wz = oz + z * q; a[m * 2] = wx; a[m * 2 + 1] = wz;
+          if (wx < x0) x0 = wx; if (wx > x1) x1 = wx; if (wz < z0) z0 = wz; if (wz > z1) z1 = wz;
+        }
+        t.push({ c, p: a, x0, z0, x1, z1 });
+      }
+    }
+    if (rdCache.size > 200) rdCache.delete(rdCache.keys().next().value);
+    rdCache.set(k, t); return t;
+  }
+  function rdChains(x0, z0, x1, z1, out) {
+    if (!RDS) return out;
+    const T = RDS.TS, i0 = Math.floor((x0 - RDS.x0) / T), i1 = Math.floor((x1 - RDS.x0) / T), j0 = Math.floor((z0 - RDS.z0) / T), j1 = Math.floor((z1 - RDS.z0) / T);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const t = rdTile(i, j); if (!t) continue;
+      for (const ch of t) if (ch.x1 >= x0 && ch.x0 <= x1 && ch.z1 >= z0 && ch.z0 <= z1) out.push(ch);
+    }
+    return out;
+  }
+  // draw roads of a world square into a canvas: R paved (verge 128, core 255), G rail, B main roads
+  const RDBUCK = Array.from({ length: 16 }, () => []);
+  function rdDraw(g, wx, wz, size, px) {
+    g.globalCompositeOperation = 'source-over'; g.fillStyle = '#000'; g.fillRect(0, 0, px, px);
+    if (!RDS) return;
+    const s = px / size, m = 16, L = rdChains(wx - m, wz - m, wx + size + m, wz + size + m, []);
+    for (const b of RDBUCK) b.length = 0;
+    for (const ch of L) RDBUCK[ch.c & 15].push(ch);
+    g.globalCompositeOperation = 'lighten'; g.lineCap = 'round'; g.lineJoin = 'round';
+    const stroke = (c, w, col) => {
+      const B = RDBUCK[c]; if (!B.length || w <= 0) return;
+      g.beginPath();
+      for (const ch of B) { const a = ch.p; g.moveTo((a[0] - wx) * s, (a[1] - wz) * s); for (let k = 2; k < a.length; k += 2) g.lineTo((a[k] - wx) * s, (a[k + 1] - wz) * s); }
+      g.strokeStyle = col; g.lineWidth = Math.max(w * s, 0.35); g.stroke();
+    };
+    for (let c = 0; c < 16; c++) {
+      const [cw, cv] = RWD[c];
+      if (c >= 12 && c <= 14) { stroke(c, cw, '#00ff00'); continue; }
+      stroke(c, cw + 2 * cv, '#800000');
+      stroke(c, cw, '#ff0000');
+      if (c <= 2 || c === 15) stroke(c, cw, '#0000ff');
+    }
+  }
+  // GPU: two wrap-around textures, 8 x 8 slots of 256 px; near 512 m slots (2 m/px), far 4096 m slots (16 m/px)
+  function rdLayer(tile) {
+    const tex = new THREE.DataTexture(new Uint8Array(2048 * 2048 * 4), 2048, 2048, THREE.RGBAFormat);
+    tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.generateMipmaps = true; tex.colorSpace = THREE.NoColorSpace; tex.anisotropy = Math.min(isTouch ? 4 : 8, renderer.capabilities.getMaxAnisotropy()); tex.needsUpdate = true;
+    renderer.initTexture(tex); tex.image.data = null;
+    const cv = document.createElement('canvas'); cv.width = cv.height = 256;
+    return { tile, tex, cv, g: cv.getContext('2d'), src: new THREE.CanvasTexture(cv), slots: new Float32Array(64).fill(-1), pos: new THREE.Vector2() };
+  }
+  const RLN = rdLayer(512), RLF = rdLayer(4096);
+  Object.assign(TU, { uRN: { value: RLN.tex }, uRF: { value: RLF.tex }, uSlN: { value: RLN.slots }, uSlF: { value: RLF.slots } });
+  function rdUpdate(Ly, cx, cz, budget) {
+    if (!RDS) return;
+    const T = Ly.tile, bx = Math.round(cx / T) - 4, bz = Math.round(cz / T) - 4;
+    for (let n = 0; n < budget; n++) {
+      let best = -1, bd = 1e30, bi = 0, bj = 0, stale = 0;
+      for (let b = 0; b < 8; b++) for (let a = 0; a < 8; a++) {
+        const I = bx + a, J = bz + b, sl = (((I % 8) + 8) % 8) + 8 * (((J % 8) + 8) % 8);
+        if (Ly.slots[sl] === (I + 1024) * 2048 + J + 1024) continue;
+        stale++;
+        const d = ((I + 0.5) * T - cx) ** 2 + ((J + 0.5) * T - cz) ** 2;
+        if (d < bd) { bd = d; best = sl; bi = I; bj = J; }
+      }
+      if (best < 0) return;
+      rdDraw(Ly.g, bi * T, bj * T, T, 256);
+      Ly.pos.set((((bi % 8) + 8) % 8) * 256, (((bj % 8) + 8) % 8) * 256);
+      const last = n === budget - 1 || stale < 24;
+      Ly.tex.generateMipmaps = last;
+      renderer.copyTextureToTexture(Ly.src, Ly.tex, null, Ly.pos);
+      Ly.tex.generateMipmaps = true;
+      Ly.slots[best] = (bi + 1024) * 2048 + bj + 1024;
+      if (last) return;
+    }
+  }
+  function updateRoads(cp) {
+    if (!RDS) return;
+    rdUpdate(RLN, cp.x, cp.z, 2);
+    rdUpdate(RLF, cp.x, cp.z, 1);
+  }
+  // CPU: road mask at 4 m for trees and houses (value > 0 means road or verge)
+  const RCV = document.createElement('canvas'); RCV.width = RCV.height = 128;
+  const RCG = RCV.getContext('2d', { willReadFrequently: true }), rcCache = new Map();
+  function rcTile(I, J) {
+    const k = (I + 1024) * 4096 + J + 1024; let t = rcCache.get(k);
+    if (t) return t;
+    rdDraw(RCG, I * 512, J * 512, 512, 128);
+    const d = RCG.getImageData(0, 0, 128, 128).data; t = new Uint8Array(128 * 128);
+    for (let i = 0, o = 0; i < t.length; i++, o += 4) t[i] = Math.max(d[o], d[o + 1]);
+    if (rcCache.size > 500) rcCache.delete(rcCache.keys().next().value);
+    rcCache.set(k, t); return t;
+  }
+  let rcI = 1e9, rcJ = 1e9, rcT = null;
+  function roadAt(x, z) {
+    if (!RDS) return 0;
+    const I = Math.floor(x / 512), J = Math.floor(z / 512);
+    if (I !== rcI || J !== rcJ) { rcT = rcTile(I, J); rcI = I; rcJ = J; }
+    return rcT[Math.min(127, Math.floor((z - J * 512) / 4)) * 128 + Math.min(127, Math.floor((x - I * 512) / 4))];
+  }
   const tMat = new THREE.MeshLambertMaterial({ vertexColors: true, map: detailTex() });
   tMat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, TU);
@@ -527,9 +656,11 @@ async function main(hot) {
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
 uniform float uT; uniform vec3 uSun; uniform vec3 uSky; uniform vec3 uHor;
+uniform sampler2D uRN; uniform sampler2D uRF; uniform float uSlN[64]; uniform float uSlF[64];
 varying vec4 vLC; varying vec3 vWP;
 float h21(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
+float rdM = 0.0;
 {
   vec2 P = vWP.xz;
   float near = 1.0 - smoothstep(13000.0, 24000.0, distance(cameraPosition, vWP));
@@ -549,13 +680,9 @@ float h21(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.3
     }
     float ub = vLC.z * near;
     if (ub > 0.02) {
-      vec2 g = q / 38.0, id2 = floor(g), f2 = fract(g);
-      float st = step(0.15, f2.x) * step(0.15, f2.y);
-      float r2 = h21(id2 + 3.7);
-      vec3 rc = r2 < 0.45 ? vec3(0.40, 0.12, 0.07) : r2 < 0.75 ? vec3(0.30, 0.29, 0.28) : vec3(0.58, 0.56, 0.53);
-      float lot = step(1.0 - ub * 1.15, h21(id2 + 9.1));
-      vec3 uc = mix(vec3(0.17), mix(diffuseColor.rgb, rc, lot), st);
-      diffuseColor.rgb = mix(diffuseColor.rgb, uc, clamp(ub * 1.2, 0.0, 0.8));
+      float n1 = texture2D(map, P / 311.0 + 0.17).r, n2 = texture2D(map, P / 53.0 + 0.61).r;
+      vec3 uc = mix(vec3(0.25, 0.245, 0.23), vec3(0.15, 0.22, 0.08), smoothstep(0.80, 0.95, n1));
+      diffuseColor.rgb = mix(diffuseColor.rgb, uc * (0.8 + 0.35 * (n2 - 0.75)), clamp(ub * 0.8, 0.0, 0.5));
     }
     float fo = vLC.w * near;
     if (fo > 0.02) {
@@ -563,9 +690,32 @@ float h21(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.3
       diffuseColor.rgb *= 1.0 + fo * ((t1 - 0.91) * 2.8 + (t2 - 0.91) * 1.3);
     }
   }
+  {
+    float dH = distance(cameraPosition.xz, P);
+    vec2 tN = floor(P / 512.0), tF = floor(P / 4096.0);
+    float okN = step(abs(uSlN[int(mod(tN.x, 8.0) + 8.0 * mod(tN.y, 8.0))] - ((tN.x + 1024.0) * 2048.0 + tN.y + 1024.0)), 0.5);
+    float okF = step(abs(uSlF[int(mod(tF.x, 8.0) + 8.0 * mod(tF.y, 8.0))] - ((tF.x + 1024.0) * 2048.0 + tF.y + 1024.0)), 0.5);
+    float wN = (1.0 - smoothstep(1300.0, 1700.0, dH)) * okN, wF = (1.0 - smoothstep(10000.0, 14000.0, dH)) * okF;
+    vec3 rn = texture2D(uRN, P / 4096.0).rgb, rf = texture2D(uRF, P / 32768.0).rgb;
+    float nz = texture2D(map, P / 61.0).r;
+    float fw = max(fwidth(rn.r), 0.002), kk = clamp(fw * 3.0 - 0.25, 0.0, 1.0);
+    float cN = mix(smoothstep(0.75 - fw, 0.75 + fw, rn.r), clamp(rn.r * 1.6 - 0.6, 0.0, 1.0), kk);
+    float vN = max(mix(smoothstep(0.25 - fw, 0.25 + fw, rn.r), clamp(rn.r * 1.6, 0.0, 1.0), kk) - cN, 0.0);
+    float gw = max(fwidth(rn.g), 0.002), lN = mix(smoothstep(0.5 - gw, 0.5 + gw, rn.g), rn.g, clamp(gw * 3.0 - 0.25, 0.0, 1.0));
+    float cF = clamp(rf.r * 1.6 - 0.6, 0.0, 1.0), vF = clamp(rf.r * 1.6, 0.0, 1.0) - cF;
+    float core = mix(cF * wF, cN, wN), verge = mix(vF * wF, vN, wN), rail = mix(rf.g * wF, lN, wN), maj = mix(rf.b, rn.b, wN);
+    if (core + verge + rail > 0.003) {
+      vec3 asph = mix(vec3(0.15, 0.148, 0.145), vec3(0.10, 0.10, 0.104), clamp(maj * 1.4, 0.0, 1.0)) * (0.75 + 0.3 * nz);
+      float uv2 = 0.4 + 0.6 * clamp(vLC.z * 2.5, 0.0, 1.0);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.29, 0.27) * (0.8 + 0.25 * nz), clamp(verge * uv2, 0.0, 1.0) * 0.9);
+      diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.19, 0.165, 0.14) * (0.8 + 0.3 * nz), clamp(rail, 0.0, 1.0) * 0.95);
+      diffuseColor.rgb = mix(diffuseColor.rgb, asph, clamp(core, 0.0, 1.0));
+      rdM = clamp(core + rail, 0.0, 1.0);
+    }
+  }
 }`)
       .replace('#include <opaque_fragment>', `{
-  float wm = smoothstep(0.44, 0.56, vLC.x);
+  float wm = smoothstep(0.44, 0.56, vLC.x) * (1.0 - rdM);
   if (wm > 0.0) {
     vec2 P = vWP.xz;
     float dcam = distance(cameraPosition, vWP), fade = 1.0 - smoothstep(1500.0, 14000.0, dcam);
@@ -790,13 +940,127 @@ float h21(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.3
   const WALLC = [0xf1ece2, 0xe8dfcf, 0xdcd6cb, 0xf7f3ea, 0xe5d4bd, 0xd7dbe0].map((c) => new THREE.Color(c));
   const ROOFC = [0xa5432f, 0xb4543b, 0x8c3d2f, 0x6f7174, 0x9b5b3e, 0xb85f3c].map((c) => new THREE.Color(c));
   const BLOCKC = [0xcfcbc4, 0xb9bcc0, 0xe1ddd5, 0xa9adb2].map((c) => new THREE.Color(c));
-  // buildings near the camera, from the built-up share of every 100 m cell (ESA WorldCover)
+  // buildings near the camera: along OpenStreetMap streets, where ESA WorldCover says it is built up
   const BL_CH = 1600, BL_R = isTouch ? 3200 : 5200, houses = new Map();
   const _m4 = new THREE.Matrix4(), _q4 = new THREE.Quaternion(), _s4 = V3(), _p4 = V3(), YUP = new THREE.Vector3(0, 1, 0);
   // tall blocks only in the centres of towns
   const CITY = D.places.filter((p) => p.t <= 3).map((p) => ({ x: p.x, z: p.z, R: [0, 5200, 2600, 1300][p.t], t: p.t }));
-  const cityAt = (x, z) => { let best = 0; for (const c of CITY) { const d = Math.hypot(c.x - x, c.z - z); if (d < c.R) best = Math.max(best, (1 - d / c.R) * (c.t === 1 ? 1 : c.t === 2 ? 0.75 : 0.45)); } return best; };
-  function buildHouses(ci2, cj2) {
+  const cityAt = (x, z, CL = CITY) => { let best = 0; for (const c of CL) { const d = Math.hypot(c.x - x, c.z - z); if (d < c.R) best = Math.max(best, (1 - d / c.R) * (c.t === 1 ? 1 : c.t === 2 ? 0.75 : 0.45)); } return best; };
+  // houses stand along the real streets (OpenStreetMap), facing them, where the land cover says it is built up
+  const HCL = [0, 0, 0.75, 1, 1, 1, 1, 1, 0.45, 0, 0, 0.7, 0, 0, 0, 0];
+  // built a little at a time (a few ms per frame), so that entering a town does not stutter
+  let hDL = Infinity;
+  function buildHouses(ci2, cj2) { hDL = Infinity; const it = houseGen(ci2, cj2); let r; do r = it.next(); while (!r.done); return r.value; }
+  function* houseGen(ci2, cj2) {
+    if (!RDS) return buildHousesGrid(ci2, cj2);
+    const ox = X0 + ci2 * BL_CH, oz = Z0 + cj2 * BL_CH, L = [], OG = 4, ON = BL_CH / OG, occ = new Uint8Array(ON * ON);
+    const CL = CITY.filter((c) => Math.hypot(c.x - ox - BL_CH / 2, c.z - oz - BL_CH / 2) < c.R + BL_CH), cty_ = (x, z) => (CL.length ? cityAt(x, z, CL) : 0);
+    const cell = (x, z) => { const i = Math.floor((x - ox) / OG), j = Math.floor((z - oz) / OG); return i >= 0 && j >= 0 && i < ON && j < ON ? j * ON + i : -1; };
+    // rotated footprint: centre x,z, along-road axis ux,uz, half sizes hw (along) and hd (across)
+    const foot = (x, z, ux, uz, hw, hd, mark) => {
+      const na = Math.max(1, Math.ceil(hw / 2.9)), nb = Math.max(1, Math.ceil(hd / 2.9));
+      for (let b = -nb; b <= nb; b++) for (let a = -na; a <= na; a++) {
+        const p = (a / na) * hw, q = (b / nb) * hd, px = x + ux * p - uz * q, pz = z + uz * p + ux * q, k = cell(px, pz);
+        if (mark) { if (k >= 0) occ[k] = 1; } else if (k < 0 || occ[k] || roadAt(px, pz) > 30) return false;
+      }
+      return true;
+    };
+    const place = (x, z, ux, uz, w, d, hh, big, col) => {
+      if (x < ox || x >= ox + BL_CH || z < oz || z >= oz + BL_CH) return false;
+      const fx = (x - X0) / CELL - 0.5, fz = (z - Z0) / CELL - 0.5;
+      if (watAt(fx, fz) > 0.25 || flatAt(fx, fz) > 0.03) return false;
+      const k0 = cell(x, z); if (k0 < 0 || occ[k0] || roadAt(x, z) > 30) return false;
+      if (!foot(x, z, ux, uz, w / 2 + 1, d / 2 + 1, false)) return false;
+      const h0 = leafH(x, z), hx = leafH(x + ux * w * 0.5, z + uz * w * 0.5), hz = leafH(x - uz * d * 0.5, z + ux * d * 0.5);
+      if (Math.abs(hx - h0) > 3.5 + w * 0.12 || Math.abs(hz - h0) > 3.5 + d * 0.12) return false;
+      foot(x, z, ux, uz, w / 2 + 2, d / 2 + 2, true);
+      L.push([x, Math.min(h0, hx, hz), z, w, hh, d, Math.atan2(-uz, ux), big, col]);
+      return true;
+    };
+    const chs = rdChains(ox - 70, oz - 70, ox + BL_CH + 70, oz + BL_CH + 70, []).sort((a, b) => (a.c & 15) - (b.c & 15));
+    // main street direction per 100 m cell (doubled angles, so both directions of a street agree)
+    const DN = BL_CH / 100, dc = new Float32Array(DN * DN), ds = new Float32Array(DN * DN);
+    for (const ch of chs) {
+      if ((ch.c & 15) >= 12) continue;
+      const a = ch.p;
+      for (let k = 0; k + 3 < a.length; k += 2) {
+        const dx = a[k + 2] - a[k], dz = a[k + 3] - a[k + 1], l2 = dx * dx + dz * dz; if (l2 < 4) continue;
+        const i = Math.floor(((a[k] + a[k + 2]) * 0.5 - ox) / 100), j = Math.floor(((a[k + 1] + a[k + 3]) * 0.5 - oz) / 100);
+        if (i < 0 || j < 0 || i >= DN || j >= DN) continue;
+        const l = Math.sqrt(l2); dc[j * DN + i] += (dx * dx - dz * dz) / l; ds[j * DN + i] += (2 * dx * dz) / l;
+      }
+    }
+    for (const ch of chs) {
+      if (performance.now() > hDL) yield;
+      const c = ch.c & 15, pf = HCL[c]; if (!pf) continue;
+      const a = ch.p, off0 = RWD[c][0] / 2 + RWD[c][1];
+      for (let k = 0; k + 3 < a.length; k += 2) {
+        const ax = a[k], az = a[k + 1], dx = a[k + 2] - ax, dz = a[k + 3] - az, len = Math.hypot(dx, dz);
+        if (len < 9) continue;
+        const ux = dx / len, uz = dz / len, hi = Math.round(ax * 0.5) | 0, hj = Math.round(az * 0.5) | 0;
+        let t = 4 + hash2(hi, hj) * 9;
+        for (let n = 0; t < len - 3; n++) {
+          const sx = ax + ux * t, sz = az + uz * t, r0 = hash2(hi + n * 31, hj - n * 17);
+          let adv = 13 + r0 * 9;
+          if (sx > ox - 60 && sx < ox + BL_CH + 60 && sz > oz - 60 && sz < oz + BL_CH + 60) {
+            const ub = urbAt((sx - X0) / CELL - 0.5, (sz - Z0) / CELL - 0.5);
+            if (ub > 0.55) adv = 8 + r0 * 6;
+            if (ub > 0.02) {
+              const cty = ub > 0.45 ? cty_(sx, sz) : 0;
+              for (let side = -1; side <= 1; side += 2) {
+                const h1 = hash2(hi + n * 7 + side * 101, hj + n * 13), h2 = hash2(hj - n * 11 + side * 37, hi + n * 5), h3 = hash2(hi * 3 + n + side, hj * 5 - n);
+                if (h1 > sstep(0.02, 0.42, ub) * pf * 0.96) continue;
+                const big = cty > 0 && c <= 6 && h2 < cty * (ub - 0.35) * 1.4;
+                const w = big ? 18 + h3 * 28 : 8 + h3 * 6, d = big ? 13 + h2 * 15 : 7.5 + h2 * 4.5;
+                const hh = big ? 9 + h1 * (8 + 34 * cty * cty) : 5 + h3 * 3.5;
+                const off = off0 + (big ? 2 + h2 * 3 : 3 + h1 * 6) + d / 2, nx = -uz * side, nz = ux * side;
+                if (place(sx + nx * off, sz + nz * off, ux, uz, w, d, hh, big, hash2(hi - n, hj + side))) {
+                  if (big) adv = Math.max(adv, w + 4);
+                  // second row behind the street front in dense parts of towns
+                  if (!big && ub > 0.38 && h2 < (ub - 0.3) * 1.6) {
+                    const d2 = 7.5 + h1 * 4, o2 = off + d / 2 + 5 + h3 * 6 + d2 / 2;
+                    if (place(sx + nx * o2, sz + nz * o2, ux, uz, 8 + h2 * 5, d2, 5 + h1 * 3, false, hash2(hj + n, hi - side)) && ub > 0.6 && h3 < (ub - 0.5) * 1.6) {
+                      const d3 = 7.5 + h2 * 4, o3 = o2 + d2 / 2 + 5 + h1 * 5 + d3 / 2;
+                      place(sx + nx * o3, sz + nz * o3, ux, uz, 8 + h1 * 5, d3, 5 + h2 * 4, false, hash2(hj - n, hi + side * 3));
+                    }
+                  }
+                }
+              }
+            }
+          }
+          t += adv;
+        }
+      }
+    }
+    // fill the inside of large built-up blocks, turned like the streets around them
+    const G = 22, gi0 = Math.round(ox / G), gj0 = Math.round(oz / G), NG = Math.ceil(BL_CH / G);
+    for (let b = 0; b < NG; b++) for (let a = 0; a < NG; a++) {
+      if (a === 0 && performance.now() > hDL) yield;
+      const gi = gi0 + a, gj = gj0 + b, x = gi * G + (hash2(gi + 5, gj) - 0.5) * 8, z = gj * G + (hash2(gi, gj + 9) - 0.5) * 8;
+      const ub = urbAt((x - X0) / CELL - 0.5, (z - Z0) / CELL - 0.5);
+      if (ub < 0.5 || hash2(gi - 31, gj + 17) > (ub - 0.45) * 1.6) continue;
+      const i = Math.floor((x - ox) / 100), j = Math.floor((z - oz) / 100); if (i < 0 || j < 0 || i >= DN || j >= DN) continue;
+      const th = Math.atan2(ds[j * DN + i], dc[j * DN + i]) * 0.5 + (hash2(gi, gj) < 0.2 ? Math.PI / 2 : 0), ux = Math.cos(th), uz = Math.sin(th);
+      const r = hash2(gi * 3 + 1, gj * 7 - 2), cty = cty_(x, z), big = cty > 0 && r < cty * (ub - 0.4) * 1.2;
+      const w = big ? 16 + hash2(gi + 3, gj) * 22 : 8 + hash2(gi, gj - 4) * 6, d = big ? 12 + hash2(gi + 2, gj) * 12 : 7 + hash2(gi - 4, gj) * 5;
+      place(x, z, ux, uz, w, d, big ? 9 + hash2(gi, gj + 33) * (8 + 30 * cty * cty) : 5 + hash2(gi + 8, gj) * 3.5, big, hash2(gi - 7, gj + 3));
+    }
+    return houseMeshes(L);
+  }
+  function houseMeshes(L) {
+    const nr = L.filter((q) => !q[7]).length, walls = new THREE.InstancedMesh(boxG, wallMat, Math.max(1, L.length)), roofs = new THREE.InstancedMesh(roofG, roofMat, Math.max(1, nr));
+    let nw = 0, nn = 0;
+    for (const [x, y, z, w, hh, d, ang, big, c] of L) {
+      _q4.setFromAxisAngle(YUP, ang);
+      _m4.compose(_p4.set(x, y - 2, z), _q4, _s4.set(w, hh + 2, d)); walls.setMatrixAt(nw, _m4);
+      walls.setColorAt(nw++, big ? BLOCKC[(c * BLOCKC.length) | 0] : WALLC[(c * WALLC.length) | 0]);
+      if (!big) { _m4.compose(_p4.set(x, y + hh, z), _q4, _s4.set(w + 1.2, 2.6 + c * 2, d + 1.2)); roofs.setMatrixAt(nn, _m4); roofs.setColorAt(nn++, ROOFC[((c * 7.3) % 1 * ROOFC.length) | 0]); }
+    }
+    walls.count = nw; roofs.count = nn;
+    for (const im of [walls, roofs]) { im.computeBoundingSphere(); scene.add(im); }
+    return [walls, roofs];
+  }
+  function buildHousesGrid(ci2, cj2) {
     const ox = X0 + ci2 * BL_CH, oz = Z0 + cj2 * BL_CH, L = [], N = BL_CH / 30;
     for (let b = 0; b < N; b++) for (let a = 0; a < N; a++) {
       const gi = Math.round(ox / 30) + a, gj = Math.round(oz / 30) + b;
@@ -832,6 +1096,12 @@ float h21(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.3
       if (d > BL_R + 2400) { for (const im of t.ims) { scene.remove(im); im.dispose(); } houses.delete(k); } else for (const im of t.ims) im.visible = show && d < BL_R + 900;
     }
     if (!show) return;
+    if (hJob) {
+      hDL = performance.now() + (houses.size < 4 ? 14 : isTouch ? 4 : 7);
+      const r = hJob.it.next();
+      if (r.done) { houses.set(hJob.key, { ims: r.value, cx: hJob.cx, cz: hJob.cz }); hJob = null; }
+      return;
+    }
     let best = null, bd = 1e18;
     for (let b = -rc; b <= rc; b++) for (let a = -rc; a <= rc; a++) {
       const ci2 = c0 + a, cj2 = r0 + b, key = ci2 * 10000 + cj2;
@@ -839,8 +1109,9 @@ float h21(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.3
       const cx = X0 + (ci2 + 0.5) * BL_CH, cz = Z0 + (cj2 + 0.5) * BL_CH, d = Math.hypot(cx - p.x, cz - p.z);
       if (d < BL_R && d < bd) { bd = d; best = [key, ci2, cj2, cx, cz]; }
     }
-    if (best) houses.set(best[0], { ims: buildHouses(best[1], best[2]), cx: best[3], cz: best[4] });
+    if (best) hJob = { key: best[0], it: houseGen(best[1], best[2]), cx: best[3], cz: best[4] };
   }
+  let hJob = null;
   // Bled island church, Bled castle, Ljubljana castle
   {
     const white = new THREE.MeshLambertMaterial({ color: 0xf3efe6 }), red = new THREE.MeshLambertMaterial({ color: 0xa8432f }), stone = new THREE.MeshLambertMaterial({ color: 0xd8ccb4 }), green = new THREE.MeshLambertMaterial({ color: 0x4c7a3c }), spireM = new THREE.MeshLambertMaterial({ color: 0x4d4f52 });
@@ -900,7 +1171,7 @@ float h21(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.3
       if (x < ox || x >= ox + TREE_CH || z < oz || z >= oz + TREE_CH) continue;
       const fx = (x - X0) / CELL - 0.5, fz = (z - Z0) / CELL - 0.5, tr = treeAt(fx, fz);
       if (tr < 0.03 || hash2(gi + 911, gj - 77) > sstep(0.03, 0.85, tr) * 0.96) continue;
-      if (watAt(fx, fz) > 0.3 || flatAt(fx, fz) > 0.02 || urbAt(fx, fz) > 0.5) continue;
+      if (watAt(fx, fz) > 0.3 || flatAt(fx, fz) > 0.02 || urbAt(fx, fz) > 0.5 || roadAt(x, z) > 30) continue;
       const y = groundH(x, z);
       if (Math.abs(groundH(x + 8, z) - y) > 9) continue;
       const hh = Math.max(6, chAt(fx, fz) * 1.45) * (0.7 + hash2(gi, gj + 5) * 0.5), v = hash2(gi - 9, gj);
@@ -2053,7 +2324,7 @@ float h21(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.3
     papi.instanceColor.needsUpdate = true;
     updateClouds(cp);
     const agl = cp.y - surface(cp.x, cp.z).h;
-    updateTrees(cp, agl); updateHouses(cp, agl);
+    updateRoads(cp); updateTrees(cp, agl); updateHouses(cp, agl);
     TU.uT.value = (performance.now() / 1000) % 3600;
     // see further from high up: fog and far plane follow the camera height
     const far = 80000 + clamp((cp.y - 1500) * 13, 0, 140000);
@@ -2623,7 +2894,7 @@ float h21(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.3
     if (AC.electric && hot.bat != null) S.bat = hot.bat;
     setView(hot.view || 0); setThrUI(); setFlapUI(); setGearUI(); primeTerrain(S.pos);
   }
-  window.__sim = { ctryAt, toLL, convLL, get conv() { return conv; }, houses, treeChunks, TU, MC, treeAt, conAt, watAt, urbAt, cropAt, chAt, rockAt, leafH, tcol, lc4, X0, Z0, CELL, ap, apStep, apSet, pad, padPoll, tilt, onMotion, LIVE, trIngest, trClear, cam, mapXY: (x, z) => mapFit && [(mapFit.ox + ((x - X0) / MC) * mapFit.s) / mapFit.dpr, (mapFit.oy + ((z - Z0) / MC) * mapFit.s) / mapFit.dpr], get rig() { return rig; }, geo, setTarget, jumpBehind, myTrail, get tgt() { return tgt; }, S, inp, settings, get state() { return state; }, get AC() { return AC; }, begin, selectStart, selectPlane, setView, placeStart, STARTS, PLANES, surface, groundH, step, RW, renderer, camera, openMap, toggleGear, drawn: () => drawn.length, nodes: () => nodes.size };
+  window.__sim = { roadAt, rdTile, rdChains, rdDraw, buildHouses, buildTrees, get RDS() { return RDS; }, RLN, RLF, ctryAt, toLL, convLL, get conv() { return conv; }, houses, treeChunks, TU, MC, treeAt, conAt, watAt, urbAt, cropAt, chAt, rockAt, leafH, tcol, lc4, X0, Z0, CELL, ap, apStep, apSet, pad, padPoll, tilt, onMotion, LIVE, trIngest, trClear, cam, mapXY: (x, z) => mapFit && [(mapFit.ox + ((x - X0) / MC) * mapFit.s) / mapFit.dpr, (mapFit.oy + ((z - Z0) / MC) * mapFit.s) / mapFit.dpr], get rig() { return rig; }, geo, setTarget, jumpBehind, myTrail, get tgt() { return tgt; }, S, inp, settings, get state() { return state; }, get AC() { return AC; }, begin, selectStart, selectPlane, setView, placeStart, STARTS, PLANES, surface, groundH, step, RW, renderer, camera, openMap, toggleGear, drawn: () => drawn.length, nodes: () => nodes.size };
   setLoad('Pripravljeno', 1);
   $('load').classList.add('hide');
   if (state === 'menu') $('menu').classList.remove('hide');
