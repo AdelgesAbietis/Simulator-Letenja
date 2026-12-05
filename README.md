@@ -7,6 +7,7 @@ Letalski simulator nad pravim reliefom Slovenije in sosednjih držav, kot Androi
 - Gozdovi po lidarskem modelu krošenj in gozdnih sestojih: višina dreves ter iglavci in listavci, kot rastejo v resnici
 - **Prave ceste in železnice** iz OpenStreetMap, od avtocest do ulic; hiše stojijo ob ulicah in so obrnjene proti njim, drevesa ne rastejo na cestah
 - Njive, naselja, skale, ledeniki, reke, jezera in morje z valovi in odsevi
+- **Vreme**: jasno, oblačno, dež, nevihta s strelami in grmenjem, megla po dolinah ali sneg (pokrajina pobeli); ali **vreme v živo** – tako, kot je ta trenutek tam, kjer letiš (Open-Meteo). Veter in sunki vplivajo na let, puščica na zaslonu kaže smer in moč vetra
 - 35 letališč, med njimi Celovec, Gradec, Trst, Benetke, Zagreb, Reka in Pulj; meje na karti in obvestilo, ko preletiš mejo
 - **Promet v živo**: prava letala, ki so ta trenutek v zraku okoli tebe (ADS-B), z modeli po tipu letala, barvami letalskih družb in kondenznimi sledmi na višini
 - **Sledenje**: gumb *Sledi* izbere letalo iz prometa, *Za njim* te postavi v zrak za njim; letalo lahko izbereš tudi na karti
@@ -14,7 +15,7 @@ Letalski simulator nad pravim reliefom Slovenije in sosednjih držav, kot Androi
 - **Igralni plošček** prek Bluetootha (Xbox, PlayStation in podobni)
 - Mehanika letenja: standardna atmosfera, indicirana hitrost in Mach, učinek tal, turbulenca (lahko jo izklopiš), počasno navijanje reaktivnih motorjev, zaščite letalnih omejitev pri Airbusu, padec krila pri izgubi vzgona pri malih letalih
 - **Upravljanje z nagibanjem telefona** (privzeto izklopljeno): telefon držiš kot volan; vklopiš ga v nastavitvah ali med letom v meniju *Pavza*
-- Igra deluje brez interneta; internet je potreben samo za promet v živo
+- Igra deluje brez interneta; internet je potreben samo za promet in vreme v živo
 
 ## Namestitev
 
@@ -28,7 +29,7 @@ Prenesi `CessnaSLO.apk` z [Releases](../../releases), ga odpri na telefonu in do
 | Vzpon | povleci proti sebi | zgornji rob proti sebi |
 | Spust | potisni stran | zgornji rob stran od sebe |
 
-Plin je drsnik desno, smerno krmilo spodaj. Gumb **Sredina** ponastavi lego telefona za raven let.
+Plin je drsnik desno, smerno krmilo spodaj. Vreme izbereš v glavnem meniju (*Vreme*) ali med letom v meniju *Pavza*. Gumb **Sredina** ponastavi lego telefona za raven let.
 
 Airbus vzleti z zakrilci 10° pri približno 270 km/h. Po vzletu dvigni kolesa, na potovalni višini (10 000 m) leti s približno 830 km/h. Za sledenje vklopi *Promet v živo* v nastavitvah, pritisni **Sledi** (vsak naslednji pritisk izbere naslednje letalo) in nato **Za njim**.
 
@@ -81,6 +82,7 @@ Prva gradnja ustvari ključ za podpis `release.jks`. Shrani ga, ker telefon poso
 - Ceste in železnice: © sodelavci [OpenStreetMap](https://www.openstreetmap.org/copyright), prek [Overture Maps](https://overturemaps.org); `app/assets/roads.bin` je na voljo pod licenco ODbL 1.0
 - Letališča: [OurAirports](https://ourairports.com) (javna domena)
 - Meje držav: [Natural Earth](https://www.naturalearthdata.com) (javna domena)
+- Vreme v živo: [Open-Meteo.com](https://open-meteo.com) (CC BY 4.0)
 - Promet v živo: [airplanes.live](https://airplanes.live), [adsb.lol](https://adsb.lol) (ODbL), [adsb.fi](https://adsb.fi); samo za nekomercialno rabo
 
 Simulator je igra in ni namenjen pravemu letalskemu usposabljanju ali navigaciji.

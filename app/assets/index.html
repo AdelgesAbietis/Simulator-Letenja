@@ -38,9 +38,11 @@ button{font:inherit;color:inherit}
 <style>
 #hud{position:fixed;inset:0;pointer-events:none;display:none;z-index:5}
 body.fly #hud{display:block}
-#read{position:absolute;left:max(10px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));display:grid;grid-template-columns:repeat(3,auto);gap:4px 14px;padding:8px 12px 9px;border-radius:14px;background:var(--glass);border:1px solid var(--line);font-family:'Barlow Semi Condensed',sans-serif}
+#read{position:absolute;left:max(10px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));display:grid;grid-template-columns:repeat(3,auto) auto;gap:4px 14px;padding:8px 12px 9px;border-radius:14px;background:var(--glass);border:1px solid var(--line);font-family:'Barlow Semi Condensed',sans-serif}
 .r b{display:block;font-size:22px;font-weight:600;line-height:1.05;font-variant-numeric:tabular-nums;white-space:nowrap}
 .r span{display:block;font-size:13px;color:var(--mute);white-space:nowrap}
+.wnd{grid-column:4;grid-row:1/span 2;display:flex;flex-direction:column;align-items:center;justify-content:center;padding-left:12px;border-left:1px solid var(--line);text-align:center}
+.wnd svg{width:28px;height:28px;fill:var(--acc);margin-bottom:2px;transition:transform .3s}
 #warn{position:absolute;left:50%;top:max(10px,env(safe-area-inset-top));transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;align-items:center}
 .w{font:700 16px 'Barlow Semi Condensed',sans-serif;letter-spacing:.02em;padding:6px 12px;border-radius:10px;background:var(--bad);color:#fff;white-space:nowrap;animation:blink .8s steps(2) infinite}
 .w.amb{background:#e8a23a;color:#1b1406;animation:none}
@@ -102,6 +104,7 @@ body.coaching .coach{display:block}
     <div class="r"><b id="vThr">0</b><span id="vThrL">Plin %</span></div>
     <div class="r"><b id="vHdg">0</b><span>Smer °</span></div>
     <div class="r"><b id="vAgl">0</b><span>Nad tlemi m</span></div>
+    <div class="r wnd"><svg viewBox="-10 -10 20 20" aria-hidden="true"><path id="wArr" d="M0 -8.5 L5 1.5 L1.3 0.4 L1.3 8.5 L-1.3 8.5 L-1.3 0.4 L-5 1.5 Z"/></svg><b id="vWind">0</b><span>Veter km/h</span></div>
   </div>
   <div id="tgMk" hidden><i></i><b id="tgMkD"></b></div>
   <div id="tgArr" hidden><i></i></div>
@@ -166,6 +169,8 @@ body.coaching .coach{display:block}
     <div class="starts" id="planes"></div>
     <h2>Kje začneš?</h2>
     <div class="starts" id="starts"></div>
+    <h2>Vreme</h2>
+    <div class="starts" id="wxs"></div>
     <h2>Nastavitve</h2>
     <label class="tg"><input type="checkbox" id="oAssist"><b>Pomoč pri letenju</b><small>Palica naprej in nazaj določa hitrost vzpenjanja ali spuščanja. Ko jo spustiš, letalo leti vodoravno in ne izgubi vzgona.</small></label>
     <label class="tg"><input type="checkbox" id="oInvert"><b>Obrnjena palica gor–dol</b><small id="invDesc"></small></label>
@@ -175,7 +180,7 @@ body.coaching .coach{display:block}
     <label class="tg"><input type="checkbox" id="oTurb"><b>Turbulenca</b><small>Rahlo premetavanje v zraku, močnejše nizko nad hribi. Lahka letala ga čutijo bolj kot potniško.</small></label>
     <label class="tg"><input type="checkbox" id="oTraffic"><b>Promet v živo</b><small>Prava letala, ki so ta trenutek v zraku okoli tebe (ADS-B, airplanes.live in adsb.lol). Potrebuje internet.</small></label>
     <div class="gorow"><button class="go" id="go">Vzleti</button><button class="go sec" id="mCtl">Kontrole</button></div>
-    <p class="note">Relief: Copernicus DEM GLO-90 (© DLR e.V. 2010–2014 in © Airbus Defence and Space GmbH 2014–2018, Copernicus, EU in ESA), v Sloveniji popravljen z lidarskim modelom krošenj. Gozdovi: lidarski model krošenj DMK 2023–2025 in gozdni sestoji (Zavod za gozdove Slovenije). Raba tal, vode in naselja: ESA WorldCover 2021 (CC BY 4.0). Ceste in železnice: © sodelavci OpenStreetMap (ODbL), prek Overture Maps. Steze: OurAirports. Meje: Natural Earth.</p>
+    <p class="note">Relief: Copernicus DEM GLO-90 (© DLR e.V. 2010–2014 in © Airbus Defence and Space GmbH 2014–2018, Copernicus, EU in ESA), v Sloveniji popravljen z lidarskim modelom krošenj. Gozdovi: lidarski model krošenj DMK 2023–2025 in gozdni sestoji (Zavod za gozdove Slovenije). Raba tal, vode in naselja: ESA WorldCover 2021 (CC BY 4.0). Ceste in železnice: © sodelavci OpenStreetMap (ODbL), prek Overture Maps. Steze: OurAirports. Meje: Natural Earth. Vreme v živo: Open-Meteo.com (CC BY 4.0).</p>
   </div>
 </div>
 
@@ -206,7 +211,7 @@ body.coaching .coach{display:block}
 .mrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .mrow p{margin:0;flex:1 1 220px;color:var(--mute);font-size:14px}
 </style>
-<div class="dlg" id="dPause"><div class="dbox"><h3>Pavza</h3><p id="pInfo"></p><div class="row"><button class="pri" id="pRes">Nadaljuj</button><button id="pCtl">Kontrole</button><button id="pTilt" class="tog"></button><button id="pRe">Začni znova</button><button id="pMenu">Glavni meni</button></div></div></div>
+<div class="dlg" id="dPause"><div class="dbox"><h3>Pavza</h3><p id="pInfo"></p><div class="row"><button class="pri" id="pRes">Nadaljuj</button><button id="pCtl">Kontrole</button><button id="pTilt" class="tog"></button><button id="pWx">Vreme</button><button id="pRe">Začni znova</button><button id="pMenu">Glavni meni</button></div></div></div>
 <div class="dlg" id="dCtl"><div class="dbox ctl">
   <h3>Kontrole</h3>
   <svg class="ctlfig" viewBox="0 0 640 300" role="img" aria-label="Razpored kontrol na zaslonu">
@@ -256,7 +261,7 @@ const isTouch = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoi
 if (isTouch) document.body.classList.add('touch');
 const setLoad = (t, f) => { $('loadTxt').textContent = t; if (f != null) $('loadBar').style.width = Math.round(f * 100) + '%'; };
 const fail = (m) => { setLoad(m); $('load').classList.add('err'); };
-const settings = { assist: true, invert: false, sound: true, labels: true, traffic: true, turb: true, tilt: false, start: 'LJBL:32', plane: 'c172', coached: false };
+const settings = { assist: true, invert: false, sound: true, labels: true, traffic: true, turb: true, tilt: false, wx: 'clear', start: 'LJBL:32', plane: 'c172', coached: false };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('cessna-si') || '{}')); } catch (e) {}
 if (!settings.tilt15) { settings.tilt = false; settings.tilt15 = true; }
 const saveSettings = () => { try { localStorage.setItem('cessna-si', JSON.stringify(settings)); } catch (e) {} };
@@ -482,12 +487,12 @@ async function main(hot) {
   { const az = THREE.MathUtils.degToRad(245), el = THREE.MathUtils.degToRad(32); sunDir.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)).normalize(); }
   const sky = new THREE.Mesh(new THREE.SphereGeometry(70000, 32, 16), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { cTop: { value: TOP }, cHor: { value: HOR }, sunD: { value: sunDir } },
+    uniforms: { cTop: { value: TOP }, cHor: { value: HOR }, sunD: { value: sunDir }, sunV: { value: 1 } },
     vertexShader: 'varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }',
-    fragmentShader: `uniform vec3 cTop; uniform vec3 cHor; uniform vec3 sunD; varying vec3 vD;
+    fragmentShader: `uniform vec3 cTop; uniform vec3 cHor; uniform vec3 sunD; uniform float sunV; varying vec3 vD;
       void main(){ vec3 d = normalize(vD); float y = d.y; vec3 c = mix(cHor, cTop, pow(clamp(y, 0.0, 1.0), 0.55));
         if (y < 0.0) c = cHor * (1.0 - min(-y * 2.0, 0.22));
-        float s = max(dot(d, sunD), 0.0); c += vec3(1.0, 0.93, 0.78) * (pow(s, 1200.0) * 8.0 + pow(s, 14.0) * 0.22);
+        float s = max(dot(d, sunD), 0.0); c += vec3(1.0, 0.93, 0.78) * (pow(s, 1200.0) * 8.0 + pow(s, 14.0) * 0.22) * sunV;
         gl_FragColor = vec4(c, 1.0);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -518,7 +523,7 @@ async function main(hot) {
     return t;
   }
   // terrain material: vertex colours from the land cover, plus per-pixel fields, real roads, forest canopy and water
-  const TU = { uT: { value: 0 }, uSun: { value: sunDir }, uSky: { value: TOP }, uHor: { value: HOR } };
+  const TU = { uT: { value: 0 }, uSun: { value: sunDir }, uSky: { value: TOP }, uHor: { value: HOR }, uSnow: { value: 0 }, uSnowH: { value: 4000 } };
   // ---------------------------------------------------------------- roads (OpenStreetMap via Overture Maps)
   // roads.bin: 2048 m tiles, per class merged polylines, delta varints in 2 m steps
   let RDS = null;
@@ -651,13 +656,13 @@ async function main(hot) {
   tMat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, TU);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec4 lc; varying vec4 vLC; varying vec3 vWP;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvLC = lc; vWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      .replace('#include <common>', '#include <common>\nattribute vec4 lc; varying vec4 vLC; varying vec3 vWP; varying vec3 vWN;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvLC = lc; vWP = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = objectNormal;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
 uniform float uT; uniform vec3 uSun; uniform vec3 uSky; uniform vec3 uHor;
-uniform sampler2D uRN; uniform sampler2D uRF; uniform float uSlN[64]; uniform float uSlF[64];
-varying vec4 vLC; varying vec3 vWP;
+uniform sampler2D uRN; uniform sampler2D uRF; uniform float uSlN[64]; uniform float uSlF[64]; uniform float uSnow; uniform float uSnowH;
+varying vec4 vLC; varying vec3 vWP; varying vec3 vWN;
 float h21(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
 float rdM = 0.0;
@@ -712,6 +717,12 @@ float rdM = 0.0;
       diffuseColor.rgb = mix(diffuseColor.rgb, asph, clamp(core, 0.0, 1.0));
       rdM = clamp(core + rail, 0.0, 1.0);
     }
+  }
+  if (uSnow > 0.003) {
+    float nzs = texture2D(map, P / 173.0 + 0.21).r;
+    float sh = smoothstep(uSnowH - 120.0, uSnowH + 120.0, vWP.y + (nzs - 0.9) * 500.0);
+    float sn = uSnow * sh * smoothstep(0.5, 0.78, normalize(vWN).y) * (1.0 - smoothstep(0.44, 0.56, vLC.x)) * (1.0 - 0.45 * vLC.w) * (1.0 - 0.6 * rdM);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.89, 0.93) * (0.92 + 0.1 * nzs), clamp(sn, 0.0, 1.0));
   }
 }`)
       .replace('#include <opaque_fragment>', `{
@@ -1215,11 +1226,12 @@ float rdM = 0.0;
   const cl = [], crnd = rng(99);
   function setCluster(k, x, z) {
     const c = cl[k] || (cl[k] = { x: 0, z: 0, y: 0 });
-    c.x = x; c.z = z; c.y = 3000 + crnd() * 600;
-    const s = 0.7 + crnd() * 0.8;
+    const wt = WX.t, on = (k + 0.5) / NCL < wt.cu;
+    c.x = x; c.z = z; c.y = wt.cuB + crnd() * 300;
+    const s = (0.7 + crnd() * 0.8) * wt.cuS;
     for (let i = 0; i < PUFF; i++) {
-      const sc = (160 + crnd() * 260) * s;
-      _m4.compose(_p4.set(x + (crnd() - 0.5) * 900 * s, c.y + crnd() * 120 * s, z + (crnd() - 0.5) * 600 * s), _q4.identity(), _s4.set(sc * 1.3, sc * 0.75, sc));
+      const sc = (160 + crnd() * 260) * s, sy = sc * 0.75 * wt.cuV;
+      _m4.compose(_p4.set(x + (crnd() - 0.5) * 900 * s, c.y + sy * 0.55 + crnd() * 120 * s, z + (crnd() - 0.5) * 600 * s), _q4.identity(), on ? _s4.set(sc * 1.3, sy, sc) : _s4.set(0, 0, 0));
       clouds.setMatrixAt(k * PUFF + i, _m4);
     }
     clouds.instanceMatrix.needsUpdate = true;
@@ -1231,6 +1243,255 @@ float rdM = 0.0;
       if (dx * dx + dz * dz > 30000 * 30000) { const a = Math.atan2(-dz, -dx) + (crnd() - 0.5) * 2, r = 22000 + crnd() * 7000; setCluster(k, p.x + Math.cos(a) * r, p.z + Math.sin(a) * r); }
     }
   }
+
+  // ---------------------------------------------------------------- weather
+  // presets, or the weather right now where you fly (Open-Meteo); every change blends in over a few seconds
+  const WXK = ['live', 'clear', 'cloudy', 'rain', 'storm', 'fog', 'snow'];
+  const WXN = { live: 'V živo', clear: 'Jasno', cloudy: 'Oblačno', rain: 'Dež', storm: 'Nevihta', fog: 'Megla', snow: 'Sneg' };
+  const WXD = {
+    live: 'Vreme, kot je zdaj tam, kjer letiš (Open-Meteo). Potrebuje internet.', clear: 'Sonce, nekaj kopastih oblakov, šibek veter.',
+    cloudy: 'Strnjena oblačnost okoli 1300 m nad tlemi, nad njo sonce.', rain: 'Nizki oblaki, dež, slabša vidljivost in sunki vetra.',
+    storm: 'Nevihtni oblaki, naliv, strele in močni sunki.', fog: 'Megla po dolinah in kotlinah, nad njo jasno.', snow: 'Sneži, pokrajina je bela.',
+  };
+  // cu: cumulus share, cuB: their base above the ground, cuS: size; ly: layer (0 none, 1 cloud deck, 2 fog), lyB: deck base above ground,
+  // lyT: thickness, lyC: deck cover; vis: visibility below the deck; wspd/wgst m/s, wdir: wind from (°); turb: turbulence factor; snowG: snow on the ground
+  const WXP = {
+    clear: { cu: 0.35, cuB: 1700, cuS: 1, ly: 0, lyB: 2500, lyT: 600, lyC: 0, vis: 70000, rain: 0, snow: 0, storm: 0, dark: 0, wspd: 3, wgst: 5, wdir: 240, turb: 0.9, snowG: 0, temp: 21 },
+    cloudy: { cu: 0.35, cuB: 800, cuS: 0.9, ly: 1, lyB: 1300, lyT: 700, lyC: 0.94, vis: 30000, rain: 0, snow: 0, storm: 0, dark: 0.3, wspd: 6, wgst: 9, wdir: 230, turb: 1, snowG: 0, temp: 13 },
+    rain: { cu: 0.5, cuB: 420, cuS: 0.8, ly: 1, lyB: 700, lyT: 1800, lyC: 1, vis: 7000, rain: 0.85, snow: 0, storm: 0, dark: 0.6, wspd: 8, wgst: 14, wdir: 220, turb: 1.4, snowG: 0, temp: 9 },
+    storm: { cu: 0.7, cuB: 900, cuS: 1.6, ly: 1, lyB: 1150, lyT: 3200, lyC: 1, vis: 5000, rain: 1, snow: 0, storm: 1, dark: 0.85, wspd: 10, wgst: 22, wdir: 260, turb: 2.6, snowG: 0, temp: 23 },
+    fog: { cu: 0, cuB: 1500, cuS: 1, ly: 2, lyB: 0, lyT: 280, lyC: 1, vis: 700, rain: 0, snow: 0, storm: 0, dark: 0.1, wspd: 1, wgst: 2, wdir: 80, turb: 0.25, snowG: 0, temp: 1 },
+    snow: { cu: 0.3, cuB: 450, cuS: 0.8, ly: 1, lyB: 800, lyT: 1500, lyC: 1, vis: 3500, rain: 0, snow: 0.9, storm: 0, dark: 0.4, wspd: 5, wgst: 8, wdir: 30, turb: 1, snowG: 1, temp: -3 },
+  };
+  const WXF = ['cu', 'cuB', 'cuS', 'cuV', 'lyC', 'lyBot', 'lyTop', 'vis', 'visIn', 'rain', 'snow', 'storm', 'dark', 'we', 'wn', 'gst', 'turb', 'snowG', 'snowH'];
+  const WX = { t: {}, c: {}, p: WXP.clear, ref: 0, live: null, liveT: 0, liveX: 0, liveZ: 0, busy: false, flash: 0, nextBolt: 6, info: '' };
+  function wxTarget(p, ref) {
+    const to = ((p.wdir + 180) * Math.PI) / 180;
+    return {
+      cu: p.cu, cuB: ref + p.cuB, cuS: p.cuS, cuV: p.storm ? 1.8 : 1, lyC: p.ly ? p.lyC : 0,
+      lyBot: p.ly === 2 ? -3000 : ref + p.lyB, lyTop: p.ly === 2 ? ref + p.lyT : ref + p.lyB + p.lyT,
+      vis: p.vis, visIn: p.ly === 2 ? p.vis : 150, rain: p.rain, snow: p.snow, storm: p.storm, dark: p.dark,
+      we: Math.sin(to) * p.wspd, wn: Math.cos(to) * p.wspd, gst: Math.max(0, p.wgst - p.wspd), turb: p.turb,
+      snowG: p.snowG, snowH: p.snowG ? (p === WXP.snow ? -400 : ref - 220) : 4000,
+    };
+  }
+  function wxApply(p, ref, instant) {
+    const was = WX.t, t = wxTarget(p, ref);
+    WX.p = p; WX.ref = ref; WX.t = t;
+    if (instant || !('vis' in WX.c)) Object.assign(WX.c, t);
+    else if (WX.c.lyC < 0.03) { WX.c.lyBot = t.lyBot; WX.c.lyTop = t.lyTop; }
+    if (was.cu !== t.cu || was.cuB !== t.cuB || was.cuS !== t.cuS || instant) seedClouds(WX.ready ? S.pos : camera.position);
+    wxInfo();
+  }
+  function wxStep(dt) {
+    const k = 1 - Math.exp(-dt / 3), c = WX.c, t = WX.t;
+    for (const f of WXF) c[f] += (t[f] - c[f]) * k;
+  }
+  // wind at a height, in the game frame (x east, z south); stronger above the ground layer
+  function wxWindAt(agl, y, out) {
+    const c = WX.c, f = (agl < 10 ? 0.7 : Math.min(1, 0.7 + 0.15 * Math.log10(agl / 10))) + clamp((y - 2000) / 8000, 0, 0.9);
+    const cv = (conv * Math.PI) / 180, e = c.we * f, n = c.wn * f;
+    return out.set(e * Math.cos(cv) - n * Math.sin(cv), 0, -(e * Math.sin(cv) + n * Math.cos(cv)));
+  }
+  // how far one sees from height y: below the deck the set visibility, inside it about 150 m (in fog its own), above it clear
+  function wxVisAt(y) {
+    const c = WX.c, inL = sstep(c.lyBot - 40, c.lyBot + 40, y) * (1 - sstep(c.lyTop - 40, c.lyTop + 40, y)), up = sstep(c.lyTop - 40, c.lyTop + 60, y);
+    const v = c.vis + (1e6 - c.vis) * up * c.lyC;
+    return v + (c.visIn - v) * inL * c.lyC;
+  }
+  // ---- live weather: Open-Meteo forecast API, current conditions
+  const WMO = (c) => c === 0 ? 'jasno' : c === 1 ? 'pretežno jasno' : c === 2 ? 'delno oblačno' : c === 3 ? 'oblačno' : c === 45 || c === 48 ? 'megla' : c <= 55 ? 'rosenje' : c <= 57 ? 'ledeno rosenje' : c <= 65 ? 'dež' : c <= 67 ? 'ledeni dež' : c <= 77 ? 'sneženje' : c <= 82 ? 'plohe' : c <= 86 ? 'snežne plohe' : c === 95 ? 'nevihta' : 'nevihta s točo';
+  const WDIR = ['S', 'SV', 'V', 'JV', 'J', 'JZ', 'Z', 'SZ'];
+  function fromLive(j) {
+    const c = j.current, code = c.weather_code ?? 0, T = c.temperature_2m ?? 10, Td = c.dew_point_2m ?? T - 6;
+    const cc = (c.cloud_cover ?? 0) / 100, cl = (c.cloud_cover_low ?? 0) / 100, v0 = c.visibility ?? 20000, pr = c.precipitation ?? 0;
+    const storm = code >= 95, snowCode = (code >= 71 && code <= 77) || code === 85 || code === 86;
+    const wet = (code >= 51 && code <= 67) || (code >= 80 && code <= 82) || storm, snowing = snowCode || (wet && !storm && T < 0.5);
+    const fog = code === 45 || code === 48 || (v0 < 1500 && cl > 0.7 && !wet && !snowing), pI = clamp(pr / 3, 0.35, 1);
+    const base = clamp(125 * (T - Td), 150, 2500), p = { ...WXP.clear, temp: T };
+    p.wspd = c.wind_speed_10m ?? 2; p.wgst = Math.max(c.wind_gusts_10m ?? p.wspd, p.wspd); p.wdir = c.wind_direction_10m ?? 0;
+    p.turb = 0.6 + clamp((p.wgst - p.wspd) / 6, 0, 1.4) + (storm ? 1.2 : 0);
+    p.snowG = (c.snow_depth ?? 0) > 0.02 ? 1 : 0;
+    if (fog) Object.assign(p, { cu: cc > 0.6 ? 0.1 : 0, cuB: 1200, ly: 2, lyB: 0, lyT: 300, lyC: 1, vis: clamp(v0, 250, 1500), dark: 0.12 });
+    else {
+      const ovc = cc >= 0.85 ? clamp((cc - 0.8) / 0.18, 0.85, 1) : 0;
+      Object.assign(p, {
+        cu: ovc ? 0.35 : clamp(cc * 1.1, 0, 0.95), cuB: ovc ? Math.max(base * 0.7, 150) : Math.max(base, 600), cuS: storm ? 1.6 : 1,
+        ly: ovc ? 1 : 0, lyC: ovc, lyB: base, lyT: storm ? 3200 : wet || snowing ? 1600 : 800,
+        vis: wet || snowing ? clamp(v0, snowing ? 1500 : 3000, 15000) : clamp(v0 * 3, 15000, 70000),
+        rain: wet && !snowing ? pI : 0, snow: snowing ? pI : 0, storm: storm ? 1 : 0,
+        dark: clamp(0.25 * ovc + 0.35 * (wet || snowing ? pI : 0) + (storm ? 0.4 : 0), 0, 0.9),
+      });
+    }
+    p.text = `${fmt(T, 0)} °C, ${fog ? 'megla' : WMO(code)}, veter ${Math.round(p.wspd * 3.6)} km/h${p.wspd >= 1 ? ' z ' + WDIR[Math.round(p.wdir / 45) % 8] : ''}${p.snowG ? ', sneg na tleh' : ''}`;
+    return p;
+  }
+  async function wxLive(force) {
+    if (WX.busy) return;
+    if (!force && WX.liveT && performance.now() - WX.liveT < 600000 && Math.hypot(S.pos.x - WX.liveX, S.pos.z - WX.liveZ) < 40000) return;
+    WX.busy = true; WX.liveT = performance.now(); WX.liveX = S.pos.x; WX.liveZ = S.pos.z;
+    const ref = Math.max(surface(S.pos.x, S.pos.z).h, 0), [la, lo] = toLL(S.pos.x, S.pos.z);
+    try {
+      const u = `https://api.open-meteo.com/v1/forecast?latitude=${la.toFixed(3)}&longitude=${lo.toFixed(3)}&current=temperature_2m,dew_point_2m,weather_code,cloud_cover,cloud_cover_low,precipitation,snowfall,snow_depth,wind_speed_10m,wind_direction_10m,wind_gusts_10m,visibility&wind_speed_unit=ms&timezone=auto`;
+      const r = await fetch(u, { cache: 'no-store' });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const j = await r.json();
+      if (!j || !j.current) throw new Error('ni podatkov');
+      WX.live = fromLive(j); WX.liveErr = false;
+      if (settings.wx === 'live') wxApply(WX.live, ref, !WX.c.vis || force === 'instant');
+    } catch (e) {
+      console.warn('weather', e); WX.liveErr = true; WX.liveT = performance.now() - 480000;
+      if (settings.wx === 'live' && !WX.live) { wxApply(WXP.clear, ref, true); if (state === 'fly') toast('Vremena v živo ni bilo mogoče naložiti. Letiš v jasnem vremenu.', 3400); }
+    } finally { WX.busy = false; wxInfo(); }
+  }
+  // set the weather for a new place (start, restart, jump on the map)
+  function wxAnchor() {
+    WX.ready = true;
+    const ref = Math.max(surface(S.pos.x, S.pos.z).h, 0);
+    if (settings.wx === 'live') { if (WX.live && Math.hypot(S.pos.x - WX.liveX, S.pos.z - WX.liveZ) < 40000) wxApply(WX.live, ref, true); wxLive('instant'); }
+    else wxApply(WXP[settings.wx] || WXP.clear, ref, true);
+  }
+  function wxSet(k) {
+    settings.wx = WXK.includes(k) ? k : 'clear'; saveSettings();
+    const ref = Math.max(surface(S.pos.x, S.pos.z).h, 0);
+    if (settings.wx === 'live') { if (WX.live) wxApply(WX.live, ref, state !== 'fly'); wxLive(true); }
+    else wxApply(WXP[settings.wx], ref, state !== 'fly');
+    wxInfo();
+  }
+  function wxInfo() {
+    const k = settings.wx || 'clear';
+    WX.info = k === 'live' ? (WX.live ? 'Zdaj: ' + WX.live.text : WX.liveErr ? 'Ni povezave, letiš v jasnem vremenu.' : 'Nalagam trenutno vreme …') : WXN[k] + ', ' + fmt(WX.p.temp, 0) + ' °C';
+    const el = document.getElementById('wxs');
+    if (el) for (const b of el.children) { b.classList.toggle('sel', b.dataset.k === k); if (b.dataset.k === 'live') b.querySelector('span').textContent = WX.live ? 'Zdaj: ' + WX.live.text : WXD.live; }
+    const pb = document.getElementById('pWx'); if (pb) pb.textContent = 'Vreme: ' + WXN[k];
+  }
+
+  // ---- cloud deck and fog layer: two big planes that follow the camera, holes when the deck is broken
+  function cloudTex() {
+    const S2 = 256, cv = document.createElement('canvas'); cv.width = cv.height = S2;
+    const g = cv.getContext('2d'), im = g.createImageData(S2, S2), v = new Float32Array(S2 * S2);
+    const ph = (i, j, p) => hash2(((i % p) + p) % p + 77, ((j % p) + p) % p - 31);
+    const pn = (x, y, p) => { const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j, u = fx * fx * (3 - 2 * fx), w = fy * fy * (3 - 2 * fy); const a = ph(i, j, p), b = ph(i + 1, j, p), c = ph(i, j + 1, p), d = ph(i + 1, j + 1, p); return a + (b - a) * u + (c - a) * w + (a - b - c + d) * u * w; };
+    let mn = 9, mx = -9;
+    for (let y = 0; y < S2; y++) for (let x = 0; x < S2; x++) { let s = 0, a = 0.5, f = 4; for (let o = 0; o < 5; o++) { s += a * pn((x / S2) * f, (y / S2) * f, f); a *= 0.5; f *= 2; } v[y * S2 + x] = s; mn = Math.min(mn, s); mx = Math.max(mx, s); }
+    for (let i = 0; i < v.length; i++) { const c = Math.round(((v[i] - mn) / (mx - mn)) * 255); im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = c; im.data[i * 4 + 3] = 255; }
+    g.putImageData(im, 0, 0);
+    const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; return t;
+  }
+  const lyT = cloudTex();
+  function lyMat() {
+    return new THREE.ShaderMaterial({
+      uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTex: { value: null }, uCov: { value: 1 }, uCol: { value: new THREE.Color() }, uOff: { value: new THREE.Vector2() } }]),
+      vertexShader: `#include <fog_pars_vertex>
+varying vec2 vW;
+void main() { vec4 wp = modelMatrix * vec4(position, 1.0); vW = wp.xz; vec4 mvPosition = viewMatrix * wp; gl_Position = projectionMatrix * mvPosition;
+#include <fog_vertex>
+}`,
+      fragmentShader: `#include <fog_pars_fragment>
+uniform sampler2D uTex; uniform float uCov; uniform vec3 uCol; uniform vec2 uOff; varying vec2 vW;
+void main() {
+  float n = texture2D(uTex, (vW + uOff) / 5200.0).r * 0.65 + texture2D(uTex, (vW - uOff * 0.6) / 1300.0 + 0.37).r * 0.35;
+  float a = uCov > 0.995 ? 1.0 : smoothstep(1.0 - uCov - 0.06, 1.0 - uCov + 0.06, n);
+  if (a < 0.01) discard;
+  gl_FragColor = vec4(uCol * (0.84 + 0.3 * n), a);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+  #include <fog_fragment>
+}`,
+      fog: true, transparent: true, depthWrite: true,
+    });
+  }
+  const lyTop = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), lyMat()), lyBot = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(Math.PI / 2), lyMat());
+  for (const m of [lyTop, lyBot]) { m.material.uniforms.uTex.value = lyT; m.frustumCulled = false; m.renderOrder = 2; m.visible = false; scene.add(m); }
+
+  // ---- rain streaks and snowflakes in a box around the camera
+  const PN = isTouch ? 1400 : 2600, PBOX = new THREE.Vector3(90, 70, 90);
+  const prG = new THREE.BufferGeometry(), prS = new Float32Array(PN * 6), prE = new Float32Array(PN * 2);
+  for (let i = 0; i < PN; i++) { const a = Math.random(), b = Math.random(), c = Math.random(); prS.set([a, b, c, a, b, c], i * 6); prE[i * 2 + 1] = 1; }
+  prG.setAttribute('position', new THREE.BufferAttribute(prS, 3)); prG.setAttribute('e', new THREE.BufferAttribute(prE, 1));
+  const snG = new THREE.BufferGeometry(); snG.setAttribute('position', new THREE.BufferAttribute(prS.filter((_, i) => i % 6 < 3), 3));
+  const PU = { uO: { value: V3() }, uB: { value: PBOX }, uF: { value: V3() }, uR: { value: V3() }, uT: { value: 0 }, uA: { value: 0 }, uPx: { value: 900 } };
+  const PVS = `uniform vec3 uO; uniform vec3 uB; uniform vec3 uF; uniform vec3 uR; uniform float uT; varying float vA;
+vec3 dropPos(vec3 s) { vec3 p = mod(s * uB + uF * uT - uO, uB) - 0.5 * uB; vA = 1.0 - smoothstep(0.28, 0.5, length(p / uB)); return p; }`;
+  const rain = new THREE.LineSegments(prG, new THREE.ShaderMaterial({
+    uniforms: PU, transparent: true, depthWrite: false,
+    vertexShader: `attribute float e; ${PVS}
+void main() { vec3 p = dropPos(position); float l = length(uR); vec3 tail = l > 0.01 ? uR / l * max(l * 0.07, 1.1) : vec3(0.0, 1.1, 0.0);
+  gl_Position = projectionMatrix * viewMatrix * vec4(uO + p - tail * e, 1.0); }`,
+    fragmentShader: 'uniform float uA; varying float vA; void main() { gl_FragColor = vec4(0.8, 0.83, 0.87, uA * vA); }',
+  }));
+  const snow = new THREE.Points(snG, new THREE.ShaderMaterial({
+    uniforms: PU, transparent: true, depthWrite: false,
+    vertexShader: `uniform float uPx; ${PVS}
+void main() { vec3 p = dropPos(position); p.x += sin(uT * 1.1 + position.y * 40.0) * 0.8; p.z += cos(uT * 0.9 + position.x * 37.0) * 0.8;
+  vec4 mv = viewMatrix * vec4(uO + p, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = clamp(uPx / max(-mv.z, 1.0), 1.5, 7.0); }`,
+    fragmentShader: 'uniform float uA; varying float vA; void main() { float d = length(gl_PointCoord - 0.5); gl_FragColor = vec4(1.0, 1.0, 1.0, uA * vA * smoothstep(0.5, 0.15, d)); }',
+  }));
+  for (const m of [rain, snow]) { m.frustumCulled = false; m.visible = false; m.renderOrder = 3; scene.add(m); }
+
+  // ---- lightning: a jagged bolt for a moment, a flash over the sky, thunder after the light
+  const boltG = new THREE.BufferGeometry(); boltG.setAttribute('position', new THREE.BufferAttribute(new Float32Array(16 * 3), 3));
+  const bolt = new THREE.Line(boltG, new THREE.LineBasicMaterial({ color: 0xf4f6ff, fog: false })); bolt.visible = false; bolt.frustumCulled = false; scene.add(bolt);
+  let boltT = 0;
+  function strike(cp) {
+    const a = Math.random() * Math.PI * 2, d = 1800 + Math.random() * 9000, x = cp.x + Math.cos(a) * d, z = cp.z + Math.sin(a) * d;
+    const top = WX.c.lyBot, g = surface(x, z).h, pa = boltG.attributes.position;
+    for (let i = 0; i < 16; i++) { const f = i / 15; pa.setXYZ(i, x + (i && i < 15 ? (Math.random() - 0.5) * 160 : 0) + f * 60, top + (g - top) * f, z + (i && i < 15 ? (Math.random() - 0.5) * 160 : 0)); }
+    pa.needsUpdate = true; bolt.visible = top > g + 50 && cp.y < WX.c.lyTop; boltT = 0.22;
+    WX.flash = 1;
+    if (sfx.ctx && settings.sound) setTimeout(() => sfx.burst(2.5 + Math.random() * 2, 160 + Math.random() * 120, clamp(1.2 - d / 12000, 0.25, 1)), (Math.hypot(x - cp.x, z - cp.z) / 343) * 1000);
+  }
+
+  // ---- per frame: colours, light, deck, precipitation, lightning, snow on the ground
+  const TOP0 = TOP.clone(), HOR0 = HOR.clone(), HEMI0 = new THREE.Color(0xc6ddf2), _wc = new THREE.Color(), _wc2 = new THREE.Color(), _wv = V3();
+  function updateWeather(dt, cp) {
+    wxStep(dt);
+    const c = WX.c, ly = c.lyC;
+    const inL = sstep(c.lyBot - 40, c.lyBot + 40, cp.y) * (1 - sstep(c.lyTop - 40, c.lyTop + 40, cp.y)) * ly, up = sstep(c.lyTop - 40, c.lyTop + 60, cp.y);
+    const under = (1 - up) * Math.max(ly, c.dark * 0.7), gs = 0.8 - 0.47 * c.dark;
+    // sky and fog colour: grey under the deck, white inside it, blue above it
+    TOP.copy(TOP0).lerp(_wc.setRGB(gs * 0.72, gs * 0.77, gs * 0.83), under);
+    HOR.copy(HOR0).lerp(_wc.setRGB(gs * 0.93, gs * 0.96, gs), under);
+    if (inL > 0) { _wc.setRGB(gs + 0.06, gs + 0.07, gs + 0.08); TOP.lerp(_wc, inL); HOR.lerp(_wc, inL); }
+    WX.flash = Math.max(0, WX.flash - dt * 5);
+    if (WX.flash > 0) { const f = WX.flash * (0.5 + 0.5 * Math.sin(WX.flash * 40)); TOP.lerp(_wc.setRGB(0.85, 0.87, 0.95), f * 0.6); HOR.lerp(_wc, f * 0.6); }
+    scene.background.copy(HOR); scene.fog.color.copy(HOR);
+    sky.material.uniforms.sunV.value = 1 - under;
+    sun.intensity = 3.0 * (1 - 0.85 * under) * (1 - 0.6 * inL);
+    hemi.intensity = 1.05 + 0.3 * under - 0.45 * c.dark * under + WX.flash * 2.5;
+    hemi.color.copy(HEMI0).lerp(_wc.setRGB(0.8, 0.82, 0.85), under);
+    // cumulus colour: white, greyer and darker with rain and storms
+    clouds.material.color.setRGB(1 - 0.45 * c.dark, 1 - 0.43 * c.dark, 1 - 0.4 * c.dark);
+    clouds.material.emissive.setRGB(0.397, 0.468, 0.552).multiplyScalar(1 - 0.5 * c.dark);
+    // deck planes
+    const R = 90000, vis = ly > 0.02 && inL < 0.5;
+    lyTop.visible = vis && c.lyTop > -1000; lyBot.visible = vis && c.lyBot > -1000 && cp.y < c.lyBot;
+    const off = (performance.now() / 1000) * 1.5;
+    for (const [m, y, top] of [[lyTop, c.lyTop, true], [lyBot, c.lyBot, false]]) {
+      if (!m.visible) continue;
+      m.position.set(cp.x, y, cp.z); m.scale.set(R * 2, 1, R * 2);
+      const u = m.material.uniforms; u.uCov.value = ly; u.uOff.value.set(c.we * off, -c.wn * off);
+      if (top) u.uCol.value.setRGB(1, 1, 1).multiplyScalar(c.lyBot < -1000 ? 0.97 : 1 - 0.3 * c.dark);
+      else u.uCol.value.setRGB(gs * 0.82, gs * 0.85, gs * 0.9);
+    }
+    // rain and snow fall below the deck top
+    const below = 1 - up, rI = c.rain * below, sI = c.snow * below; WX.rainNow = rI + sI * 0.12;
+    rain.visible = rI > 0.02; snow.visible = sI > 0.02;
+    if (rain.visible || snow.visible) {
+      wxWindAt(Math.max(cp.y - surface(cp.x, cp.z).h, 0), cp.y, _wv);
+      PU.uO.value.copy(cp); PU.uT.value = (performance.now() / 1000) % 2000;
+      if (rain.visible) { PU.uF.value.set(_wv.x, -9, _wv.z); PU.uR.value.copy(PU.uF.value).sub(S.vel); PU.uA.value = 0.3 + 0.4 * rI; prG.setDrawRange(0, Math.round(PN * 2 * clamp(rI, 0.1, 1) / 2) * 2); }
+      else { PU.uF.value.set(_wv.x * 0.8, -1.3, _wv.z * 0.8); PU.uR.value.set(0, 0, 0); PU.uA.value = 0.85; snG.setDrawRange(0, Math.round(PN * clamp(sI, 0.1, 1))); }
+      PU.uPx.value = 1100 * renderer.getPixelRatio();
+    }
+    // lightning while under or in a storm deck
+    if (c.storm > 0.5 && cp.y < c.lyTop + 400 && state !== 'menu') { WX.nextBolt -= dt; if (WX.nextBolt < 0) { strike(cp); WX.nextBolt = 4 + Math.random() * 14; } }
+    if (boltT > 0) { boltT -= dt; if (boltT <= 0) bolt.visible = false; }
+    // snow on the ground and on roofs
+    TU.uSnow.value = c.snowG; TU.uSnowH.value = c.snowH;
+    roofMat.emissive.setRGB(0.52, 0.54, 0.58).multiplyScalar(c.snowG * 0.85);
+  }
+  wxApply(WXP.clear, 300, true);
 
   await tick('Pripravljam Cessno …', 0.92);
   // ---------------------------------------------------------------- aircraft models
@@ -1613,16 +1874,18 @@ float rdM = 0.0;
     return clamp(D / Math.min(AC.tst * sg, (AC.pw * lap) / Math.max(V, 8)), 0.05, 1);
   }
   // turbulence: smooth sums of sines, strongest low over the hills, fading with height
-  const turb = { t: Math.random() * 100, ph: Array.from({ length: 10 }, () => Math.random() * 6.283), gust: V3(), roll: 0, sdir: 1 };
+  const turb = { t: Math.random() * 100, ph: Array.from({ length: 10 }, () => Math.random() * 6.283), gust: V3(), wind: V3(), roll: 0, sdir: 1 };
   function updateGust(dt) {
     turb.t += dt; const t = turb.t, ph = turb.ph, s = (i, f) => Math.sin(t * f + ph[i]);
     let I = 0;
     if (settings.turb && !S.ground) {
       const agl = Math.max(S.agl, 0), th = S.surf ? S.surf.h : 0;
-      I = (agl < 1200 ? 1 : agl < 4500 ? 1 - (0.7 * (agl - 1200)) / 3300 : 0.3) * (th > 900 && agl < 2500 ? 1.3 : 1) * clamp(agl / 40, 0, 1);
+      I = (agl < 1200 ? 1 : agl < 4500 ? 1 - (0.7 * (agl - 1200)) / 3300 : 0.3) * (th > 900 && agl < 2500 ? 1.3 : 1) * clamp(agl / 40, 0, 1) * WX.c.turb;
     }
+    wxWindAt(Math.max(S.agl, 0), S.pos.y, turb.wind);
+    const gA = 1.2 + (0.25 * WX.c.gst) / Math.max(WX.c.turb, 0.2);
     const vz = (s(0, 0.31) + 0.7 * s(1, 0.83) + 0.35 * s(2, 2.1) + 0.2 * s(3, 4.3)) / 2.25;
-    turb.gust.set(((s(4, 0.23) + 0.5 * s(5, 0.71)) / 1.5) * 1.2 * I, vz * 0.8 * I, ((s(6, 0.19) + 0.5 * s(7, 0.67)) / 1.5) * 1.2 * I);
+    turb.gust.set(((s(4, 0.23) + 0.5 * s(5, 0.71)) / 1.5) * gA * I, vz * 0.8 * I, ((s(6, 0.19) + 0.5 * s(7, 0.67)) / 1.5) * gA * I);
     turb.roll = ((s(8, 0.47) + 0.6 * s(9, 1.37)) / 1.6) * I;
   }
   const _va = V3();
@@ -1632,7 +1895,7 @@ float rdM = 0.0;
     S.flap += clamp(S.flapT - S.flap, -fr * dt, fr * dt);
     if (AC.retract) S.gearPos = clamp(S.gearPos + (S.gearDown ? dt : -dt) * (AC.jet ? 0.11 : 0.25), 0, 1);
     updateGust(dt);
-    _va.copy(S.vel).sub(turb.gust);                                // air-relative velocity
+    _va.copy(S.vel).sub(turb.gust).sub(turb.wind);                 // air-relative velocity
     const V = _va.length(), alt = Math.max(S.pos.y, 0);
     _qi.copy(S.q).invert(); _vb.copy(_va).applyQuaternion(_qi);
     const alpha = V > 1 ? Math.atan2(-_vb.y, -_vb.z) : 0, beta = V > 1 ? Math.asin(clamp(_vb.x / V, -1, 1)) : 0;
@@ -1863,7 +2126,7 @@ float rdM = 0.0;
     cam.yaw = 0; cam.pitch = 0.1; cam.cyaw = 0; cam.cpitch = 0; cam.fly = null; cam.dist = AC.cam;
     S.spool = S.thr; S.n1 = 0.21 + 0.79 * Math.pow(S.thr, 0.62); S.sig = sigAt(S.pos.y); S.ias = S.vel.length() * Math.sqrt(S.sig);
     engineRpm(S.vel.length());
-    setThrUI(); setFlapUI(); setGearUI(); primeTerrain(S.pos); seedClouds(S.pos);
+    setThrUI(); setFlapUI(); setGearUI(); primeTerrain(S.pos); wxAnchor();
     for (let i = 0; i < 8; i++) updateTrees(S.pos, S.ground ? 0 : 500);
   }
 
@@ -2086,7 +2349,8 @@ float rdM = 0.0;
         const nb = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = nb.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
         const ns = ctx.createBufferSource(); ns.buffer = nb; ns.loop = true; const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 700; bp.Q.value = 0.6; const wg = ctx.createGain(); wg.gain.value = 0; ns.connect(bp); bp.connect(wg); wg.connect(out); ns.start();
         const ho = ctx.createOscillator(), hg = ctx.createGain(); ho.type = 'square'; ho.frequency.value = 560; hg.gain.value = 0; ho.connect(hg); hg.connect(out); ho.start();
-        this.eng = { o1, o2, lp, g, wg, hg }; this.nb = nb;
+        const rs = ctx.createBufferSource(); rs.buffer = nb; rs.loop = true; rs.playbackRate.value = 0.81; const rf = ctx.createBiquadFilter(); rf.type = 'highpass'; rf.frequency.value = 1400; const rg = ctx.createGain(); rg.gain.value = 0; rs.connect(rf); rf.connect(rg); rg.connect(out); rs.start();
+        this.eng = { o1, o2, lp, g, wg, hg, rg }; this.nb = nb;
       } catch (e) { this.ctx = null; }
     },
     update(on) {
@@ -2104,6 +2368,7 @@ float rdM = 0.0;
       e.g.gain.setTargetAtTime(a ? g : 0, t, 0.08);
       e.wg.gain.setTargetAtTime(a ? clamp(S.ias / (AC.vne * 0.95), 0, 1) ** 2 * 0.22 + roar : 0, t, 0.1);
       e.hg.gain.setTargetAtTime(a && !S.ground && S.stall < 0.05 ? 0.035 : 0, t, 0.03);
+      e.rg.gain.setTargetAtTime(settings.sound && state !== 'menu' && !document.hidden ? (WX.rainNow || 0) * (view === 1 ? 0.12 : 0.07) : 0, t, 0.4);
     },
     burst(dur, freq, gain) {
       if (!this.ctx || !settings.sound) return;
@@ -2266,7 +2531,7 @@ float rdM = 0.0;
     ticks(X(5), Y, R, TA(0), TA(g6.max), 7, 10, 2); label(g6.lab, X(5), Y + 30, 14); label(String(g6.v === 'rpm' ? Math.round(gv / 10) * 10 : Math.round(gv)), X(5), Y - 26, 18); needle(X(5), Y, TA(gv), R - 10, 4);
     panelTex.needsUpdate = true;
   }
-  const RD = { spd: $('vSpd'), alt: $('vAlt'), vs: $('vVs'), thr: $('vThr'), hdg: $('vHdg'), agl: $('vAgl') };
+  const RD = { spd: $('vSpd'), alt: $('vAlt'), vs: $('vVs'), thr: $('vThr'), hdg: $('vHdg'), agl: $('vAgl'), wind: $('vWind'), warr: $('wArr').parentNode };
   let hudT = 0, lastWarn = '';
   function updateHUD(dt) {
     hudT += dt; if (hudT < 0.1) return; hudT = 0;
@@ -2274,6 +2539,7 @@ float rdM = 0.0;
     RD.spd.textContent = Math.round(V * 3.6); RD.alt.textContent = Math.round(S.pos.y - AC.gear);
     RD.vs.textContent = (S.vel.y >= 0.05 ? '+' : '') + fmt(S.vel.y, 1); RD.thr.textContent = AC.electric ? Math.round((S.bat / AC.bat) * 100) : Math.round(S.thr * 100);
     RD.hdg.textContent = String(Math.round((heading() + conv + 360) % 360) % 360).padStart(3, '0'); RD.agl.textContent = Math.max(0, Math.round(S.agl));
+    { const wv = turb.wind, ws = Math.hypot(wv.x, wv.z); RD.wind.textContent = Math.round(ws * 3.6); RD.warr.style.transform = `rotate(${Math.round((Math.atan2(wv.x, -wv.z) * 180) / Math.PI - heading())}deg)`; RD.warr.style.opacity = ws < 0.5 ? 0.25 : 1; }
     const w = [];
     if (!S.ground && !S.crashed && S.stall < 0.05 && V > 3) w.push('<div class="w">IZGUBA VZGONA – SPUSTI NOS</div>');
     if (!S.ground && !S.crashed && S.vel.y < -6 && S.agl < Math.min(260, -S.vel.y * 8)) w.push('<div class="w">PREBLIZU TAL – DVIGNI NOS</div>');
@@ -2306,7 +2572,7 @@ float rdM = 0.0;
     sky.position.copy(cp);
     let lb = 0;
     const vis = [];
-    for (const s of labels) { const d = Math.hypot(s.position.x - cp.x, s.position.z - cp.z); s.visible = false; if (settings.labels && d < s.userData.maxD && d > 350) vis.push(s); }
+    for (const s of labels) { const d = Math.hypot(s.position.x - cp.x, s.position.z - cp.z); s.visible = false; if (settings.labels && d < s.userData.maxD && d > 350 && d < scene.fog.far && !(WX.c.lyC > 0.6 && cp.y > WX.c.lyTop && s.position.y < WX.c.lyTop)) vis.push(s); }
     vis.sort((a, b) => a.userData.pri - b.userData.pri);
     const boxes = [];
     for (const s of vis) {
@@ -2327,13 +2593,20 @@ float rdM = 0.0;
     updateRoads(cp); updateTrees(cp, agl); updateHouses(cp, agl);
     TU.uT.value = (performance.now() / 1000) % 3600;
     // see further from high up: fog and far plane follow the camera height
-    const far = 80000 + clamp((cp.y - 1500) * 13, 0, 140000);
-    if (Math.abs(far - scene.fog.far) > 2000) { scene.fog.far = far; scene.fog.near = 7000 + (far - 80000) * 0.35; camera.far = far + 6000; camera.updateProjectionMatrix(); }
+    updateWeather(dt, cp);
+    let far = 80000 + clamp((cp.y - 1500) * 13, 0, 140000), near = 7000 + (far - 80000) * 0.35;
+    const wv = wxVisAt(cp.y);
+    if (wv * 1.2 < far) { far = Math.max(wv * 1.2, 140); near = Math.min(near, wv * 0.05); }
+    if (Math.abs(far - scene.fog.far) > Math.max(25, far * 0.02) || Math.abs(near - scene.fog.near) > Math.max(10, near * 0.05)) {
+      scene.fog.far = far; scene.fog.near = near;
+      const cf = Math.max(far + 6000, 14000); if (Math.abs(cf - camera.far) > 1500) { camera.far = cf; camera.updateProjectionMatrix(); }
+    }
     if (state === 'fly' && (worldT -= dt) < 0) {
       worldT = 1;
       const [la, lo] = toLL(S.pos.x, S.pos.z); conv = convLL(la, lo); S.lat = la; S.lon = lo;
       const c = ctryAt(S.pos.x, S.pos.z);
       if (c && c !== curCtry) { if (curCtry) toast(`Letiš nad ${CACC[c]}`, 2600); curCtry = c; }
+      if (settings.wx === 'live') wxLive(false);
     }
   }
   let worldT = 0, curCtry = 0;
@@ -2374,6 +2647,9 @@ float rdM = 0.0;
     curStart = STARTS.find((s) => s.key === sel); placeStart(curStart); cam.orbit = 0.6;
   }
   startsEl.addEventListener('click', (e) => { const b = e.target.closest('.st'); if (b) selectStart(b.dataset.k); });
+  const wxEl = $('wxs');
+  wxEl.innerHTML = WXK.map((k) => `<button class="st" data-k="${k}"><b>${WXN[k]}</b><span>${WXD[k]}</span></button>`).join('');
+  wxEl.addEventListener('click', (e) => { const b = e.target.closest('.st'); if (b) wxSet(b.dataset.k); });
   // ---------------------------------------------------------------- live traffic (ADS-B, through the Android app)
   // exact ETRS89-LAEA (EPSG:3035) projection: the terrain grid is laid out in it
   const DG = Math.PI / 180, LA0 = 52 * DG, LO0 = 10 * DG, EA = 6378137, E2 = 0.00669438002290, EE = Math.sqrt(E2);
@@ -2867,10 +3143,11 @@ float rdM = 0.0;
     else toast(curStart.kind === 'rwy' ? `Dodaj plin do konca in pri ${AC.vr} km/h ${settings.invert ? 'potisni palico navzgor' : 'povleci palico navzdol'}.${AC.retract ? ' Po vzletu dvigni kolesa.' : ''}` : curStart.kind === 'app' ? `Za spuščanje drži palico rahlo ${settings.invert ? 'navzdol' : 'navzgor'}. Lučke PAPI ob stezi: dve beli in dve rdeči pomenita pravilno višino.` : 'Srečen let!', 4200);
   }
   $('go').onclick = begin;
-  function pause() { if (state !== 'fly') return; state = 'pause'; $('pInfo').textContent = `${Math.round(S.vel.length() * 3.6)} km/h · ${Math.round(S.pos.y)} m n. m.`; $('dPause').classList.add('on'); }
+  function pause() { if (state !== 'fly') return; state = 'pause'; $('pInfo').textContent = `${Math.round(S.vel.length() * 3.6)} km/h · ${Math.round(S.pos.y)} m n. m. · ${WX.info}`; wxInfo(); $('dPause').classList.add('on'); }
   function resume() { $('dPause').classList.remove('on'); state = 'fly'; last = performance.now(); }
   function toMenu() { apSet(false); for (const d of ['dPause', 'dCrash']) $(d).classList.remove('on'); document.body.classList.remove('fly'); state = 'menu'; placeStart(curStart); $('menu').classList.remove('hide'); }
   function restart() { apSet(false); for (const d of ['dPause', 'dCrash']) $(d).classList.remove('on'); placeStart(curStart); state = 'fly'; last = performance.now(); setView(view); }
+  $('pWx').onclick = () => { wxSet(WXK[(WXK.indexOf(settings.wx) + 1) % WXK.length]); $('pInfo').textContent = WX.info; };
   $('pTilt').onclick = () => { settings.tilt = !settings.tilt; saveSettings(); optSync(); tiltEnable().then(() => tiltCal()); };
   $('pRes').onclick = resume; $('pRe').onclick = restart; $('pMenu').onclick = toMenu; $('cRe').onclick = restart; $('cMenu').onclick = toMenu;
   const openCtl = () => { $('ctlGear').hidden = !PLANES.some((p) => p.retract); $('dCtl').classList.add('on'); };
@@ -2894,7 +3171,7 @@ float rdM = 0.0;
     if (AC.electric && hot.bat != null) S.bat = hot.bat;
     setView(hot.view || 0); setThrUI(); setFlapUI(); setGearUI(); primeTerrain(S.pos);
   }
-  window.__sim = { roadAt, rdTile, rdChains, rdDraw, buildHouses, buildTrees, get RDS() { return RDS; }, RLN, RLF, ctryAt, toLL, convLL, get conv() { return conv; }, houses, treeChunks, TU, MC, treeAt, conAt, watAt, urbAt, cropAt, chAt, rockAt, leafH, tcol, lc4, X0, Z0, CELL, ap, apStep, apSet, pad, padPoll, tilt, onMotion, LIVE, trIngest, trClear, cam, mapXY: (x, z) => mapFit && [(mapFit.ox + ((x - X0) / MC) * mapFit.s) / mapFit.dpr, (mapFit.oy + ((z - Z0) / MC) * mapFit.s) / mapFit.dpr], get rig() { return rig; }, geo, setTarget, jumpBehind, myTrail, get tgt() { return tgt; }, S, inp, settings, get state() { return state; }, get AC() { return AC; }, begin, selectStart, selectPlane, setView, placeStart, STARTS, PLANES, surface, groundH, step, RW, renderer, camera, openMap, toggleGear, drawn: () => drawn.length, nodes: () => nodes.size };
+  window.__sim = { scene, WX, WXP, wxSet, wxApply, fromLive, wxVisAt, updateWeather, turb, roadAt, rdTile, rdChains, rdDraw, buildHouses, buildTrees, get RDS() { return RDS; }, RLN, RLF, ctryAt, toLL, convLL, get conv() { return conv; }, houses, treeChunks, TU, MC, treeAt, conAt, watAt, urbAt, cropAt, chAt, rockAt, leafH, tcol, lc4, X0, Z0, CELL, ap, apStep, apSet, pad, padPoll, tilt, onMotion, LIVE, trIngest, trClear, cam, mapXY: (x, z) => mapFit && [(mapFit.ox + ((x - X0) / MC) * mapFit.s) / mapFit.dpr, (mapFit.oy + ((z - Z0) / MC) * mapFit.s) / mapFit.dpr], get rig() { return rig; }, geo, setTarget, jumpBehind, myTrail, get tgt() { return tgt; }, S, inp, settings, get state() { return state; }, get AC() { return AC; }, begin, selectStart, selectPlane, setView, placeStart, STARTS, PLANES, surface, groundH, step, RW, renderer, camera, openMap, toggleGear, drawn: () => drawn.length, nodes: () => nodes.size };
   setLoad('Pripravljeno', 1);
   $('load').classList.add('hide');
   if (state === 'menu') $('menu').classList.remove('hide');
