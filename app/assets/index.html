@@ -65,6 +65,11 @@ body.fly #hud{display:block}
 #tgMk b{position:absolute;left:-40px;width:80px;top:20px;text-align:center;font:700 14px 'Barlow Semi Condensed',sans-serif;color:var(--acc);text-shadow:0 1px 3px rgba(0,0,0,.8)}
 #tgArr{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none}
 #tgArr i{position:absolute;left:-26px;top:-13px;border-left:26px solid var(--acc);border-top:13px solid transparent;border-bottom:13px solid transparent;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
+#wpMk,#wpArr{position:absolute;left:0;top:0;width:0;height:0;pointer-events:none}
+#wpMk i{position:absolute;left:-15px;top:-15px;width:30px;height:30px;border:3px solid #ff4fd8;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.4),inset 0 0 0 1px rgba(0,0,0,.3)}
+#wpMk i::after{content:'';position:absolute;left:9px;top:9px;width:6px;height:6px;border-radius:50%;background:#ff4fd8}
+#wpMk b{position:absolute;left:-60px;width:120px;top:19px;text-align:center;font:700 14px 'Barlow Semi Condensed',sans-serif;color:#ff8be6;text-shadow:0 1px 3px rgba(0,0,0,.85)}
+#wpArr i{position:absolute;left:-22px;top:-11px;border-left:22px solid #ff4fd8;border-top:11px solid transparent;border-bottom:11px solid transparent;filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
 #mmw{position:absolute;right:max(10px,env(safe-area-inset-right));top:max(10px,env(safe-area-inset-top));display:flex;flex-direction:column;align-items:flex-end;gap:8px}
 #mm{width:128px;height:128px;border-radius:50%;border:2px solid rgba(255,255,255,.6);box-shadow:0 2px 10px rgba(0,0,0,.25);cursor:pointer;pointer-events:auto}
 .btns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:250px}
@@ -108,6 +113,8 @@ body.coaching .coach{display:block}
   </div>
   <div id="tgMk" hidden><i></i><b id="tgMkD"></b></div>
   <div id="tgArr" hidden><i></i></div>
+  <div id="wpMk" hidden><i></i><b id="wpMkD"></b></div>
+  <div id="wpArr" hidden><i></i></div>
   <div id="tgt" hidden><div class="tx"><b id="tgName"></b><span id="tgInfo"></span><span id="tgSpd"></span></div><div class="tb"><button class="b" id="tgGo">Za njim</button><button class="b" id="tgAp">Avtopilot</button><button class="b" id="tgX" aria-label="Nehaj slediti">✕</button></div></div>
   <div id="warn"></div>
   <div id="toast"></div>
@@ -164,7 +171,7 @@ body.coaching .coach{display:block}
 <div id="menu" class="hide">
   <div class="card">
     <h1>Cessna nad Slovenijo</h1>
-    <p class="sub">Letala nad pravim reliefom Slovenije in sosednjih držav, od Grossglocknerja do Kvarnerja. 35 letališč, mesta in gradovi, mostovi in viadukti, promet na cestah, progah in morju.</p>
+    <p class="sub">Letala nad pravim reliefom Slovenije in sosednjih držav, od Grossglocknerja do Kvarnerja. 35 letališč, mesta in gradovi, mostovi in viadukti, promet na cestah, progah in morju. Načrt leta z avtopilotom in jadranje v vzgornikih.</p>
     <h2>Letalo</h2>
     <div class="starts" id="planes"></div>
     <h2>Kje začneš?</h2>
@@ -213,6 +220,7 @@ body.coaching .coach{display:block}
 #bigmap{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;touch-action:none}
 .mrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .mrow p{margin:0;flex:1 1 220px;color:var(--mute);font-size:14px}
+#mPlan.on{background:rgba(255,79,216,.26);border-color:#ff4fd8}
 </style>
 <div class="dlg" id="dPause"><div class="dbox"><h3>Pavza</h3><p id="pInfo"></p><div class="row"><button class="pri" id="pRes">Nadaljuj</button><button id="pCtl">Kontrole</button><button id="pTilt" class="tog"></button><button id="pWx">Vreme</button><button id="pTod">Čas</button><button id="pRe">Začni znova</button><button id="pMenu">Glavni meni</button></div></div></div>
 <div class="dlg" id="dCtl"><div class="dbox ctl">
@@ -237,7 +245,7 @@ body.coaching .coach{display:block}
   </svg>
   <div class="ctlgrid">
     <div><b>Palica</b><p id="cStick"></p></div>
-    <div><b>Plin</b><p>Povleci ročico navzgor za več moči. Na tleh pri 0 % letalo samo zavira.</p></div>
+    <div><b>Plin</b><p>Povleci ročico navzgor za več moči. Na tleh pri 0 % letalo samo zavira. Pri jadralnem letalu ročica izvleče zračne zavore, do konca izvlečena na tleh tudi zavira.</p></div>
     <div><b>Smerno krmilo</b><p>Povleci levo ali desno in nos se obrne brez nagiba. Na tleh pomaga zavijati.</p></div>
     <div><b>Zavore</b><p>Gumb se pokaže na tleh. Drži ga za močnejše zaviranje.</p></div>
     <div><b>Zakrilca</b><p>Več vzgona pri nizki hitrosti. Za vzlet prvi korak, za pristanek največ.</p></div>
@@ -251,7 +259,7 @@ body.coaching .coach{display:block}
   <div class="row"><button class="pri" id="ctlOk">V redu</button></div>
 </div></div>
 <div class="dlg" id="dCrash"><div class="dbox"><h3>Nesreča</h3><p id="cWhy"></p><div class="row"><button class="pri" id="cRe">Poskusi znova</button><button id="cMenu">Glavni meni</button></div></div></div>
-<div id="mapOv"><h3>Karta</h3><div id="mapBox"><canvas id="bigmap"></canvas></div><div class="mrow"><p id="mapHint">Tapni točko na karti in izberi Leti tja. Letalo se prestavi tja v zrak.</p><button class="b" id="mGo" disabled>Leti tja</button><button class="b" id="mClose">Zapri</button></div></div>
+<div id="mapOv"><h3>Karta</h3><div id="mapBox"><canvas id="bigmap"></canvas></div><div class="mrow"><p id="mapHint">Tapni točko na karti in izberi Leti tja. Letalo se prestavi tja v zrak.</p><button class="b" id="mPlan">Načrt leta</button><button class="b" id="mUndo" hidden>Razveljavi</button><button class="b" id="mClr" hidden>Počisti</button><button class="b" id="mGo" disabled>Leti tja</button><button class="b" id="mClose">Zapri</button></div></div>
 
 <script type="module">
 {
@@ -3430,6 +3438,47 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
     add(box(0.04, 0.34, 0.04, M.dark, 0, -0.1, -0.7), R.cockpit, false);
     return R;
   }
+  // Elan DG-300: 15 m sailplane built at Begunje, slim fuselage with a bubble canopy, shoulder wing, T-tail, one main wheel, airbrakes on top of the wing
+  function buildGlider() {
+    const R = newRig(), add = R.add;
+    add(sec(-2.95, -2.55, { w: 0.2, y0: -0.12, y1: 0.08 }, { w: 0.56, y0: -0.35, y1: 0.24 }, M.white, [1]));
+    // the cockpit: its top skin is left out of the view from inside, where the bubble is hidden too
+    add(sec(-2.55, -1.0, { w: 0.56, y0: -0.35, y1: 0.24 }, { w: 0.62, y0: -0.38, y1: 0.3 }, M.white, [0, 1, 3]));
+    R.hide.push(add(sec(-2.55, -1.0, { w: 0.56, y0: -0.35, y1: 0.24 }, { w: 0.62, y0: -0.38, y1: 0.3 }, M.white, [0, 1, 2, 4, 5])));
+    add(sec(-1.0, 0.45, { w: 0.62, y0: -0.38, y1: 0.3 }, { w: 0.5, y0: -0.28, y1: 0.3 }, M.white, [0, 1]));
+    add(sec(0.45, 3.0, { w: 0.5, y0: -0.28, y1: 0.3 }, { w: 0.19, y0: 0.02, y1: 0.24 }, M.white, [0, 1]));
+    add(sec(3.0, 3.95, { w: 0.19, y0: 0.02, y1: 0.24 }, { w: 0.09, y0: 0.09, y1: 0.19 }, M.white, [0]));
+    R.hide.push(add(pant(0.29, 0.25, 0.86, M.glass, 0, 0.24, -1.78)));
+    // wing: tapered in two panels with a little dihedral, red tips
+    const W = [{ x: 0.25, le: -0.56, te: 0.42, y: 0.24, t: 0.14 }, { x: 3.2, le: -0.47, te: 0.35, y: 0.39, t: 0.12 }, { x: 7.05, le: -0.28, te: 0.17, y: 0.59, t: 0.06 }, { x: 7.5, le: -0.22, te: 0.1, y: 0.62, t: 0.04 }];
+    add(panel(-W[0].x, W[0].x, W[0], W[0], M.white));
+    for (const sx of [-1, 1]) for (let i = 0; i < 3; i++) add(panel(sx * W[i].x, sx * W[i + 1].x, W[i], W[i + 1], i === 2 ? M.red : M.white));
+    // ailerons on the outer panels, airbrakes rising out of the top of the inner ones
+    R.ailL = R.pivot(-5.15, 0.53, 0.26); R.ailR = R.pivot(5.15, 0.53, 0.26);
+    add(box(3.5, 0.035, 0.15, M.white, 0, 0, 0.075), R.ailL); add(box(3.5, 0.035, 0.15, M.white, 0, 0, 0.075), R.ailR);
+    R.brk = [];
+    for (const sx of [-1, 1]) {
+      const g = R.pivot(sx * 1.95, 0.45, -0.06); g.scale.y = 0.01; R.brk.push(g);
+      add(box(1.15, 0.17, 0.025, M.gL, 0, 0.085, 0), g); add(box(1.15, 0.02, 0.07, M.gD, 0, 0.17, 0), g);
+    }
+    R.flapL = R.pivot(-1, 0.4, 0.4); R.flapR = R.pivot(1, 0.4, 0.4);
+    // T-tail: swept fin with the rudder, the tailplane and elevator on top
+    add(hexa([P(-0.045, 0.2, 2.95), P(0.045, 0.2, 2.95), P(0.045, 0.2, 3.86), P(-0.045, 0.2, 3.86), P(-0.025, 1.23, 3.47), P(0.025, 1.23, 3.47), P(0.025, 1.23, 3.86), P(-0.025, 1.23, 3.86)], M.white));
+    R.rud = R.pivot(0, 0.72, 3.86); add(box(0.04, 1.02, 0.24, M.white, 0, 0, 0.12), R.rud);
+    for (const sx of [-1, 1]) add(panel(0, sx * 1.4, { le: 3.36, te: 3.8, y: 1.22, t: 0.05 }, { le: 3.55, te: 3.8, y: 1.22, t: 0.035 }, M.white));
+    R.elev = R.pivot(0, 1.24, 3.8); add(box(2.75, 0.035, 0.2, M.white, 0, 0, 0.1), R.elev);
+    // one main wheel under the cockpit, a nose skid and a tail skid
+    add(wheel(0.19, 0.1, 0, -0.42, -0.35)); add(pant(0.08, 0.06, 0.32, M.dark, 0, -0.37, -2.35)); add(box(0.04, 0.08, 0.2, M.dark, 0, 0.0, 3.8));
+    R.beacon = box(0.05, 0.04, 0.06, lightM(0xff1a10), 0, 1.29, 3.62); R.ext.add(R.beacon);
+    addReg(R, 'S5-3112', '#c62a2f', 0.05, 0.62, 3.52, 0.55, 0);
+    // cockpit: the pilot half lying under the bubble, the panel low in front
+    addPanel(R, 0.5, 0.15, 0.1, -2.25);
+    add(box(0.56, 0.6, 2.0, M.inner, 0, -0.05, -1.6), R.cockpit, false);
+    for (const sx of [-1, 1]) add(rod(P(sx * 0.27, 0.22, -2.55), P(sx * 0.28, 0.27, -1.0), [0.03, 0.03], M.panel), R.cockpit, false);
+    add(rod(P(-0.27, 0.27, -1.0), P(0.27, 0.27, -1.0), [0.03, 0.03], M.panel), R.cockpit, false);
+    add(box(0.03, 0.3, 0.03, M.dark, 0, -0.18, -1.95), R.cockpit, false);
+    return R;
+  }
   // Pilatus PC-9M Hudournik: low wing, tandem bubble canopy, four-blade propeller, retractable gear
   function buildPC9() {
     const R = newRig(), add = R.add, T = [M.gU, M.gU, M.gL, M.gU, M.gU, M.gU];
@@ -3596,6 +3645,12 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
       roll: 1.4, pitch: 1.15, yaw: 0.6, bank: 0.96, vsUp: 5, vsDn: 8, vne: 55.6, cam: 14, eye: [-0.26, 0.4, -0.38], snd: 'electric',
       pts: [[-5.35, 0.72, 0.45], [5.35, 0.72, 0.45], [0, -0.1, 2.45], [0, 1.5, -3.8]],
       asi: 160, arcs: [[45, 65, '#f4f4f4'], [51, 90, '#3cc45a'], [90, 108, '#f0c330']], g6: { lab: 'kW', max: 70, arcs: [[0, 49, '#3cc45a'], [49, 57.6, '#f0c330']], v: 'kw' } },
+    { id: 'glider', name: 'Elan DG-300', note: 'Jadralno letalo iz Elanove tovarne v Begunjah. Nima motorja: višino mu dajejo vzgorniki in veter ob pobočjih.', stat: 'drsnost 1 : 39', build: buildGlider, glider: true,
+      m: 360, S: 10.27, span: 15, cl0: 0.5, cla: 5.6, clmax: 1.5, cd0: 0.0095, k: 0.0162, cda: 0.25, tst: 0, pw: 0, gear: 0.61, tdBank: 0.17,
+      flaps: [0, 1], fcl: [0, 0], fcm: [0, 0], fcd: [0, 0],
+      roll: 1.0, pitch: 1.0, yaw: 0.5, bank: 0.96, vsUp: 2.5, vsDn: 9, vne: 75, cam: 20, eye: [0, 0.4, -1.4], cpitch: -0.12, snd: 'glider',
+      pts: [[-7.5, 0.66, 0.0], [7.5, 0.66, 0.0], [0, -0.1, -2.95], [0, 1.27, 3.85]],
+      asi: 160, arcs: [[38, 97, '#3cc45a'], [97, 146, '#f0c330'], [146, 149, '#e33']], g6: { lab: 'm/s', max: 5, arcs: [], v: 'te' } },
     { id: 'pc9', name: 'Pilatus PC-9M Hudournik', note: 'Turbopropelersko šolsko letalo Slovenske vojske. Uvlačljiva kolesa in akrobacije.', stat: 'do 500 km/h', build: buildPC9, retract: true, turbo: true,
       m: 2250, S: 16.29, span: 10.1, cl0: 0.15, cla: 4.77, clmax: 1.41, cd0: 0.021, gearCd: 0.018, k: 0.063, tst: 11000, pw: 580000, gear: 1.45, belly: 0.62,
       flaps: [0, 23, 50], fcl: [0, 0.2, 0.4], fcm: [0, 0.18, 0.35], fcd: [0, 0.012, 0.035],
@@ -3625,7 +3680,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
     if (a > as) return Math.max(clmax - (a - as) * 4, 0.95 * Math.sin(2 * aa));
     return Math.min(-clmax * 0.75 + (an - a) * 4, 0.95 * Math.sin(2 * aa));
   }
-  const S = { pos: V3(), vel: V3(), q: new THREE.Quaternion(), w: V3(), pv: V3(0, 0, -1), thr: 0, flap: 0, flapT: 0, ground: true, crashed: false, alpha: 0, rpm: 700, prpm: 700, td: false, landed: false, agl: 0, stall: 0, rwy: null, surf: { h: 0, water: false }, gearDown: true, gearPos: 1, bat: 0, batOut: false, spool: 0, n1: 0.21, ias: 0, mach: 0, sig: 1, stalled: false };
+  const S = { pos: V3(), vel: V3(), q: new THREE.Quaternion(), w: V3(), pv: V3(0, 0, -1), thr: 0, flap: 0, flapT: 0, ground: true, crashed: false, alpha: 0, rpm: 700, prpm: 700, td: false, landed: false, agl: 0, stall: 0, rwy: null, surf: { h: 0, water: false }, gearDown: true, gearPos: 1, bat: 0, batOut: false, spool: 0, n1: 0.21, ias: 0, mach: 0, sig: 1, stalled: false, te: 0, eLast: null };
   const inp = { pitch: 0, roll: 0, yaw: 0, brake: false };
   const _f = V3(), _u = V3(), _r = V3(), _vb = V3(), _qi = new THREE.Quaternion(), _F = V3(), _vd = V3(), _ld = V3(), _dq = new THREE.Quaternion(), _ax = V3(), _t = V3(), _e = new THREE.Euler(0, 0, 0, 'YXZ');
   const gearH = () => (AC.retract ? lerp(AC.belly, AC.gear, S.gearPos) : AC.gear);
@@ -3637,6 +3692,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
       case 'electric': S.rpm = S.bat > 0 ? clamp(2350 * Math.pow(S.thr, 0.75) + V * 4, 0, 2500) : clamp(V * 10, 0, 900); S.prpm = S.rpm; break;
       case 'turbo': S.rpm = 1200 + 800 * Math.min(1, S.thr * 2.5); S.prpm = S.rpm; break;
       case 'jet': S.rpm = S.n1 * 100; S.prpm = 0; break;
+      case 'glider': S.rpm = S.prpm = 0; break;
       default: S.rpm = clamp(650 + 1950 * Math.pow(S.thr, 0.8) + V * 4.5, 650, 2780); S.prpm = S.rpm;
     }
   }
@@ -3653,6 +3709,125 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
     const lap = AC.turbo ? Math.min(1, sg * 1.3) : AC.electric ? 1 : Math.pow(sg, 1.1);
     return clamp(D / Math.min(AC.tst * sg, (AC.pw * lap) / Math.max(V, 8)), 0.05, 1);
   }
+  // ---------------------------------------------------------------- rising air: thermals under the cumulus, lift on the windward slopes
+  // A thermal may start in each 1.6 km cell over land. It lives for 7 to 18 minutes, fades and comes back; it is strongest on sunny
+  // afternoons and over slopes that face the sun, and none at night, under a cloud deck or in rain. Once it leaves the ground the wind
+  // carries it, cumulus and all, just as it carries a glider circling in it; a strong wind tears it apart sooner. Between thermals
+  // the air sinks a little. Ridge lift: wind blown up a slope.
+  const TH = { C: 1600, cells: new Map(), f: 0, day: 0, amb: 0, base: 1800, over: 900, sx: 0, sz: 0, upT: 0, clT: 0, rx: 1e9, rz: 1e9, ridge: 0, n: 0, wx: 0, wz: 0, ws: 0, gmax: 1080 };
+  function thCell(i, j) {
+    const key = (i + 32768) * 65536 + (j + 32768);
+    let c = TH.cells.get(key);
+    if (c !== undefined) return c;
+    if (TH.cells.size > 6000) TH.cells.clear();
+    const r = rng((Math.imul(i, 73856093) ^ Math.imul(j, 19349663)) + 977);
+    c = null;
+    if (r() < 0.6) {
+      const x = X0 + (i + 0.15 + r() * 0.7) * TH.C, z = Z0 + (j + 0.15 + r() * 0.7) * TH.C, s = surface(x, z);
+      if (!s.water) {
+        const e = 220, gx = (surface(x + e, z).h - surface(x - e, z).h) / (2 * e), gz = (surface(x, z + e).h - surface(x, z - e).h) / (2 * e);
+        const u = r();
+        c = { x, z, hg: s.h, gx, gz, r: 180 + 150 * r(), w: 2 + 3 * u * u, P: 600 + 900 * r(), ph: r() * 2000, k: key };
+      }
+    }
+    TH.cells.set(key, c);
+    return c;
+  }
+  // the age of a thermal (s), how alive it is now (0..1), where the wind has carried it, and how much the sun warms its ground
+  // (slopes facing the sun more)
+  function thAge(c) { return (turb.t + c.ph) % c.P; }
+  function thLife(c, g = thAge(c)) { const u = g / c.P, dr = g * TH.ws; return u > 0.72 || dr > 4000 ? 0 : sstep(0, 0.12, u) * (1 - sstep(0.55, 0.72, u)) * (1 - sstep(3000, 4000, dr)); }
+  function thPos(c, g = thAge(c)) { return { x: c.x + TH.wx * g, z: c.z + TH.wz * g }; }
+  function thSun(c) { return clamp(1 - 1.6 * (c.gx * TH.sx + c.gz * TH.sz), 0.7, 1.6); }
+  // updraft of the thermals at a point (m/s), minus the sinking air between them. The cells searched reach upwind as far as a
+  // thermal can drift in its life.
+  function thermAt(x, y, z) {
+    if (TH.f < 0.01) return 0;
+    const wx = TH.wx, wz = TH.wz, ax = x - X0, az = z - Z0, bx = ax - wx * TH.gmax, bz = az - wz * TH.gmax, M = 1350;
+    const i0 = Math.floor((Math.min(ax, bx) - M) / TH.C), i1 = Math.floor((Math.max(ax, bx) + M) / TH.C);
+    const j0 = Math.floor((Math.min(az, bz) - M) / TH.C), j1 = Math.floor((Math.max(az, bz) + M) / TH.C);
+    let w = 0, core = 0;
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+      const c = thCell(i, j); if (!c) continue;
+      const a = y - c.hg, top = Math.max(TH.base, c.hg + TH.over); if (a <= 0 || y > top + 100) continue;
+      const g = thAge(c), lf = thLife(c, g); if (lf <= 0) continue;
+      const d = Math.hypot(x - c.x - wx * g, z - c.z - wz * g), rr = c.r;
+      if (d > rr * 4) continue;
+      const vf = clamp(a / 250, 0, 1) * clamp((top - y) / 200 + 0.5, 0, 1), s = Math.exp(-(d * d) / (rr * rr)), W = Math.min(c.w * TH.f * lf * thSun(c), 5) * vf;
+      w += W * s - 0.25 * W * Math.exp(-(((d - 2.2 * rr) / (0.9 * rr)) ** 2));
+      core = Math.max(core, s * vf);
+    }
+    return w - TH.amb * (1 - Math.min(core, 1));
+  }
+  // ridge lift: the wind times the slope a little upwind (the air there was pushed up by the ground below it), fading with height
+  function ridgeAt(x, z, agl) {
+    const wx = turb.wind.x, wz = turb.wind.z, ws = Math.hypot(wx, wz);
+    if (ws < 0.7 || agl > 1200) return 0;
+    if (Math.abs(x - TH.rx) + Math.abs(z - TH.rz) > 25) {
+      const b = (Math.min(Math.max(agl, 0), 500) * 0.5) / ws, px = x - wx * b, pz = z - wz * b, e = 160;
+      TH.rgx = (surface(px + e, pz).h - surface(px - e, pz).h) / (2 * e); TH.rgz = (surface(px, pz + e).h - surface(px, pz - e).h) / (2 * e); TH.rx = x; TH.rz = z;
+    }
+    return clamp((wx * TH.rgx + wz * TH.rgz) * Math.exp(-Math.max(agl, 0) / 450), -3.5, 5);
+  }
+  function liftAt(x, y, z, agl) { TH.ridge = ridgeAt(x, z, agl); return thermAt(x, y, z) + TH.ridge; }
+  // the state of the day: sun, cloud deck, rain, snow and wind; cumulus over the live thermals near the camera
+  const NTH = 64, THP = 5, thClouds = new THREE.InstancedMesh(clouds.geometry, clouds.material, NTH * THP);
+  thClouds.frustumCulled = false; thClouds.count = 0; scene.add(thClouds);
+  const _thm = new THREE.Matrix4(), _thp = V3(), _ths = V3(), _thq = new THREE.Quaternion(), _thw = V3();
+  function updateThermals(dt, cp) {
+    dt = clamp(dt || 0, 0, 0.25); TH.upT -= dt; TH.clT -= dt;   // the first frames can bring a negative or missing time step
+    if (!(TH.upT > 0)) {
+      TH.upT = 1;
+      const c = WX.c, el = TOD.el - (TOD.az < 180 ? 8 : 0), day = clamp((el - 10) / 20, 0, 1);
+      const wxF = clamp(1 - c.lyC, 0, 1) * (1 - c.rain) * (1 - c.snow) * (1 - c.storm * 0.6) * (c.snowG > 0.5 ? 0.35 : 1);
+      const windF = clamp(1.35 - Math.hypot(c.we, c.wn) / 15, 0.35, 1);
+      TH.day = day; TH.f = day * wxF * windF; TH.amb = 0.25 * TH.f;
+      TH.base = c.cu > 0.02 ? c.cuB : WX.ref + 1400 + 400 * day; TH.over = 650 + 450 * day;
+      const a = (TOD.az * Math.PI) / 180; TH.sx = Math.sin(a); TH.sz = -Math.cos(a);   // toward the sun (map frame, near enough)
+      wxWindAt(600, 0, _thw); TH.wx = _thw.x; TH.wz = _thw.z; TH.ws = Math.hypot(_thw.x, _thw.z); TH.gmax = Math.min(1080, 4000 / Math.max(TH.ws, 0.1));   // the wind that carries them
+    }
+    if (TH.clT > 0) return;
+    TH.clT = 0.5;
+    let n = 0;
+    if (TH.f > 0.12 && WX.c.cu > 0.02) {
+      const R = 11000, ex = Math.min(0, -TH.wx * TH.gmax), fx = Math.max(0, -TH.wx * TH.gmax), ez = Math.min(0, -TH.wz * TH.gmax), fz = Math.max(0, -TH.wz * TH.gmax);
+      const i0 = Math.floor((cp.x - R + ex - X0) / TH.C), i1 = Math.floor((cp.x + R + fx - X0) / TH.C), j0 = Math.floor((cp.z - R + ez - Z0) / TH.C), j1 = Math.floor((cp.z + R + fz - Z0) / TH.C);
+      const L = [];
+      for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+        const c = thCell(i, j); if (!c) continue;
+        const W = c.w * thSun(c), g = thAge(c), lf = thLife(c, g); if (lf < 0.02 || W < 0.9) continue;   // weak thermals stay blue
+        const top = Math.max(TH.base, c.hg + TH.over), x = c.x + TH.wx * g, z = c.z + TH.wz * g, d = Math.hypot(x - cp.x, z - cp.z);
+        if (d < R) L.push({ c, x, z, top, d, s: Math.min(1, lf * 1.6) * clamp(W / 3, 0.4, 1.2) });
+      }
+      L.sort((a, b) => a.d - b.d);
+      for (const q of L) {
+        if (n >= NTH) break;
+        const r = rng(q.c.k), s = q.s * WX.c.cuS;
+        for (let p = 0; p < THP; p++) {
+          const sc = (80 + r() * 120) * s, sy = sc * 0.8;
+          _thm.compose(_thp.set(q.x + (r() - 0.5) * 380 * s, q.top + sy * 0.5 + r() * 60 * s, q.z + (r() - 0.5) * 300 * s), _thq.identity(), _ths.set(sc * 1.25, sy, sc));
+          thClouds.setMatrixAt(n * THP + p, _thm);
+        }
+        n++;
+      }
+    }
+    TH.n = n; thClouds.count = n * THP; thClouds.visible = n > 0; if (n) thClouds.instanceMatrix.needsUpdate = true;
+  }
+  // the glider in assisted flying: the stick sets the speed through the air (pulled: slow, for circling; pushed: fast, between thermals),
+  // neutral is about 100 km/h; in a bank the speeds rise with the load, as a pilot flies them, so a tight circle keeps clear of the
+  // stall. The rising or sinking air is added, so the glider climbs in lift instead of speeding up.
+  function gliderVs(Va, bank) {
+    const rs = Math.sqrt(S.sig), k = Math.sqrt(1 / Math.max(Math.cos(bank), 0.5)) / rs, v0 = AC.vs * 1.42 * k, p = inp.pitch;
+    const Vt = p >= 0 ? v0 + (AC.vs * 1.2 * k - v0) * p : v0 + ((AC.vne * 0.88) / rs - v0) * -p;
+    return -Va / 36 + (Va - Vt) * 0.3 + turb.wind.y + turb.gust.y;
+  }
+  // a word about the conditions for gliding, at the start
+  function thTip() {
+    if (TH.f > 0.45) return 'Išči vzgornike pod kopastimi oblaki in nad sončnimi pobočji. Ko vario piska, kroži.';
+    if (TH.f > 0.15) return 'Vzgorniki so šibki. Kroži, kjer vario piska, in ostani blizu letališč.';
+    const ws = Math.hypot(WX.c.we, WX.c.wn);
+    return ws > 4 ? 'Vzgornikov zdaj ni (premalo sonca ali slabo vreme). Dviga pa ob pobočjih, v katera piha veter.' : 'Vzgornikov zdaj ni (premalo sonca ali slabo vreme). Za jadranje izberi Dan in Jasno.';
+  }
   // turbulence: smooth sums of sines, strongest low over the hills, fading with height
   const turb = { t: Math.random() * 100, ph: Array.from({ length: 10 }, () => Math.random() * 6.283), gust: V3(), wind: V3(), roll: 0, sdir: 1 };
   function updateGust(dt) {
@@ -3663,6 +3838,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
       I = (agl < 1200 ? 1 : agl < 4500 ? 1 - (0.7 * (agl - 1200)) / 3300 : 0.3) * (th > 900 && agl < 2500 ? 1.3 : 1) * clamp(agl / 40, 0, 1) * WX.c.turb;
     }
     wxWindAt(Math.max(S.agl, 0), S.pos.y, turb.wind);
+    turb.lift = S.ground || S.crashed ? 0 : liftAt(S.pos.x, S.pos.y, S.pos.z, Math.max(S.agl, 0)); turb.wind.y = turb.lift * (AC.glider ? 1 : settings.turb ? 0.85 : 0);
     const gA = 1.2 + (0.25 * WX.c.gst) / Math.max(WX.c.turb, 0.2);
     const vz = (s(0, 0.31) + 0.7 * s(1, 0.83) + 0.35 * s(2, 2.1) + 0.2 * s(3, 4.3)) / 2.25;
     turb.gust.set(((s(4, 0.23) + 0.5 * s(5, 0.71)) / 1.5) * gA * I, vz * 0.8 * I, ((s(6, 0.19) + 0.5 * s(7, 0.67)) / 1.5) * gA * I);
@@ -3685,9 +3861,9 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
     const cl0 = AC.cl0 + fInt(AC.fcl, f), clmax = AC.clmax + fInt(AC.fcm, f);
     // ground effect: less induced drag and a little more lift within about a wingspan of the ground
     const hge = (S.ground ? 0 : Math.max(S.agl, 0)) + AC.gear * 0.5, rr = (16 * hge) / (AC.span || 11), phi = (rr * rr) / (1 + rr * rr);
-    const CL = clC(alpha, cl0, clmax) * (1 + 0.1 * (1 - phi));
+    const CL = clC(alpha, cl0, clmax) * (1 + 0.1 * (1 - phi)) * (AC.glider ? 1 - 0.16 * S.thr : 1);
     const sa = Math.sin(alpha), sb = Math.sin(beta);
-    const CD = AC.cd0 + fInt(AC.fcd, f) + (AC.retract ? AC.gearCd * S.gearPos : 0) + AC.k * CL * CL * phi + 1.1 * sa * sa + 0.5 * sb * sb + waveCd(M);
+    const CD = AC.cd0 + fInt(AC.fcd, f) + (AC.retract ? AC.gearCd * S.gearPos : 0) + AC.k * CL * CL * phi + (AC.cda ?? 1.1) * sa * sa + 0.5 * sb * sb + waveCd(M) + (AC.glider ? 0.085 * S.thr : 0);
     const on = !S.crashed && !(AC.electric && S.bat <= 0);
     let T;
     if (AC.jet) {
@@ -3718,6 +3894,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
     const ctrl = clamp(qd / AC.qref, 0, 1.4), stab = Math.min(ctrl, 1);
     S.vel.addScaledVector(_F, dt / AC.m);
     S.pos.addScaledVector(S.vel, dt);
+    if (AC.glider) { const e = S.pos.y + (V * V) / (2 * G); if (S.eLast != null && !S.ground) S.te += ((e - S.eLast) / dt - S.te) * Math.min(1, dt / 0.9); S.eLast = e; }
     if (S.ground) groundStep(dt, ctrl);
     else { airStep(dt, ctrl, stab, alpha, beta, cl0, clmax, qS, V); contact(); }
     obstacleCheck(dt);
@@ -3732,7 +3909,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
     if (Vi > 5) { _vd.copy(S.vel).multiplyScalar(1 / Vi); _ax.crossVectors(S.pv, _vd); ff = clamp(_ax.dot(_r) / dt, -1, 1); S.pv.copy(_vd); }
     if (settings.assist || ap.on) {
       const gam = Math.asin(clamp(Vi > 1 ? S.vel.y / Vi : 0, -1, 1)), cb = Math.max(Math.cos(bank), 0.3);
-      const vsT = ap.on ? ap.vs : inp.pitch >= 0 ? inp.pitch * AC.vsUp : inp.pitch * AC.vsDn;
+      const vsT = ap.on ? ap.vs : AC.glider ? gliderVs(V, bank) : inp.pitch >= 0 ? inp.pitch * AC.vsUp : inp.pitch * AC.vsDn;
       const vp = 1.22 * Math.sqrt((2 * AC.m * G) / (1.225 * AC.S * clmax)), vmo = AC.vne * 0.97;
       let gT = Math.asin(clamp(vsT / Math.max(Vi, 15), -0.45, 0.45));
       // envelope protection on indicated airspeed (and Mach for the jet)
@@ -3788,7 +3965,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
     const kl = Math.exp(-dt * 10), lx = (S.vel.x - nfx * along) * kl, lz = (S.vel.z - nfz * along) * kl;
     const rw = runwayAt(S.pos.x, S.pos.z);
     let dec = (rw ? 0.02 : 0.06) * G;
-    if (S.thr < 0.05 || inp.brake) dec += 3.4;
+    if ((AC.glider ? S.thr > 0.85 : S.thr < 0.05) || inp.brake) dec += 3.4;
     along = Math.sign(along) * Math.max(0, Math.abs(along) - dec * dt);
     S.vel.x = nfx * along + lx; S.vel.z = nfz * along + lz;
     const sf = surface(S.pos.x, S.pos.z);
@@ -3829,7 +4006,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
   function landedOk() {
     S.landed = true;
     const rw = runwayAt(S.pos.x, S.pos.z);
-    toast(rw ? `Pristal si na letališču ${rw.name}. Bravo!` : 'Zasilni pristanek je uspel. Letalo stoji na polju.', 4500);
+    toast(rw ? `Pristal si na letališču ${rw.name}. Bravo!` : AC.glider ? 'Pristanek na polju je uspel. Jadralci temu rečejo zunanji pristanek.' : 'Zasilni pristanek je uspel. Letalo stoji na polju.', 4500);
   }
   let boom = null;
   function crash(why) {
@@ -3882,9 +4059,14 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
   // the airliner needs a long paved runway; the small planes skip the cruise start
   const startOk = (s) => (s.jet != null ? s.jet === !!AC.jet : !(AC.jet && s.kind === 'rwy' && s.r.len < 1800));
   function headingQuat(hdgRad, pitch = 0) { return new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, -hdgRad, 0, 'YXZ')); }
-  function resetFlight() { S.w.set(0, 0, 0); S.crashed = false; S.td = false; S.landed = false; S.flap = S.flapT; rig.root.visible = true; inp.pitch = inp.roll = inp.yaw = 0; S.bat = AC.bat || 0; S.batOut = false; S.stalled = false; if (boom) { scene.remove(boom.g); boom = null; } }
+  function resetFlight() { S.w.set(0, 0, 0); S.crashed = false; S.td = false; S.landed = false; S.flap = S.flapT; rig.root.visible = true; inp.pitch = inp.roll = inp.yaw = 0; S.bat = AC.bat || 0; S.batOut = false; S.stalled = false; S.te = 0; S.eLast = null; if (boom) { scene.remove(boom.g); boom = null; } }
   function placeStart(st) {
     resetFlight();
+    if (AC.glider && st.kind === 'rwy') {
+      const r = st.r, endB = st.id === r.ends[1].id, ux = endB ? -r.ux : r.ux, uz = endB ? -r.uz : r.uz, d = r.len / 2 + 900;
+      const x = (r.ax + r.bx) / 2 + ux * d, z = (r.az + r.bz) / 2 + uz * d;
+      st = { kind: 'air', x, z, alt: Math.max(r.elev + 600, surface(x, z).h + 400), hdg: THREE.MathUtils.radToDeg(Math.atan2(ux, -uz)), spd: 0, thr: 0, flaps: 0 };
+    }
     S.gearDown = true; S.gearPos = 1;
     if (st.kind === 'rwy') {
       const r = st.r, endB = st.id === r.ends[1].id, ex = endB ? r.bx : r.ax, ez = endB ? r.bz : r.az, ux = endB ? -r.ux : r.ux, uz = endB ? -r.uz : r.uz;
@@ -3898,9 +4080,9 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
       S.vel.set(ux * spd * Math.cos(gs), -spd * Math.sin(gs), uz * spd * Math.cos(gs));
       S.thr = AC.jet || AC.turbo ? 0.2 : 0.36; S.flapT = S.flap = AC.flaps[AC.appFlap ?? 1]; S.ground = false;
     } else {
-      const h = THREE.MathUtils.degToRad(st.hdg), y = Math.max(st.alt, surface(st.x, st.z).h + 250), rs = Math.sqrt(sigAt(y)), spd = clamp(st.spd, (AC.vs * 1.6) / rs, (AC.vne * 0.85) / rs);
+      const h = THREE.MathUtils.degToRad(st.hdg), y = Math.max(st.alt, surface(st.x, st.z).h + 250), rs = Math.sqrt(sigAt(y)), spd = AC.glider ? (AC.vs * 1.42) / rs : clamp(st.spd, (AC.vs * 1.6) / rs, (AC.vne * 0.85) / rs);
       S.pos.set(st.x, y, st.z); S.q.copy(headingQuat(h)); S.vel.set(Math.sin(h) * spd, 0, -Math.cos(h) * spd);
-      S.thr = st.thr ?? thrFor(spd, y); S.flapT = S.flap = st.flaps; S.ground = false;
+      S.thr = AC.glider ? 0 : st.thr ?? thrFor(spd, y); S.flapT = S.flap = st.flaps; S.ground = false;
       if (AC.retract) { S.gearDown = false; S.gearPos = 0; }
     }
     S.pv.copy(S.vel).lengthSq() > 1 ? S.pv.copy(S.vel).normalize() : S.pv.set(0, 0, -1).applyQuaternion(S.q);
@@ -4066,7 +4248,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
   thrEl.addEventListener('pointerup', endThr); thrEl.addEventListener('pointercancel', endThr);
   function setThrUI() { const h = thrEl.clientHeight - 36; $('thrHandle').style.bottom = (S.thr * h) + 'px'; $('thrFill').style.height = (S.thr * h + 18) + 'px'; $('thrHandle').textContent = Math.round(S.thr * 100) + '%'; }
   function setFlaps(v) { S.flapT = AC.flaps.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a)); setFlapUI(); }
-  function flapStep(d) { const f = AC.flaps, i = f.indexOf(S.flapT); setFlaps(f[clamp((i < 0 ? 0 : i) + d, 0, f.length - 1)]); }
+  function flapStep(d) { if (AC.glider) return; const f = AC.flaps, i = f.indexOf(S.flapT); setFlaps(f[clamp((i < 0 ? 0 : i) + d, 0, f.length - 1)]); }
   function setFlapUI() { $('bFlap').textContent = `Zakrilca ${S.flapT}°`; }
   function toggleGear() {
     if (!AC.retract || state !== 'fly') return;
@@ -4132,7 +4314,8 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
         const ns = ctx.createBufferSource(); ns.buffer = nb; ns.loop = true; const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 700; bp.Q.value = 0.6; const wg = ctx.createGain(); wg.gain.value = 0; ns.connect(bp); bp.connect(wg); wg.connect(out); ns.start();
         const ho = ctx.createOscillator(), hg = ctx.createGain(); ho.type = 'square'; ho.frequency.value = 560; hg.gain.value = 0; ho.connect(hg); hg.connect(out); ho.start();
         const rs = ctx.createBufferSource(); rs.buffer = nb; rs.loop = true; rs.playbackRate.value = 0.81; const rf = ctx.createBiquadFilter(); rf.type = 'highpass'; rf.frequency.value = 1400; const rg = ctx.createGain(); rg.gain.value = 0; rs.connect(rf); rf.connect(rg); rg.connect(out); rs.start();
-        this.eng = { o1, o2, lp, g, wg, hg, rg }; this.nb = nb;
+        const vo = ctx.createOscillator(), vg = ctx.createGain(); vo.type = 'sine'; vo.frequency.value = 600; vg.gain.value = 0; vo.connect(vg); vg.connect(out); vo.start();
+        this.eng = { o1, o2, lp, g, wg, hg, rg, vo, vg }; this.nb = nb;
       } catch (e) { this.ctx = null; }
     },
     update(on) {
@@ -4142,6 +4325,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
       if (snd === 'electric') { f1 = 160 + S.rpm * 0.42; f2 = f1 * 1.5; lpf = 2400; g = S.rpm > 30 ? 0.01 + 0.025 * S.thr : 0; ty = ['sine', 'triangle']; }
       else if (snd === 'turbo') { f1 = 1650 + (56 + 48 * S.thr) * 14; f2 = (S.prpm / 60) * 4; lpf = 900 + 2400 * S.thr; g = 0.018 + 0.03 * S.thr; ty = ['sine', 'sawtooth']; roar = 0.05 + 0.1 * S.thr; }
       else if (snd === 'jet') { const n = S.n1; f1 = 600 + 3400 * n * n; f2 = 45 + 120 * n; lpf = 500 + 3200 * n; g = 0.006 + 0.03 * n * n; ty = ['sine', 'sawtooth']; roar = 0.03 + 0.2 * n * n * (view === 1 ? 0.35 : 1); }
+      else if (snd === 'glider') { f1 = 60; f2 = 30; lpf = 200; g = 0; ty = ['sine', 'sine']; roar = 0.03; }
       else if (snd === 'rotax') { f1 = (S.rpm / 60) * 2; f2 = f1 * 0.5; lpf = 450 + S.rpm * 0.22; g = 0.045 + 0.07 * S.thr; }
       else { f1 = (S.rpm / 60) * 2; f2 = f1 * 0.5; lpf = 300 + S.rpm * 0.45; g = 0.05 + 0.08 * S.thr; }
       if (e.ty !== snd) { e.ty = snd; e.o1.type = ty[0]; e.o2.type = ty[1]; }
@@ -4150,6 +4334,15 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
       e.g.gain.setTargetAtTime(a ? g : 0, t, 0.08);
       e.wg.gain.setTargetAtTime(a ? clamp(S.ias / (AC.vne * 0.95), 0, 1) ** 2 * 0.22 + roar : 0, t, 0.1);
       e.hg.gain.setTargetAtTime(a && !S.ground && S.stall < 0.05 ? 0.035 : 0, t, 0.03);
+      {
+        let vf = 600, vgn = 0;
+        if (a && AC.glider && !S.ground) {
+          const v = S.te;
+          if (v > 0.2) { this.vph = (this.vph || 0) + (t - (this.vt || t)) * (1.8 + Math.min(v, 5) * 1.2); vf = 560 + Math.min(v, 5) * 170; vgn = this.vph % 1 < 0.55 ? 0.05 : 0; }
+          else if (v < -2.2) { vf = 330 + Math.max(v, -6) * 22; vgn = 0.022; }
+        }
+        this.vt = t; e.vo.frequency.setTargetAtTime(vf, t, 0.01); e.vg.gain.setTargetAtTime(vgn, t, 0.006);
+      }
       e.rg.gain.setTargetAtTime(settings.sound && state !== 'menu' && !document.hidden ? (WX.rainNow || 0) * (view === 1 ? 0.12 : 0.07) : 0, t, 0.4);
     },
     burst(dur, freq, gain) {
@@ -4208,6 +4401,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
     const sx0 = cx - span / 2, sz0 = cz - span / 2, ax = Math.max(0, sx0), az = Math.max(0, sz0), bx = Math.min(MW, sx0 + span), bz = Math.min(MH, sz0 + span), k = S2 / span;
     if (bx > ax && bz > az) mmg.drawImage(mapCv, ax, az, bx - ax, bz - az, (ax - sx0) * k, (az - sz0) * k, (bx - ax) * k, (bz - az) * k);
     trDraw(mmg, (x, z) => [((x - X0) / MC - sx0) * k, ((z - Z0) / MC - sz0) * k], 1.4, (x, y) => (x - 128) ** 2 + (y - 128) ** 2 < 120 ** 2);
+    planDrawMini(sx0, sz0, k);
     mmg.translate(128, 128); mmg.rotate((heading() * Math.PI) / 180);
     mmg.fillStyle = '#ffc93c'; mmg.strokeStyle = '#17130a'; mmg.lineWidth = 3;
     mmg.beginPath(); mmg.moveTo(0, -17); mmg.lineTo(11, 12); mmg.lineTo(0, 6); mmg.lineTo(-11, 12); mmg.closePath(); mmg.stroke(); mmg.fill();
@@ -4236,6 +4430,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
       const [x, y] = P(k.x, k.z); bmg.fillStyle = '#fff0c2'; bmg.font = `600 ${11 * dpr}px "Barlow Semi Condensed", sans-serif`; bmg.strokeText('▲ ' + k.name, x, y); bmg.fillText('▲ ' + k.name, x, y);
     }
     trDraw(bmg, P, dpr);
+    planDrawBig(P, dpr);
     const [px, py] = P(S.pos.x, S.pos.z), hd = (heading() * Math.PI) / 180;
     bmg.save(); bmg.translate(px, py); bmg.rotate(hd); bmg.scale(dpr, dpr); bmg.fillStyle = '#ffc93c'; bmg.strokeStyle = '#17130a'; bmg.lineWidth = 2.5;
     bmg.beginPath(); bmg.moveTo(0, -13); bmg.lineTo(9, 9); bmg.lineTo(0, 4); bmg.lineTo(-9, 9); bmg.closePath(); bmg.stroke(); bmg.fill(); bmg.restore();
@@ -4246,6 +4441,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
     const r = bigmap.getBoundingClientRect(), x = (e.clientX - r.left) * mapFit.dpr, y = (e.clientY - r.top) * mapFit.dpr;
     const gx = (x - mapFit.ox) / mapFit.s, gy = (y - mapFit.oy) / mapFit.s;
     if (gx < 2 || gy < 2 || gx > MW - 2 || gy > MH - 2) return;
+    if (plan.edit) { planTap(x, y); return; }
     if (settings.traffic) {
       let best = null, bd = (24 * mapFit.dpr) ** 2;
       for (const [id, t] of LIVE) { const px = mapFit.ox + ((t.x + t.ex - X0) / MC) * mapFit.s, py = mapFit.oy + ((t.z + t.ez - Z0) / MC) * mapFit.s, dd = (px - x) ** 2 + (py - y) ** 2; if (dd < bd) { bd = dd; best = id; } }
@@ -4262,15 +4458,206 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
     $('mGo').disabled = false; drawBig();
   });
   let mapPrev = 'fly';
-  function openMap() { if (state !== 'fly') return; mapPrev = state; state = 'map'; mapTarget = null; $('mGo').disabled = true; $('mGo').textContent = 'Leti tja'; $('mGo').dataset.m = ''; $('mapHint').textContent = settings.traffic ? 'Tapni točko in izberi Leti tja ali tapni letalo, ki mu želiš slediti.' : 'Tapni točko na karti in izberi Leti tja. Letalo se prestavi tja v zrak.'; $('mapOv').classList.add('on'); requestAnimationFrame(drawBig); }
+  function openMap() { if (state !== 'fly') return; mapPrev = state; state = 'map'; mapTarget = null; plan.edit = false; planUI(); $('mapOv').classList.add('on'); requestAnimationFrame(drawBig); }
   $('mClose').onclick = () => { $('mapOv').classList.remove('on'); state = 'fly'; last = performance.now(); };
   $('mGo').onclick = () => {
     if ($('mGo').dataset.m === 'tgt') { jumpBehind(); return; }
+    if ($('mGo').dataset.m === 'plan') { planGo(); return; }
     if (!mapTarget) return;
     const hd = heading(), g = surface(mapTarget.x, mapTarget.z).h;
     apSet(false); placeStart({ kind: 'air', x: mapTarget.x, z: mapTarget.z, alt: Math.max(g + 700, 900), hdg: hd, spd: 52, thr: 0.68, flaps: 0 });
+    if (planOn() && plan.a === 0) { plan.sx = S.pos.x; plan.sz = S.pos.z; plan.safe = []; }
     $('mapOv').classList.remove('on'); state = 'fly'; last = performance.now(); toast('Letalo je prestavljeno.');
   };
+  // ---------------------------------------------------------------- flight plan: points picked on the map in order; distance, heading and time to each,
+  // a line on both maps and a marker in the sky; the autopilot flies it (NAV) at a height safe above the ground along each leg
+  const plan = { pts: [], a: 0, edit: false, sx: 0, sz: 0, safe: [], orb: false };
+  if (Array.isArray(settings.plan)) plan.pts = settings.plan.filter((q) => q && Number.isFinite(q.x) && Number.isFinite(q.z) && typeof q.n === 'string').slice(0, 30);
+  plan.a = plan.pts.length;   // flown only when asked (or when a flight starts at its first point)
+  const planOn = () => plan.a < plan.pts.length;
+  function planSave() { settings.plan = plan.pts.map((q) => ({ x: Math.round(q.x), z: Math.round(q.z), n: q.n, k: q.k })); saveSettings(); plan.safe = []; }
+  const nTock = (n) => (n % 100 === 1 ? 'točka' : n % 100 === 2 ? 'točki' : n % 100 === 3 || n % 100 === 4 ? 'točke' : 'točk');
+  const fmtMin = (s) => { const m = Math.max(1, Math.round(s / 60)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min`; };
+  const hdgOf = (dx, dz) => String(Math.round(((Math.atan2(dx, -dz) * 180) / Math.PI + conv + 720) % 360) % 360).padStart(3, '0');
+  const planCruise = () => (AC.glider ? 22 : Math.max(Math.hypot(S.vel.x, S.vel.z), AC.vne * 0.68));
+  // where the current leg starts: the point before it, or where the aircraft was when the plan was started
+  const legFrom = (i = plan.a) => (i > 0 ? plan.pts[i - 1] : { x: plan.sx, z: plan.sz });
+  // safe height for a leg: the highest ground along it and 1.5 km to either side, plus 450 m
+  function planSafe(i) {
+    if (plan.safe[i] != null) return plan.safe[i];
+    const A = legFrom(i), B = plan.pts[i], L = Math.hypot(B.x - A.x, B.z - A.z), n = Math.max(2, Math.ceil(L / 400)), ux = (B.x - A.x) / (L || 1), uz = (B.z - A.z) / (L || 1);
+    let h = 0;
+    for (let k = 0; k <= n; k++) for (const o of [-1500, 0, 1500]) h = Math.max(h, surface(A.x + (B.x - A.x) * (k / n) - uz * o, A.z + (B.z - A.z) * (k / n) + ux * o).h);
+    return (plan.safe[i] = Math.ceil((h + 450) / 50) * 50);
+  }
+  // the height the autopilot keeps on the plan: the held height, or more where the ground along the leg (and the next one, near its point) is higher
+  function planAlt() {
+    const w = plan.pts[plan.a], d = Math.hypot(w.x - S.pos.x, w.z - S.pos.z);
+    let h = Math.max(ap.alt, planSafe(plan.a));
+    if (plan.a + 1 < plan.pts.length && d < 6000) h = Math.max(h, planSafe(plan.a + 1));
+    return h;
+  }
+  const kmTxt = (d) => `${fmt(d / 1000, d < 10000 ? 1 : 0)} km`;
+  const planApMsg = () => { const w = plan.pts[plan.a]; return `Avtopilot leti po načrtu: proti ${w.n}, ${kmTxt(Math.hypot(w.x - S.pos.x, w.z - S.pos.z))}, na ${Math.round(planAlt())} m. Premik palice ali plina ga izklopi.`; };
+  function planRest() {
+    if (!planOn()) return 0;
+    let d = Math.hypot(plan.pts[plan.a].x - S.pos.x, plan.pts[plan.a].z - S.pos.z);
+    for (let i = plan.a + 1; i < plan.pts.length; i++) d += Math.hypot(plan.pts[i].x - plan.pts[i - 1].x, plan.pts[i].z - plan.pts[i - 1].z);
+    return d;
+  }
+  function planTotal() { let d = 0, px = S.pos.x, pz = S.pos.z; for (const q of plan.pts) { d += Math.hypot(q.x - px, q.z - pz); px = q.x; pz = q.z; } return d; }
+  // a tap on the map: an airport, a town or a peak if one is close to the finger, otherwise the point itself
+  function planTap(x, y) {
+    const d2 = (wx, wz) => (mapFit.ox + ((wx - X0) / MC) * mapFit.s - x) ** 2 + (mapFit.oy + ((wz - Z0) / MC) * mapFit.s - y) ** 2;
+    let best = null, bd = (22 * mapFit.dpr) ** 2;
+    for (const r of RW) { const cx = (r.ax + r.bx) / 2, cz = (r.az + r.bz) / 2, d = d2(cx, cz); if (d < bd) { bd = d; best = { x: cx, z: cz, n: `${r.name} (${r.icao})`, k: 'apt' }; } }
+    if (!best) { bd = (16 * mapFit.dpr) ** 2; for (const p of D.places) { if (p.t > 3) continue; const d = d2(p.x, p.z); if (d < bd) { bd = d; best = { x: p.x, z: p.z, n: p.name, k: 'twn' }; } } }
+    if (!best) { bd = (12 * mapFit.dpr) ** 2; for (const k of D.peaks) { if (k.h < 2400) continue; const d = d2(k.x, k.z); if (d < bd) { bd = d; best = { x: k.x, z: k.z, n: k.name, k: 'pk' }; } } }
+    if (!best) best = { x: X0 + ((x - mapFit.ox) / mapFit.s) * MC, z: Z0 + ((y - mapFit.oy) / mapFit.s) * MC, n: `Točka ${plan.pts.length + 1}`, k: 'pt' };
+    if (plan.pts.length >= 30) { toast('Načrt ima lahko največ 30 točk.', 2000); return; }
+    const last = plan.pts[plan.pts.length - 1];
+    if (last && Math.hypot(last.x - best.x, last.z - best.z) < 500) { toast(`${best.n} je že zadnja točka načrta.`, 1800); return; }
+    const on = planOn();
+    plan.pts.push(best); if (!on) plan.a = plan.pts.length;
+    planSave(); planUI(); drawBig();
+  }
+  function planDrawBig(P, dpr) {
+    if (!plan.pts.length) return;
+    const g = bmg, pts = plan.pts.map((q) => P(q.x, q.z)), on = planOn();
+    g.save(); g.lineJoin = 'round'; g.lineCap = 'round';
+    for (let i = 1; i < pts.length; i++) {
+      g.strokeStyle = 'rgba(10,6,12,.7)'; g.lineWidth = 6 * dpr; g.beginPath(); g.moveTo(pts[i - 1][0], pts[i - 1][1]); g.lineTo(pts[i][0], pts[i][1]); g.stroke();
+      g.strokeStyle = on && i < plan.a ? 'rgba(205,205,215,.7)' : '#ff4fd8'; g.lineWidth = 3.2 * dpr; g.stroke();
+    }
+    if (on) {
+      const [ax, ay] = P(S.pos.x, S.pos.z), [bx, by] = pts[plan.a];
+      g.setLineDash([7 * dpr, 6 * dpr]); g.strokeStyle = '#ff4fd8'; g.lineWidth = 2.4 * dpr; g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke(); g.setLineDash([]);
+    }
+    g.font = `700 ${12 * dpr}px "Barlow Semi Condensed", sans-serif`;
+    pts.forEach(([x, y], i) => {
+      g.fillStyle = on && i < plan.a ? '#a7abb3' : on && i === plan.a ? '#ff4fd8' : '#ffe3f8'; g.strokeStyle = '#1a0a18'; g.lineWidth = 2 * dpr;
+      g.beginPath(); g.arc(x, y, 8.5 * dpr, 0, 7); g.fill(); g.stroke();
+      g.fillStyle = '#1a0a18'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(i + 1), x, y + 0.5 * dpr);
+      g.textAlign = 'left'; g.textBaseline = 'alphabetic'; g.lineWidth = 4 * dpr; g.strokeStyle = 'rgba(10,16,24,.85)'; g.fillStyle = '#ffd1f4';
+      g.strokeText(plan.pts[i].n, x + 12 * dpr, y - 8 * dpr); g.fillText(plan.pts[i].n, x + 12 * dpr, y - 8 * dpr);
+    });
+    g.restore();
+  }
+  function planDrawMini(sx0, sz0, k) {
+    if (!planOn()) return;
+    const P = (x, z) => [((x - X0) / MC - sx0) * k, ((z - Z0) / MC - sz0) * k];
+    mmg.save(); mmg.lineCap = 'round'; mmg.lineJoin = 'round';
+    mmg.beginPath(); mmg.moveTo(128, 128); for (let i = plan.a; i < plan.pts.length; i++) { const [x, y] = P(plan.pts[i].x, plan.pts[i].z); mmg.lineTo(x, y); }
+    mmg.strokeStyle = 'rgba(10,6,12,.65)'; mmg.lineWidth = 7; mmg.stroke(); mmg.strokeStyle = '#ff4fd8'; mmg.lineWidth = 4; mmg.stroke();
+    const [x, y] = P(plan.pts[plan.a].x, plan.pts[plan.a].z); mmg.fillStyle = '#ff4fd8'; mmg.strokeStyle = '#1a0a18'; mmg.lineWidth = 2.5; mmg.beginPath(); mmg.arc(x, y, 8, 0, 7); mmg.fill(); mmg.stroke();
+    mmg.restore();
+  }
+  function planUI() {
+    const e = plan.edit, n = plan.pts.length;
+    $('mPlan').textContent = e ? 'Končano' : 'Načrt leta'; $('mPlan').classList.toggle('on', e);
+    $('mUndo').hidden = $('mClr').hidden = !e || !n;
+    if (e) {
+      $('mGo').textContent = 'Leti po načrtu'; $('mGo').dataset.m = 'plan'; $('mGo').disabled = !n;
+      const tot = planTotal();
+      $('mapHint').textContent = n ? `${n} ${nTock(n)} · ${fmt(tot / 1000, 0)} km · okoli ${fmtMin(tot / planCruise())}. Tapni naslednjo točko ali izberi Leti po načrtu.` : 'Tapni letališča, kraje, vrhove ali katero koli točko po vrsti, kot jih želiš preleteti.';
+    } else {
+      $('mGo').textContent = 'Leti tja'; $('mGo').dataset.m = ''; $('mGo').disabled = !mapTarget;
+      $('mapHint').textContent = n ? `Načrt leta ima ${n} ${nTock(n)}. Spremeniš ga z Načrt leta, ali tapni točko in izberi Leti tja.` : settings.traffic ? 'Tapni točko in izberi Leti tja ali tapni letalo, ki mu želiš slediti. Pot si narišeš z Načrt leta.' : 'Tapni točko na karti in izberi Leti tja. Pot si narišeš z Načrt leta.';
+    }
+  }
+  $('mPlan').onclick = () => { plan.edit = !plan.edit; mapTarget = null; planUI(); drawBig(); };
+  $('mUndo').onclick = () => { plan.pts.pop(); plan.a = Math.min(plan.a, plan.pts.length); planSave(); planUI(); drawBig(); apUI(); };
+  $('mClr').onclick = () => { plan.pts = []; plan.a = 0; planSave(); planUI(); drawBig(); apUI(); };
+  // fly it; the autopilot takes it if in the air
+  function planGo() {
+    if (!plan.pts.length) return;
+    plan.edit = false; plan.safe = [];
+    // a plan being flown goes on from its next point; otherwise from the first (or the second, when the aircraft is at the first)
+    if (!planOn()) {
+      plan.a = 0; plan.sx = S.pos.x; plan.sz = S.pos.z;
+      if (plan.pts.length > 1 && Math.hypot(plan.pts[0].x - S.pos.x, plan.pts[0].z - S.pos.z) < 3000) { plan.sx = plan.pts[0].x; plan.sz = plan.pts[0].z; plan.a = 1; }
+    }
+    $('mapOv').classList.remove('on'); state = 'fly'; last = performance.now(); mapTarget = null;
+    if (tgt) setTarget(null, true);
+    const w = plan.pts[plan.a], d = Math.hypot(w.x - S.pos.x, w.z - S.pos.z);
+    if (!S.ground && !S.crashed && S.agl > 60) {
+      if (ap.on) { if (ap.mode === 'follow') apHold(); ap.mode = 'nav'; toast(planApMsg(), 3400); }
+      else apSet(true);
+    } else toast(`Načrt leta: najprej ${w.n}, ${kmTxt(d)}, smer ${hdgOf(w.x - S.pos.x, w.z - S.pos.z)}°. ${S.ground ? 'Po vzletu vklopi Avtopilot in poletel bo po načrtu.' : 'Vklopi Avtopilot in poletel bo po načrtu.'}`, 4600);
+    apUI();
+  }
+  function planStop() { plan.a = plan.pts.length; apUI(); toast('Načrt leta je ustavljen. Na karti ga nadaljuješ z Načrt leta in Leti po načrtu.', 2800); }
+  // a new flight that starts at the first point of the plan flies it
+  function planBegin() {
+    plan.a = plan.pts.length; plan.edit = false;
+    if (plan.pts.length > 1 && Math.hypot(plan.pts[0].x - S.pos.x, plan.pts[0].z - S.pos.z) < 5000) { plan.sx = plan.pts[0].x; plan.sz = plan.pts[0].z; plan.a = 1; plan.safe = []; }
+    apUI();
+  }
+  // heading for the autopilot: back onto the line of the leg, to a point 1.5 km or more ahead on it, then straight at the point
+  function planSteer(P, V) {
+    const w = plan.pts[plan.a], A = legFrom(), lx = w.x - A.x, lz = w.z - A.z, ll = Math.hypot(lx, lz);
+    let tx = w.x, tz = w.z;
+    if (ll > 100) {
+      const ux = lx / ll, uz = lz / ll, along = (P.x - A.x) * ux + (P.z - A.z) * uz, a = Math.max(1500, V * 20);
+      if (along + a < ll) { tx = A.x + ux * (along + a); tz = A.z + uz * (along + a); }
+    }
+    return Math.atan2(tx - P.x, -(tz - P.z));
+  }
+  // the climb to the height of the leg can't always wait: when the ground ahead rises faster than the aircraft can climb, it circles here first
+  function planOrbit(P, V) {
+    const dh = planAlt() - P.y;
+    if (dh < 100) return (plan.orb = false);
+    const w = plan.pts[plan.a], dx = w.x - P.x, dz = w.z - P.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d;
+    const vc = Math.max(0.8, AC.vsUp * 0.38 * sigAt(P.y)), m = plan.orb ? 450 : 280;   // once circling, climb a little more before going on
+    for (let s = 500; s <= Math.min(d + 2000, 25000); s += 500) if (surface(P.x + ux * s, P.z + uz * s).h + m > P.y + (s / V) * vc) return (plan.orb = true);
+    return (plan.orb = false);
+  }
+  // passing a point: near it (as early as the turn onto the next leg needs at this speed), or past it along the leg
+  function planTick() {
+    if (!planOn() || state !== 'fly' || S.crashed) return;
+    const w = plan.pts[plan.a], d = Math.hypot(w.x - S.pos.x, w.z - S.pos.z), V = Math.hypot(S.vel.x, S.vel.z), fin = plan.a === plan.pts.length - 1;
+    let lead = Math.max(600, V * 5);
+    if (!fin) {
+      const A = legFrom(), n2 = plan.pts[plan.a + 1], turn = Math.abs(wrapPi(Math.atan2(n2.x - w.x, -(n2.z - w.z)) - Math.atan2(w.x - A.x, -(w.z - A.z))));
+      lead = clamp(((V * V) / (G * Math.tan(Math.min(0.52, AC.bank)))) * Math.tan(Math.min(turn, 2.6) / 2) + V * 2, 400, 6000);
+    }
+    let got = d < lead;
+    if (!got && d < Math.max(3000, lead * 1.5)) { const A = legFrom(), lx = w.x - A.x, lz = w.z - A.z, ll = Math.hypot(lx, lz); if (ll > 100 && ((S.pos.x - A.x) * lx + (S.pos.z - A.z) * lz) / ll > ll) got = true; }
+    if (!got) return;
+    plan.a++;
+    if (fin) toast(`Cilj dosežen: ${w.n}.${ap.on && ap.mode === 'nav' ? ' Avtopilot zdaj drži višino in smer.' : ''}${w.k === 'apt' ? ' Lahko pristaneš.' : ''}`, 3800);
+    else { const n2 = plan.pts[plan.a]; toast(`${w.n} je za tabo. Naprej: ${n2.n}, ${kmTxt(Math.hypot(n2.x - w.x, n2.z - w.z))}, smer ${hdgOf(n2.x - w.x, n2.z - w.z)}°.`, 3200); }
+    apUI();
+  }
+  function planCard() {
+    const w = plan.pts[plan.a], dx = w.x - S.pos.x, dz = w.z - S.pos.z, d = Math.hypot(dx, dz), V = Math.hypot(S.vel.x, S.vel.z), rest = planRest();
+    $('tgName').textContent = `${plan.a + 1}/${plan.pts.length} · ${w.n}`;
+    $('tgInfo').textContent = `${kmTxt(d)} · smer ${hdgOf(dx, dz)}°${V > 15 ? ` · ${fmtMin(d / V)}` : ''}`;
+    if (AC.glider) {
+      const wa = (turb.wind.x * dx + turb.wind.z * dz) / (d || 1), arr = S.pos.y - AC.gear - Math.max(surface(w.x, w.z).h, 0) - d / (30 * clamp((28 + wa) / 28, 0.3, 1.8));
+      $('tgSpd').textContent = `${arr >= 0 ? `Prispeš ${Math.round(arr / 10) * 10} m nad točko` : `Do točke manjka ${Math.round(-arr / 10) * 10} m višine`} · do cilja ${kmTxt(rest)}`;
+    } else $('tgSpd').textContent = ap.on && ap.mode === 'nav' && plan.orb ? `Avtopilot kroži in se vzpenja na ${Math.round(planAlt())} m, ker so spredaj gore`
+      : `${ap.on && ap.mode === 'nav' ? `Avtopilot na ${Math.round(planAlt())} m · ` : ''}do cilja ${kmTxt(rest)}${V > 15 ? `, ${fmtMin(rest / V)}` : ''}`;
+    $('tgGo').hidden = true;
+  }
+  // the next point on the screen: a ring with the distance, or an arrow at the edge pointing to it
+  const wpEl = $('wpMk'), wpArr = $('wpArr'), _wp = V3();
+  function planMarker() {
+    planTick();
+    if (!planOn() || (state !== 'fly' && state !== 'crash')) { wpEl.hidden = wpArr.hidden = true; return; }
+    const w = plan.pts[plan.a];
+    camera.updateMatrixWorld(); _wp.set(w.x, Math.max(surface(w.x, w.z).h, 0) + 40, w.z).project(camera);
+    const W = innerWidth, H = innerHeight, behind = _wp.z > 1;
+    let x = ((_wp.x + 1) / 2) * W, y = ((1 - _wp.y) / 2) * H;
+    if (!behind && x > 24 && x < W - 24 && y > 24 && y < H - 24) {
+      wpEl.hidden = false; wpArr.hidden = true; wpEl.style.transform = `translate(${x}px,${y}px)`;
+      $('wpMkD').textContent = `${plan.a + 1} · ${kmTxt(Math.hypot(w.x - S.pos.x, w.z - S.pos.z))}`;
+    } else {
+      if (behind) { x = W - x; y = H - y; }
+      const cx = W / 2, cy = H / 2, dx = x - cx, dy = y - cy || 0.001, kk = Math.min((W / 2 - 60) / Math.max(Math.abs(dx), 1e-3), (H / 2 - 60) / Math.max(Math.abs(dy), 1e-3));
+      wpArr.hidden = false; wpEl.hidden = true; wpArr.style.transform = `translate(${cx + dx * kk}px,${cy + dy * kk}px) rotate(${Math.atan2(dy, dx)}rad)`;
+    }
+  }
   // instrument panel for the cockpit view
   const pg = panelCv.getContext('2d');
   function dial(cx, cy, r) { pg.fillStyle = '#0e0f11'; pg.beginPath(); pg.arc(cx, cy, r + 6, 0, 7); pg.fill(); pg.fillStyle = '#16181b'; pg.beginPath(); pg.arc(cx, cy, r, 0, 7); pg.fill(); }
@@ -4306,6 +4693,13 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
     // vertical speed (fpm)
     const fpm = S.vel.y * 196.85, VA = (v) => Math.PI + (clamp(v, -2000, 2000) / 2000) * Math.PI * 0.85;
     dial(X(4), Y, R); ticks(X(4), Y, R, VA(-2000), VA(2000), 8, 10, 2); label('VSI', X(4) + 26, Y, 14); label(String(Math.round(fpm / 10) * 10), X(4) + 16, Y + 30, 15); needle(X(4), Y, VA(fpm), R - 10, 4);
+    if (AC.g6.v === 'te') {
+      // the glider: total-energy variometer in m/s
+      const VA2 = (v) => Math.PI + (clamp(v, -5, 5) / 5) * Math.PI * 0.85;
+      dial(X(5), Y, R); pg.lineWidth = 7; pg.strokeStyle = '#3cc45a'; pg.beginPath(); pg.arc(X(5), Y, R - 6, VA2(0), VA2(5)); pg.stroke();
+      ticks(X(5), Y, R, VA2(-5), VA2(5), 10, 10, 2); label('m/s', X(5) + 26, Y, 14); label((S.te >= 0.05 ? '+' : '') + fmt(S.te, 1), X(5) + 14, Y + 30, 15); needle(X(5), Y, VA2(S.te), R - 10, 4);
+      panelTex.needsUpdate = true; return;
+    }
     // engine gauge: rpm, motor power or turboprop torque
     const g6 = AC.g6, gv = g6.v === 'kw' ? S.thr * AC.pmax * (S.bat > 0 ? 1 : 0) : g6.v === 'trq' ? S.thr * 100 : g6.v === 'n1' ? S.n1 * 100 : S.rpm;
     const TA = (v) => Math.PI * 0.75 + (clamp(v, 0, g6.max) / g6.max) * Math.PI * 1.5;
@@ -4319,7 +4713,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
     hudT += dt; if (hudT < 0.1) return; hudT = 0;
     const V = S.vel.length();
     RD.spd.textContent = Math.round(V * 3.6); RD.alt.textContent = Math.round(S.pos.y - AC.gear);
-    RD.vs.textContent = (S.vel.y >= 0.05 ? '+' : '') + fmt(S.vel.y, 1); RD.thr.textContent = AC.electric ? Math.round((S.bat / AC.bat) * 100) : Math.round(S.thr * 100);
+    { const vv = AC.glider ? S.te : S.vel.y; RD.vs.textContent = (vv >= 0.05 ? '+' : '') + fmt(vv, 1); } RD.thr.textContent = AC.electric ? Math.round((S.bat / AC.bat) * 100) : Math.round(S.thr * 100);
     RD.hdg.textContent = String(Math.round((heading() + conv + 360) % 360) % 360).padStart(3, '0'); RD.agl.textContent = Math.max(0, Math.round(S.agl));
     { const wv = turb.wind, ws = Math.hypot(wv.x, wv.z); RD.wind.textContent = Math.round(ws * 3.6); RD.warr.style.transform = `rotate(${Math.round((Math.atan2(wv.x, -wv.z) * 180) / Math.PI - heading())}deg)`; RD.warr.style.opacity = ws < 0.5 ? 0.25 : 1; }
     const w = [];
@@ -4330,7 +4724,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
     if (AC.retract && !S.ground && !S.crashed && S.gearPos < 0.5 && S.agl < 200 && V < AC.vs * 2.2 && S.vel.y < 0) w.push('<div class="w">KOLESA NISO SPUŠČENA</div>');
     if (AC.electric && S.bat / AC.bat < 0.15) w.push(`<div class="w amb">BATERIJA ${Math.round((S.bat / AC.bat) * 100)} %</div>`);
     if (S.pos.x < X0 + 4000 || S.pos.x > XM - 4000 || S.pos.z < Z0 + 4000 || S.pos.z > ZM - 4000) w.push('<div class="w amb">ZAPUŠČAŠ KARTO – OBRNI</div>');
-    if (S.ground && S.thr < 0.05 && V > 0.5) w.push('<div class="w amb">ZAVORE</div>');
+    if (S.ground && (AC.glider ? S.thr > 0.85 : S.thr < 0.05) && V > 0.5) w.push('<div class="w amb">ZAVORE</div>');
     const s = w.join(''); if (s !== lastWarn) { $('warn').innerHTML = s; lastWarn = s; }
     document.body.classList.toggle('onground', S.ground && state === 'fly');
     drawMini(); tgtCard();
@@ -4345,6 +4739,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
     if (R.prop) { R.prop.rotation.z += (S.prpm / 60) * Math.PI * 2 * dt; const fast = S.prpm > 900; R.blades.visible = !fast; R.disc.visible = fast && view !== 1; }
     R.ailL.rotation.x = inp.roll * 0.3; R.ailR.rotation.x = -inp.roll * 0.3; R.elev.rotation.x = -inp.pitch * 0.35; R.rud.rotation.y = inp.yaw * 0.4;
     R.flapL.rotation.x = R.flapR.rotation.x = THREE.MathUtils.degToRad(Math.min(S.flap, 40));
+    if (R.brk) for (const b of R.brk) b.scale.y = Math.max(0.01, S.thr);
     if (R.gear) { const up = (1 - S.gearPos) * Math.PI / 2; for (const g of R.gear.main) g.rotation.z = g.userData.sx < 0 ? up : -up; R.gear.nose.rotation.x = -up; }
     const t = performance.now() / 1000; R.beacon.visible = t % 1.2 < 0.12;
     sun.position.copy(S.pos).addScaledVector(keyDir, 3000); sun.target.position.copy(S.pos);
@@ -4372,7 +4767,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
     papi.instanceColor.needsUpdate = true;
     updateClouds(cp);
     const agl = cp.y - surface(cp.x, cp.z).h;
-    updateRoads(cp); updateTall(cp); updateBridges(cp); updateLife(dt, cp, agl); updateTrees(cp, agl); updateHouses(cp, agl);
+    updateRoads(cp); updateTall(cp); updateBridges(cp); updateThermals(dt, cp); updateLife(dt, cp, agl); updateTrees(cp, agl); updateHouses(cp, agl);
     TU.uT.value = (performance.now() / 1000) % 3600;
     // see further from high up: fog and far plane follow the camera height
     updateWeather(dt, cp);
@@ -4413,7 +4808,8 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
     if (rig) { rig.root.visible = false; rig.cockpit.visible = false; }
     rig = RIGS[AC.id]; rig.root.visible = true;
     for (const b of planesEl.children) b.classList.toggle('sel', b.dataset.k === AC.id);
-    $('vThrL').textContent = AC.electric ? 'Baterija %' : 'Plin %';
+    $('vThrL').textContent = AC.electric ? 'Baterija %' : AC.glider ? 'Zavore %' : 'Plin %';
+    document.querySelector('.thrLbl').textContent = AC.glider ? 'Zavore' : 'Plin'; $('bFlap').hidden = !!AC.glider; $('tgAp').hidden = !!AC.glider;
     { const e = Math.max(14, (AC.span || 11) * 0.75), c = sun.shadow.camera; c.left = c.bottom = -e; c.right = c.top = e; c.updateProjectionMatrix(); }
     for (const b of startsEl.children) b.hidden = !startOk(STARTS.find((s) => s.key === b.dataset.k));
     if (curStart && !startOk(curStart)) selectStart(STARTS.find(startOk).key); else if (curStart) placeStart(curStart);
@@ -4749,7 +5145,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
   function tgtDist(t) { return Math.hypot(t.x + t.ex - S.pos.x, (t.ground ? 0 : t.y + t.ey) - S.pos.y, t.z + t.ez - S.pos.z); }
   function setTarget(id, quiet) {
     tgt = id && LIVE.has(id) ? id : null; const t = tgt && LIVE.get(tgt);
-    tgtEl.hidden = !t && !ap.on; $('bFollow').classList.toggle('on', !!t); $('bFollow').textContent = t ? 'Naslednji' : 'Sledi';
+    tgtEl.hidden = !t && !ap.on && !planOn(); $('bFollow').classList.toggle('on', !!t); $('bFollow').textContent = t ? 'Naslednji' : 'Sledi';
     if (t) { $('tgName').textContent = t.type ? `${t.name} · ${t.type}` : t.name; tgtCard(); if (!quiet) toast(`Slediš letalu ${t.name}`, 1800); }
     if (!t) { mkEl.hidden = arEl.hidden = true; tgtCard(); }
   }
@@ -4761,11 +5157,12 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
     if (tgt && i === L.length - 1) { setTarget(null); toast('Sledenje je izklopljeno.', 1600); return; }
     setTarget(L[i + 1][0]);
   });
-  $('tgX').addEventListener('click', () => (tgt ? setTarget(null) : apSet(false, 'Avtopilot izklopljen.')));
+  $('tgX').addEventListener('click', () => (tgt ? setTarget(null) : planOn() ? planStop() : apSet(false, 'Avtopilot izklopljen.')));
   $('tgGo').addEventListener('click', jumpBehind);
   function tgtCard() {
     const t = tgt && LIVE.get(tgt);
     if (!t) {
+      if (planOn()) { planCard(); return; }
       if (ap.on) { $('tgName').textContent = 'Avtopilot'; $('tgInfo').textContent = `Drži ${Math.round(ap.alt)} m, smer ${String(Math.round(THREE.MathUtils.radToDeg(ap.hdg) + conv + 360) % 360).padStart(3, '0')}°`; $('tgSpd').textContent = `${Math.round(ap.spd * 3.6)} km/h`; $('tgGo').hidden = true; }
       return;
     }
@@ -4775,6 +5172,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
     $('tgGo').hidden = t.ground;
   }
   function tgtMarker() {
+    planMarker();
     const t = tgt && LIVE.get(tgt);
     if (!t || (state !== 'fly' && state !== 'crash')) { mkEl.hidden = arEl.hidden = true; return; }
     camera.updateMatrixWorld(); _lp.copy(t.obj.position).project(camera);
@@ -4810,14 +5208,15 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
   function apHold() { ap.hdg = Math.atan2(S.vel.x, -S.vel.z); ap.alt = S.pos.y; ap.spd = S.vel.length(); }
   function apSet(on, why) {
     if (on && !ap.on) {
+      if (AC.glider) { toast('Jadralno letalo nima avtopilota. Smer in vzgornike izbiraš sam.', 2600); return; }
       if (state !== 'fly' || S.ground || S.crashed || S.agl < 60) { toast('Avtopilot deluje samo v zraku, vsaj 60 m nad tlemi.', 2400); return; }
       const t = tgt && LIVE.get(tgt);
-      ap.on = true; ap.i = 0; ap.mode = t && !t.ground ? 'follow' : 'hold'; apHold();
-      toast(ap.mode === 'follow' ? `Avtopilot sledi letalu ${t.name}. Premik palice ali plina ga izklopi.` : `Avtopilot drži višino ${Math.round(S.pos.y)} m in smer. Premik palice ali plina ga izklopi.`, 3400);
+      ap.on = true; ap.i = 0; ap.mode = t && !t.ground ? 'follow' : planOn() ? 'nav' : 'hold'; apHold();
+      toast(ap.mode === 'follow' ? `Avtopilot sledi letalu ${t.name}. Premik palice ali plina ga izklopi.` : ap.mode === 'nav' ? planApMsg() : `Avtopilot drži višino ${Math.round(S.pos.y)} m in smer. Premik palice ali plina ga izklopi.`, 3400);
     } else if (!on && ap.on) { ap.on = false; if (why) toast(why, 2600); }
     apUI();
   }
-  function apUI() { $('tgAp').classList.toggle('on', ap.on); tgtEl.hidden = !tgt && !ap.on; tgtCard(); }
+  function apUI() { $('tgAp').classList.toggle('on', ap.on); tgtEl.hidden = !tgt && !ap.on && !planOn(); tgtCard(); }
   function apStep(dt) {
     if (!ap.on) return;
     if (S.crashed || S.ground) { apSet(false); return; }
@@ -4835,8 +5234,14 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
       vD = t.sp + clamp(along * 0.02, -0.3 * t.sp, 70);
       if (Math.hypot(sx - P.x, sz - P.z) < 3000) ff = Math.atan((t.sp * THREE.MathUtils.degToRad(t.trate)) / G);
       ap.along = along;
+    } else if (planOn()) {
+      // the plan: along the leg, at the held height or higher where the ground needs it, at cruise speed
+      if (ap.mode === 'follow') apHold();
+      ap.mode = 'nav'; yD = planAlt(); vD = Math.max(ap.spd, (AC.vne * 0.62) / rs);
+      psiD = planOrbit(P, V) ? Math.atan2(S.vel.x, -S.vel.z) + 1.2 : planSteer(P, V);
     } else {
       if (ap.mode === 'follow') { apHold(); toast(t ? `${t.name} je na tleh. Avtopilot zdaj drži višino in smer.` : 'Avtopilot zdaj drži višino in smer.', 3000); }
+      else if (ap.mode === 'nav') apHold();
       ap.mode = 'hold'; psiD = ap.hdg; yD = ap.alt; vD = ap.spd;
     }
     // never lower than 300 m above the ground ahead
@@ -4846,6 +5251,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
     const vmin = (AC.vs * 1.5) / rs, vmax = Math.min((AC.vne * (AC.jet ? 0.9 : 0.85)) / rs, AC.mmo ? (AC.mmo - 0.015) * sosAt(y) : 1e9);
     vD = clamp(vD, vmin, vmax);
     ap.vs = clamp((yD - y) * 0.06 + vsFF, -AC.vsDn * 0.8, AC.vsUp * 0.85);
+    if (ap.vs > 0) { const vy = (AC.vs * (AC.jet ? 2.3 : 1.65)) / rs; ap.vs *= clamp((V - vy * 0.88) / (vy * 0.12), 0, 1); }
     const bm = Math.min(0.52, AC.bank);
     ap.bank = clamp(wrapPi(psiD - Math.atan2(S.vel.x, -S.vel.z)) * 2.2 + ff, -bm, bm);
     const ev = vD - V; ap.i = clamp(ap.i + ev * dt * 0.006, -0.25, 0.25);
@@ -4919,16 +5325,17 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
   function begin() {
     $('menu').classList.add('hide'); document.body.classList.add('fly');
     tiltEnable().then(() => tiltCal()); if (tilt.on && isTouch && !settings.tiltTold) { settings.tiltTold = true; saveSettings(); setTimeout(() => toast('Nagibanje: drži telefon kot volan. Lega ob vzletu je sredina, gumb Sredina jo ponastavi.', 4500), 1200); }
-    sfx.init(); state = 'fly'; last = performance.now(); setView(view); setThrUI(); setGearUI();
+    sfx.init(); state = 'fly'; last = performance.now(); setView(view); setThrUI(); setGearUI(); planBegin();
     if (!settings.coached) { document.body.classList.add('coaching'); setTimeout(() => document.body.classList.remove('coaching'), 9000); settings.coached = true; saveSettings(); }
-    if (AC.jet && curStart.kind === 'rwy') toast(`Zakrilca so na ${S.flapT}°. Dodaj plin do konca – motorja se zavrtita v nekaj sekundah. Pri ${AC.vr} km/h ${settings.invert ? 'potisni palico navzgor' : 'povleci palico navzdol'}, po vzletu dvigni kolesa.`, 5200);
+    if (AC.glider) toast(curStart.kind === 'rwy' ? `Vlečno letalo te je odložilo 600 m nad letališčem. ${thTip()}` : curStart.kind === 'app' ? 'Prilet: z zavorami uravnavaš strmino. Več zavor, bolj strmo.' : `Jadraš brez motorja. ${thTip()}`, 6000);
+    else if (AC.jet && curStart.kind === 'rwy') toast(`Zakrilca so na ${S.flapT}°. Dodaj plin do konca – motorja se zavrtita v nekaj sekundah. Pri ${AC.vr} km/h ${settings.invert ? 'potisni palico navzgor' : 'povleci palico navzdol'}, po vzletu dvigni kolesa.`, 5200);
     else toast(curStart.kind === 'rwy' ? `Dodaj plin do konca in pri ${AC.vr} km/h ${settings.invert ? 'potisni palico navzgor' : 'povleci palico navzdol'}.${AC.retract ? ' Po vzletu dvigni kolesa.' : ''}` : curStart.kind === 'app' ? `Za spuščanje drži palico rahlo ${settings.invert ? 'navzdol' : 'navzgor'}. Lučke PAPI ob stezi: dve beli in dve rdeči pomenita pravilno višino.` : 'Srečen let!', 4200);
   }
   $('go').onclick = begin;
   function pause() { if (state !== 'fly') return; state = 'pause'; $('pInfo').textContent = `${Math.round(S.vel.length() * 3.6)} km/h · ${Math.round(S.pos.y)} m n. m. · ${WX.info} · ${todInfo()}`; wxInfo(); $('dPause').classList.add('on'); }
   function resume() { $('dPause').classList.remove('on'); state = 'fly'; last = performance.now(); }
   function toMenu() { apSet(false); for (const d of ['dPause', 'dCrash']) $(d).classList.remove('on'); document.body.classList.remove('fly'); state = 'menu'; placeStart(curStart); $('menu').classList.remove('hide'); }
-  function restart() { apSet(false); for (const d of ['dPause', 'dCrash']) $(d).classList.remove('on'); placeStart(curStart); state = 'fly'; last = performance.now(); setView(view); }
+  function restart() { apSet(false); for (const d of ['dPause', 'dCrash']) $(d).classList.remove('on'); placeStart(curStart); state = 'fly'; last = performance.now(); setView(view); planBegin(); }
   $('pWx').onclick = () => { wxSet(WXK[(WXK.indexOf(settings.wx) + 1) % WXK.length]); $('pInfo').textContent = WX.info; };
   $('pTod').onclick = () => { todSet(TODK[(TODK.indexOf(settings.tod) + 1) % TODK.length]); $('pInfo').textContent = todInfo(); };
   $('pTilt').onclick = () => { settings.tilt = !settings.tilt; saveSettings(); optSync(); tiltEnable().then(() => tiltCal()); };
@@ -4954,7 +5361,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
     if (AC.electric && hot.bat != null) S.bat = hot.bat;
     setView(hot.view || 0); setThrUI(); setFlapUI(); setGearUI(); primeTerrain(S.pos);
   }
-  window.__sim = { get MSD() { return MSD; }, MST, brProf, brHit, brAt, brTiles, get brJob() { return brJob; }, brFar, brSetupMs, get obBr() { return obBr; }, brCollect, updateBridges, LMG, LMK, lmHit, get LIFE() { return LIFE; }, lifeHit, TOD, todSet, todInfo, AST, LST, DYN, GLOW, landL, NIGHT, keyDir, sunDir, updateLights, zgTiles, get zgJob() { return zgJob; }, SLQ, get slJob() { return slJob; }, stars, starMat, sky, sun, hemi, zgTile, zgOcc, ZGSKY, zgBase, get ZG() { return ZG; }, obHit, treeHit, treeCell, obstacleCheck, obCollect, get obNear() { return obNear; }, get obHouse() { return obHouse; }, get obAir() { return obAir; }, aptGroup, scene, WX, WXP, wxSet, wxApply, fromLive, wxVisAt, updateWeather, turb, roadAt, rdTile, rdChains, rdDraw, buildHouses, buildTrees, get RDS() { return RDS; }, RLN, RLF, ctryAt, toLL, convLL, get conv() { return conv; }, houses, treeChunks, TU, MC, treeAt, conAt, watAt, urbAt, cropAt, chAt, rockAt, leafH, tcol, lc4, X0, Z0, CELL, ap, apStep, apSet, pad, padPoll, tilt, onMotion, LIVE, trIngest, trClear, cam, mapXY: (x, z) => mapFit && [(mapFit.ox + ((x - X0) / MC) * mapFit.s) / mapFit.dpr, (mapFit.oy + ((z - Z0) / MC) * mapFit.s) / mapFit.dpr], get rig() { return rig; }, geo, setTarget, jumpBehind, myTrail, get tgt() { return tgt; }, S, inp, settings, get state() { return state; }, get AC() { return AC; }, begin, selectStart, selectPlane, setView, placeStart, STARTS, PLANES, surface, groundH, step, RW, renderer, camera, openMap, toggleGear, drawn: () => drawn.length, nodes: () => nodes.size };
+  window.__sim = { TH, thCell, thLife, thAge, thPos, thermAt, ridgeAt, liftAt, updateThermals, thClouds, gliderVs, thTip, plan, planOrbit, planGo, planTick, planSafe, planAlt, planUI, planTap, planStop, get MSD() { return MSD; }, MST, brProf, brHit, brAt, brTiles, get brJob() { return brJob; }, brFar, brSetupMs, get obBr() { return obBr; }, brCollect, updateBridges, LMG, LMK, lmHit, get LIFE() { return LIFE; }, lifeHit, TOD, todSet, todInfo, AST, LST, DYN, GLOW, landL, NIGHT, keyDir, sunDir, updateLights, zgTiles, get zgJob() { return zgJob; }, SLQ, get slJob() { return slJob; }, stars, starMat, sky, sun, hemi, zgTile, zgOcc, ZGSKY, zgBase, get ZG() { return ZG; }, obHit, treeHit, treeCell, obstacleCheck, obCollect, get obNear() { return obNear; }, get obHouse() { return obHouse; }, get obAir() { return obAir; }, aptGroup, scene, WX, WXP, wxSet, wxApply, fromLive, wxVisAt, updateWeather, turb, roadAt, rdTile, rdChains, rdDraw, buildHouses, buildTrees, get RDS() { return RDS; }, RLN, RLF, ctryAt, toLL, convLL, get conv() { return conv; }, houses, treeChunks, TU, MC, treeAt, conAt, watAt, urbAt, cropAt, chAt, rockAt, leafH, tcol, lc4, X0, Z0, CELL, ap, apStep, apSet, pad, padPoll, tilt, onMotion, LIVE, trIngest, trClear, cam, mapXY: (x, z) => mapFit && [(mapFit.ox + ((x - X0) / MC) * mapFit.s) / mapFit.dpr, (mapFit.oy + ((z - Z0) / MC) * mapFit.s) / mapFit.dpr], get rig() { return rig; }, geo, setTarget, jumpBehind, myTrail, get tgt() { return tgt; }, S, inp, settings, get state() { return state; }, get AC() { return AC; }, begin, selectStart, selectPlane, setView, placeStart, STARTS, PLANES, surface, groundH, step, RW, renderer, camera, openMap, toggleGear, drawn: () => drawn.length, nodes: () => nodes.size };
   setLoad('Pripravljeno', 1);
   $('load').classList.add('hide');
   if (state === 'menu') $('menu').classList.remove('hide');
