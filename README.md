@@ -2,7 +2,7 @@
 
 Letalski simulator nad pravim reliefom Slovenije in sosednjih držav, kot Android aplikacija.
 
-- Pet letal: Cessna 172, Pipistrel Virus SW 121, Pipistrel Velis Electro, Pilatus PC-9M Hudournik in potniški Airbus A320neo
+- Šest letal: Cessna 172, Pipistrel Virus SW 121, Pipistrel Velis Electro, jadralno letalo Elan DG-300, Pilatus PC-9M Hudournik in potniški Airbus A320neo
 - Pravi relief Slovenije in sosednjih držav (Avstrija, Furlanija in Benetke, Istra in Kvarner, Zagreb, del Madžarske in Bosne), približno 400 × 320 km v celicah po 100 m
 - Gozdovi po lidarskem modelu krošenj in gozdnih sestojih: višina dreves ter iglavci in listavci, kot rastejo v resnici
 - **Prave ceste in železnice** iz OpenStreetMap, od avtocest do ulic; hiše stojijo ob ulicah in so obrnjene proti njim, drevesa ne rastejo na cestah
@@ -17,7 +17,9 @@ Letalski simulator nad pravim reliefom Slovenije in sosednjih držav, kot Androi
 - 35 letališč, med njimi Celovec, Gradec, Trst, Benetke, Zagreb, Reka in Pulj; meje na karti in obvestilo, ko preletiš mejo
 - **Promet v živo**: prava letala, ki so ta trenutek v zraku okoli tebe (ADS-B), z modeli po tipu letala, barvami letalskih družb in kondenznimi sledmi na višini
 - **Sledenje**: gumb *Sledi* izbere letalo iz prometa, *Za njim* te postavi v zrak za njim; letalo lahko izbereš tudi na karti
-- **Avtopilot**: sam leti za izbranim letalom (smer, višina in hitrost), brez izbranega letala drži višino, smer in hitrost; premik palice ali plina ga izklopi
+- **Avtopilot**: sam leti za izbranim letalom (smer, višina in hitrost) ali po načrtu leta, sicer drži višino, smer in hitrost; premik palice ali plina ga izklopi
+- **Načrt leta**: na karti z gumbom *Načrt leta* po vrsti tapneš letališča, kraje, vrhove ali katere koli točke. Pot je narisana na veliki in mali karti, med letom vidiš razdaljo, smer in čas do naslednje točke in do cilja, oznaka na zaslonu kaže, kje je točka. *Leti po načrtu* vklopi avtopilot, ki sam preleti vse točke in se pred gorami vzpne na varno višino (če je treba, kroži in se vzpenja)
+- **Jadranje**: Elan DG-300 iz Begunj nima motorja. Višino mu dajejo vzgorniki pod kopastimi oblaki, ki jih nosi veter (najmočnejši so popoldne nad sončnimi pobočji, ni jih ponoči, pod oblačno odejo in v dežju), in veter, ki se dviga ob pobočjih. Variometer piska, ko se dviguješ; z zavorami na krilih skrajšaš prilet. Na stezi začneš 600 m nad letališčem, kot da te je vlečno letalo pravkar spustilo
 - **Igralni plošček** prek Bluetootha (Xbox, PlayStation in podobni)
 - Mehanika letenja: standardna atmosfera, indicirana hitrost in Mach, učinek tal, turbulenca (lahko jo izklopiš), počasno navijanje reaktivnih motorjev, zaščite letalnih omejitev pri Airbusu, padec krila pri izgubi vzgona pri malih letalih
 - **Upravljanje z nagibanjem telefona** (privzeto izklopljeno): telefon držiš kot volan; vklopiš ga v nastavitvah ali med letom v meniju *Pavza*
@@ -35,7 +37,7 @@ Prenesi `CessnaSLO.apk` z [Releases](../../releases), ga odpri na telefonu in do
 | Vzpon | povleci proti sebi | zgornji rob proti sebi |
 | Spust | potisni stran | zgornji rob stran od sebe |
 
-Plin je drsnik desno, smerno krmilo spodaj. Vreme izbereš v glavnem meniju (*Vreme*) ali med letom v meniju *Pavza*. Gumb **Sredina** ponastavi lego telefona za raven let.
+Plin je drsnik desno (pri jadralnem letalu so to zavore na krilih), smerno krmilo spodaj. Vreme izbereš v glavnem meniju (*Vreme*) ali med letom v meniju *Pavza*. Gumb **Sredina** ponastavi lego telefona za raven let.
 
 Airbus vzleti z zakrilci 10° pri približno 270 km/h. Po vzletu dvigni kolesa, na potovalni višini (10 000 m) leti s približno 830 km/h. Za sledenje vklopi *Promet v živo* v nastavitvah, pritisni **Sledi** (vsak naslednji pritisk izbere naslednje letalo) in nato **Za njim**.
 
