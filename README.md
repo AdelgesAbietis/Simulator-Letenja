@@ -20,6 +20,9 @@ Letalski simulator nad pravim reliefom Slovenije in sosednjih držav, kot Androi
 - **Avtopilot**: sam leti za izbranim letalom (smer, višina in hitrost) ali po načrtu leta, sicer drži višino, smer in hitrost; premik palice ali plina ga izklopi
 - **Načrt leta**: na karti z gumbom *Načrt leta* po vrsti tapneš letališča, kraje, vrhove ali katere koli točke. Pot je narisana na veliki in mali karti, med letom vidiš razdaljo, smer in čas do naslednje točke in do cilja, oznaka na zaslonu kaže, kje je točka. *Leti po načrtu* vklopi avtopilot, ki sam preleti vse točke in se pred gorami vzpne na varno višino (če je treba, kroži in se vzpenja)
 - **Jadranje**: Elan DG-300 iz Begunj nima motorja. Višino mu dajejo vzgorniki pod kopastimi oblaki, ki jih nosi veter (najmočnejši so popoldne nad sončnimi pobočji, ni jih ponoči, pod oblačno odejo in v dežju), in veter, ki se dviga ob pobočjih. Variometer piska, ko se dviguješ; z zavorami na krilih skrajšaš prilet. Na stezi začneš 600 m nad letališčem, kot da te je vlečno letalo pravkar spustilo
+- **Naloge**: šest nalog, vsaka s svojim letalom, vremenom in časom dneva: pristanek v Portorožu ob močnem bočnem vetru, prelet Triglava z Lesc in nazaj, odpoved motorja nad Sorškim poljem (dojadraj do Brnika ali pristani na travniku), nočni prilet z Airbusom na Brnik, z Hudournikom iz Maribora v Pulj na čas in z jadralnim letalom z Lesc na Brnik. Med nalogo pod odčitki vidiš čas, cilj in razdaljo do njega
+- **Ocena pristanka**: vsak pristanek na stezi dobi do 100 točk: za hitrost spuščanja ob dotiku (40), oddaljenost od sredinske črte (25), mesto dotika na stezi (25) in to, kako naravnost nos kaže vzdolž steze (10). Odskok in izlet s steze odneseta točke, pristanek na travniku dobi največ 70. Oceno dobi tudi dotik z vzletom
+- **Rekordi**: najboljši pristanek na vsakem letališču in najboljši rezultat vsake naloge (točke ali čas) ostanejo shranjeni v telefonu
 - **Igralni plošček** prek Bluetootha (Xbox, PlayStation in podobni)
 - Mehanika letenja: standardna atmosfera, indicirana hitrost in Mach, učinek tal, turbulenca (lahko jo izklopiš), počasno navijanje reaktivnih motorjev, zaščite letalnih omejitev pri Airbusu, padec krila pri izgubi vzgona pri malih letalih
 - **Upravljanje z nagibanjem telefona** (privzeto izklopljeno): telefon držiš kot volan; vklopiš ga v nastavitvah ali med letom v meniju *Pavza*
@@ -37,7 +40,7 @@ Prenesi `CessnaSLO.apk` z [Releases](../../releases), ga odpri na telefonu in do
 | Vzpon | povleci proti sebi | zgornji rob proti sebi |
 | Spust | potisni stran | zgornji rob stran od sebe |
 
-Plin je drsnik desno (pri jadralnem letalu so to zavore na krilih), smerno krmilo spodaj. Vreme izbereš v glavnem meniju (*Vreme*) ali med letom v meniju *Pavza*. Gumb **Sredina** ponastavi lego telefona za raven let.
+Plin je drsnik desno (pri jadralnem letalu so to zavore na krilih), smerno krmilo spodaj. Vreme izbereš v glavnem meniju (*Vreme*) ali med letom v meniju *Pavza*; med nalogo sta vreme in čas dneva del naloge. Naloge so na vrhu glavnega menija: tapni nalogo, preberi navodila in pritisni *Začni*. Gumb **Sredina** ponastavi lego telefona za raven let.
 
 Airbus vzleti z zakrilci 10° pri približno 270 km/h. Po vzletu dvigni kolesa, na potovalni višini (10 000 m) leti s približno 830 km/h. Za sledenje vklopi *Promet v živo* v nastavitvah, pritisni **Sledi** (vsak naslednji pritisk izbere naslednje letalo) in nato **Za njim**.
 
