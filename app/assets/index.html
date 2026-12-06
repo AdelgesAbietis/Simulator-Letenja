@@ -56,6 +56,9 @@ body.fly #hud{display:block}
 #toast.on{opacity:1}
 #tgt{position:absolute;left:max(10px,env(safe-area-inset-left));top:calc(max(10px,env(safe-area-inset-top)) + 104px);display:flex;align-items:center;gap:8px;padding:6px 6px 6px 11px;border-radius:14px;background:var(--glass);border:1px solid rgba(255,201,60,.55);font-family:'Barlow Semi Condensed',sans-serif;max-width:min(420px,56vw);flex-wrap:wrap}
 #tgt[hidden]{display:none}
+#tgt{z-index:2}
+#toast{z-index:3}
+@media (max-height:500px){#tgt{flex-wrap:nowrap}#tgt .tx{flex-basis:110px}#tgInfo,#tgSpd{overflow:hidden;text-overflow:ellipsis}}
 #tgt .tx{min-width:0;flex:1 1 120px}
 #tgt .tb{display:flex;gap:6px}
 #tgAp.on{background:rgba(255,201,60,.32);border-color:var(--acc)}
@@ -971,6 +974,7 @@ float rdM = 0.0; vec3 nEmis = vec3(0.0);
     return t;
   }
   const papiList = [];
+  const PAPIG = { LJPZ33: 4.25, LDLO02: 3.25, LDLO20: 4.75, LDPL27: 3.5, LJVE15: 0, LDRG27: 0, LOWZ25: 0 };   // 0: no straight-in path is clear, no PAPI
   const aptGroup = new THREE.Group(); scene.add(aptGroup);
   const hangarMat = new THREE.MeshLambertMaterial({ color: 0xd9dcdf }), towerMat = new THREE.MeshLambertMaterial({ color: 0xeeeeea }), roofDark = new THREE.MeshLambertMaterial({ color: 0x5b6470 });
   for (const r of RW) {
@@ -997,11 +1001,13 @@ float rdM = 0.0; vec3 nEmis = vec3(0.0);
       const tw = new THREE.Mesh(new THREE.CylinderGeometry(3, 4, 34, 10), towerMat); tw.position.set(cx, r.elev + 17, cz); aptGroup.add(tw);
       const cab = new THREE.Mesh(new THREE.CylinderGeometry(7, 5.5, 6, 10), new THREE.MeshPhongMaterial({ color: 0x23394f, specular: 0x88aacc, shininess: 60 })); cab.position.set(cx, r.elev + 37, cz); aptGroup.add(cab);
     }
+    r.gs = [PAPIG[r.icao + r.ends[0].id] || 3, PAPIG[r.icao + r.ends[1].id] || 3];
     if (r.paved) for (const end of [0, 1]) {
       const ex = end ? r.bx : r.ax, ez = end ? r.bz : r.az, ux = end ? -r.ux : r.ux, uz = end ? -r.uz : r.uz, plx = uz, plz = -ux;
+      if (PAPIG[r.icao + r.ends[end].id] === 0) continue;
       for (let k = 0; k < 4; k++) {
         const d = Math.min(300, r.len * 0.25), lat = hw + 15 + k * 9;
-        papiList.push({ x: ex + ux * d + plx * lat, y: r.elev + 1, z: ez + uz * d + plz * lat, ang: [3.5, 3.17, 2.83, 2.5][k] * Math.PI / 180 });
+        papiList.push({ x: ex + ux * d + plx * lat, y: r.elev + 1, z: ez + uz * d + plz * lat, ang: (r.gs[end] + [0.5, 0.17, -0.17, -0.5][k]) * Math.PI / 180 });
       }
     }
   }
@@ -4098,7 +4104,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
       S.thr = 0; S.flapT = S.flap = AC.toFlap != null ? AC.flaps[AC.toFlap] : 0; S.ground = true;
     } else if (st.kind === 'app') {
       const r = st.r, endB = st.id === r.ends[1].id, ex = endB ? r.bx : r.ax, ez = endB ? r.bz : r.az, ux = endB ? -r.ux : r.ux, uz = endB ? -r.uz : r.uz;
-      const d = st.d ?? (AC.jet ? 14000 : 8000), gs = 0.0524, x = ex - ux * d, z = ez - uz * d, spd = AC.vapp;
+      const d = st.d ?? (AC.jet ? 14000 : 8000), gs = (r.gs[endB ? 1 : 0] * Math.PI) / 180, x = ex - ux * d, z = ez - uz * d, spd = AC.vapp;
       S.pos.set(x, r.elev + 15 + d * Math.tan(gs), z); S.q.copy(headingQuat(Math.atan2(ux, -uz), -0.01));
       S.vel.set(ux * spd * Math.cos(gs), -spd * Math.sin(gs), uz * spd * Math.cos(gs));
       S.thr = AC.jet || AC.turbo ? 0.2 : 0.36; S.flapT = S.flap = AC.flaps[AC.appFlap ?? 1]; S.ground = false;
@@ -4645,6 +4651,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
       const A = legFrom(), n2 = plan.pts[plan.a + 1], turn = Math.abs(wrapPi(Math.atan2(n2.x - w.x, -(n2.z - w.z)) - Math.atan2(w.x - A.x, -(w.z - A.z))));
       lead = clamp(((V * V) / (G * Math.tan(Math.min(0.52, AC.bank)))) * Math.tan(Math.min(turn, 2.6) / 2) + V * 2, 400, 6000);
     }
+    if (w.fo) lead = 300;
     let got = d < lead;
     if (!got && d < Math.max(3000, lead * 1.5)) { const A = legFrom(), lx = w.x - A.x, lz = w.z - A.z, ll = Math.hypot(lx, lz); if (ll > 100 && ((S.pos.x - A.x) * lx + (S.pos.z - A.z) * lz) / ll > ll) got = true; }
     if (!got) return;
@@ -5463,10 +5470,10 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
     MISS.push({
       id: 'triglav', name: 'Prelet Triglava', sub: 'Virus SW 121 · z Lesc nad Triglav in nazaj, na čas', plane: 'virus', tod: 'day', timed: true,
       start: { kind: 'rwy', icao: 'LJBL', id: '32' }, wx: { base: 'clear' },
-      plan: () => [apt(bl), { x: tg.x, z: tg.z, n: 'Triglav', k: 'pk' }, apt(bl)],
+      plan: () => [apt(bl), { x: tg.x, z: tg.z, n: 'Triglav', k: 'pk', fo: true }, apt(bl)],
       brief: `Vzleti z Lesc, se vzpni nad ${tg.h + 100} m, kar je 100 m nad vrhom Triglava, preleti vrh in pristani nazaj na Lescah. Ura teče od starta, dokler letalo na stezi ne obstane. Pot je že v načrtu leta.`,
       go: `Vzleti in leti proti Triglavu. Nad vrhom moraš biti višje od ${tg.h + 100} m.`,
-      goals: [{ k: 'over', x: tg.x, z: tg.z, y: tg.h + 100, r: 900, txt: 'Preleti Triglav', ok: 'Vrh Triglava je za tabo. Zdaj pristani na Lescah.' }, { k: 'land', icao: 'LJBL', where: 'na Lescah', ...bl }],
+      goals: [{ k: 'over', x: tg.x, z: tg.z, y: tg.h + 100, r: 900, txt: 'Preleti Triglav', ok: 'Nad Triglavom si, dovolj visoko. Zdaj se vrni na Lesce in pristani.' }, { k: 'land', icao: 'LJBL', where: 'na Lescah', ...bl }],
     });
     MISS.push({
       id: 'motor', name: 'Odpoved motorja', sub: 'Cessna 172 · motor odpove nad Sorškim poljem', plane: 'c172', tod: 'day',

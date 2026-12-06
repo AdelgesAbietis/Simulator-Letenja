@@ -91,7 +91,7 @@ public class MainActivity extends Activity {
             try {
                 c = (HttpURLConnection) new URL(String.format(FEEDS[f], lat, lon, r)).openConnection();
                 c.setConnectTimeout(6000); c.setReadTimeout(8000);
-                c.setRequestProperty("User-Agent", "CessnaSLO/2.4 (flight sim)");
+                c.setRequestProperty("User-Agent", "CessnaSLO/2.4.1 (flight sim)");
                 c.setRequestProperty("Accept", "application/json");
                 if (c.getResponseCode() != 200) continue;
                 InputStream in = c.getInputStream();
