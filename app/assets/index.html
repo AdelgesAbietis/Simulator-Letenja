@@ -164,7 +164,7 @@ body.coaching .coach{display:block}
 <div id="menu" class="hide">
   <div class="card">
     <h1>Cessna nad Slovenijo</h1>
-    <p class="sub">Letala nad pravim reliefom Slovenije in sosednjih držav, od Grossglocknerja do Kvarnerja. 35 letališč, mesta, gozdovi, reke, jezera in morje.</p>
+    <p class="sub">Letala nad pravim reliefom Slovenije in sosednjih držav, od Grossglocknerja do Kvarnerja. 35 letališč, mesta in gradovi, mostovi in viadukti, promet na cestah, progah in morju.</p>
     <h2>Letalo</h2>
     <div class="starts" id="planes"></div>
     <h2>Kje začneš?</h2>
@@ -180,6 +180,7 @@ body.coaching .coach{display:block}
     <label class="tg"><input type="checkbox" id="oLabels"><b>Imena krajev, vrhov in letališč</b></label>
     <label class="tg"><input type="checkbox" id="oTilt"><b>Upravljanje z nagibanjem telefona</b><small>Telefon drži kot volan. Nagni levo ali desno za zavoj, zgornji rob proti sebi za vzpon, stran od sebe za spust. Gumb Sredina ponastavi lego, v kateri letalo leti naravnost. Palica na zaslonu deluje še naprej. Vklopiš ali izklopiš ga tudi med letom v meniju Pavza.</small></label>
     <label class="tg"><input type="checkbox" id="oTurb"><b>Turbulenca</b><small>Rahlo premetavanje v zraku, močnejše nizko nad hribi. Lahka letala ga čutijo bolj kot potniško.</small></label>
+    <label class="tg"><input type="checkbox" id="oLife"><b>Promet na tleh in na vodi</b><small>Avtomobili, tovornjaki in vlaki na pravih cestah in progah, trajekti, tovorne ladje, jadrnice in čolni. Na šibkejših telefonih ga lahko izklopiš.</small></label>
     <label class="tg"><input type="checkbox" id="oTraffic"><b>Promet v živo</b><small>Prava letala, ki so ta trenutek v zraku okoli tebe (ADS-B, airplanes.live in adsb.lol). Potrebuje internet.</small></label>
     <div class="gorow"><button class="go" id="go">Vzleti</button><button class="go sec" id="mCtl">Kontrole</button></div>
     <p class="note">Relief: Copernicus DEM GLO-90 (© DLR e.V. 2010–2014 in © Airbus Defence and Space GmbH 2014–2018, Copernicus, EU in ESA), v Sloveniji popravljen z lidarskim modelom krošenj. Gozdovi: lidarski model krošenj DMK 2023–2025 in gozdni sestoji (Zavod za gozdove Slovenije). Raba tal, vode in naselja: ESA WorldCover 2021 (CC BY 4.0). Ceste, železnice, visoke stavbe, dimniki in cerkve: © sodelavci OpenStreetMap (ODbL), prek Overture Maps. Steze: OurAirports. Meje: Natural Earth. Vreme v živo: Open-Meteo.com (CC BY 4.0).</p>
@@ -263,7 +264,7 @@ const isTouch = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoi
 if (isTouch) document.body.classList.add('touch');
 const setLoad = (t, f) => { $('loadTxt').textContent = t; if (f != null) $('loadBar').style.width = Math.round(f * 100) + '%'; };
 const fail = (m) => { setLoad(m); $('load').classList.add('err'); };
-const settings = { assist: true, invert: false, sound: true, labels: true, traffic: true, turb: true, tilt: false, wx: 'clear', tod: 'now', start: 'LJBL:32', plane: 'c172', coached: false };
+const settings = { assist: true, invert: false, sound: true, labels: true, traffic: true, life: true, turb: true, tilt: false, wx: 'clear', tod: 'now', start: 'LJBL:32', plane: 'c172', coached: false };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('cessna-si') || '{}')); } catch (e) {}
 if (!settings.tilt15) { settings.tilt = false; settings.tilt15 = true; }
 const saveSettings = () => { try { localStorage.setItem('cessna-si', JSON.stringify(settings)); } catch (e) {} };
@@ -318,6 +319,8 @@ async function main(hot) {
   const D = await (await fetch('teren.json')).json();
   let roadsP = fetchBin('roads.bin', () => {}).catch((e) => { console.warn('roads', e); return null; });
   let zgradbeP = fetchBin('zgradbe.bin', () => {}).catch((e) => { console.warn('zgradbe', e); return null; });
+  let mostoviP = fetchBin('mostovi.bin', () => {}).catch((e) => { console.warn('mostovi', e); return null; });
+  let ladjeP = fetch('ladje.json').then((r) => (r.ok ? r.json() : null)).catch((e) => { console.warn('ladje', e); return null; });
   const bin = await fetchBin('teren.bin', (g, t) => setLoad(`Nalagam relief … ${fmt(g / 1048576, 1)} MB`, 0.1 + 0.5 * clamp(t ? g / t : g / 2.1e7, 0, 1)));
   setLoad('Razpakiram teren …', 0.62);
   const SEC = {};
@@ -1203,28 +1206,8 @@ float hh3(vec3 p) { p = fract(p * vec3(0.1031, 0.103, 0.0973)); p += dot(p, p.yz
     if (best) hJob = { key: best[0], it: houseGen(best[1], best[2]), cx: best[3], cz: best[4] };
   }
   let hJob = null;
-  // Bled island church, Bled castle, Ljubljana castle
-  const LMK = [], LMKF = [];
-  {
-    const white = new THREE.MeshLambertMaterial({ color: 0xf3efe6 }), red = new THREE.MeshLambertMaterial({ color: 0xa8432f }), stone = new THREE.MeshLambertMaterial({ color: 0xd8ccb4 }), green = new THREE.MeshLambertMaterial({ color: 0x4c7a3c }), spireM = new THREE.MeshLambertMaterial({ color: 0x4d4f52 });
-    LMKF.push(white, stone);
-    const put = (geo, mat, x, y, z, ry = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.y = ry; scene.add(m); LMK.push(m); return m; };
-    for (const lm of D.landmarks) {
-      if (lm.k === 'island') {
-        const lv = 475.4;
-        put(new THREE.CylinderGeometry(28, 70, 14, 18), green, lm.x, lv + 6, lm.z);
-        put(new THREE.BoxGeometry(10, 9, 20), white, lm.x, lv + 17.5, lm.z, 0.3);
-        const r = put(roofG, red, lm.x, lv + 22, lm.z, 0.3 + Math.PI / 2); r.scale.set(21, 6, 11);
-        put(new THREE.BoxGeometry(4.5, 26, 4.5), white, lm.x + 6.5 * Math.cos(0.3), lv + 26, lm.z - 6.5 * Math.sin(0.3), 0.3);
-        put(new THREE.ConeGeometry(3.4, 10, 8), spireM, lm.x + 6.5 * Math.cos(0.3), lv + 44, lm.z - 6.5 * Math.sin(0.3));
-      } else {
-        const big = lm.k === 'ljcastle', g0 = leafH(lm.x, lm.z);
-        put(new THREE.BoxGeometry(big ? 95 : 48, 14, big ? 42 : 24), stone, lm.x, g0 + 6, lm.z, 0.4);
-        const r = put(roofG, red, lm.x, g0 + 13, lm.z, 0.4); r.scale.set(big ? 96 : 49, 5, big ? 43 : 25);
-        put(new THREE.BoxGeometry(big ? 11 : 8, big ? 30 : 22, big ? 11 : 8), stone, lm.x + (big ? 40 : 18), g0 + (big ? 15 : 11), lm.z);
-      }
-    }
-  }
+  // landmarks made by hand are built further on (after the building helpers): meshes, lit materials for the night, the landmarks
+  const LMK = [], LMKF = [], LMG = [];
 
   // ---------------------------------------------------------------- tall buildings, chimneys, towers and churches (OpenStreetMap via Overture Maps)
   // zgradbe.bin: 4096 m tiles; 0 tall building (footprint and height), 1 church (nave and bell tower), 2 bell tower,
@@ -1238,6 +1221,8 @@ float hh3(vec3 p) { p = fract(p * vec3(0.1031, 0.103, 0.0973)); p += dot(p, p.yz
       ZG = { dv, NX, NZ, TS: dv.getUint32(12, true), x0: dv.getFloat32(16, true), z0: dv.getFloat32(20, true), offs: new Uint32Array(raw.buffer, 24, NX * NZ + 1), base: 24 + 4 * (NX * NZ + 1) };
     }
   } catch (e) { console.warn('zgradbe', e); }
+  // added by hand: the Šoštanj power station chimney (block 5, 230 m); left out: what is made by hand (Bled island)
+  const ZGX = [{ k: 3, x: 5560.9, z: -23992.4, r: 12, h: 230, R: 13 }], ZGXCL = [[-68429.5, -18161.4, 60]];
   function zgParse(i, j) {
     const t = [];
     if (!ZG || i < 0 || j < 0 || i >= ZG.NX || j >= ZG.NZ) return t;
@@ -1268,6 +1253,8 @@ float hh3(vec3 p) { p = fract(p * vec3(0.1031, 0.103, 0.0973)); p += dot(p, p.yz
         else { const h = u16() / 10; t.push({ k: 6, x, z, h, r: 1.2, R: 3 }); }
       }
     }
+    for (const e of ZGX) if (Math.floor((e.x - ZG.x0) / ZG.TS) === i && Math.floor((e.z - ZG.z0) / ZG.TS) === j) t.push({ ...e });
+    for (let r = t.length - 1; r >= 0; r--) for (const [cx, cz, cr] of ZGXCL) if (Math.hypot(t[r].x - cx, t[r].z - cz) < cr) { t.splice(r, 1); break; }
     for (const q of t) {
       q.sky = (q.k >= 3 && q.h >= 50) || (q.k === 0 && q.h >= 70);
       if (q.k === 1) { const sh = Math.max(q.h * 0.24, q.tw * 1.3); q.H = Math.max(q.h - sh, q.wh + q.rh + Math.min(6, q.tw)) + sh; } else q.H = q.h;
@@ -1307,6 +1294,7 @@ float hh3(vec3 p) { p = fract(p * vec3(0.1031, 0.103, 0.0973)); p += dot(p, p.yz
   // 4 m occupancy of real structures, so that generated houses and trees keep off them;
   // worked out for one 256 m block at a time, when first asked (a whole city tile at once stalled the game)
   function zgOcc(x, z) {
+    if (lmOcc(x, z)) return true;
     if (!ZG) return false;
     const TS2 = ZG.TS, i = Math.floor((x - ZG.x0) / TS2), j = Math.floor((z - ZG.z0) / TS2), T = zgTile(i, j);
     if (!T.recs.length) return false;
@@ -1533,10 +1521,11 @@ float zh3(vec3 p) { p = fract(p * vec3(0.1031, 0.103, 0.0973)); p += dot(p, p.yz
       const L = hc.ims && hc.ims[0] && hc.ims[0].userData.L; if (!L) continue;
       for (const hq of L) if (Math.abs(hq[0] - p.x) < 200 && Math.abs(hq[2] - p.z) < 200 && p.y < hq[1] + hq[4] + 70) obHouse.push(hq);
     }
+    brCollect(p);
     if (!obStatic) {
       obStatic = [];
       const bb = new THREE.Box3();
-      for (const m of [...aptGroup.children, ...LMK]) { if (!m.isMesh) continue; bb.setFromObject(m); if (bb.max.y - bb.min.y > 1.5) obStatic.push([bb.min.x, bb.min.y, bb.min.z, bb.max.x, bb.max.y, bb.max.z]); }
+      for (const m of aptGroup.children) { if (!m.isMesh) continue; bb.setFromObject(m); if (bb.max.y - bb.min.y > 1.5) obStatic.push([bb.min.x, bb.min.y, bb.min.z, bb.max.x, bb.max.y, bb.max.z]); }
     }
   }
   function obHit(x, y, z) {
@@ -1564,6 +1553,9 @@ float zh3(vec3 p) { p = fract(p * vec3(0.1031, 0.103, 0.0973)); p += dot(p, p.yz
       if (Math.abs(lx) < w / 2 + (y > hy + hh ? 0.6 : 0) && Math.abs(lz) < d / 2 + (y > hy + hh ? 0.6 : 0)) return big ? 'Zadel si stavbo.' : 'Zadel si hišo.';
     }
     for (const s of obStatic) if (x > s[0] && x < s[3] && y > s[1] && y < s[4] && z > s[2] && z < s[5]) return 'Zadel si letališko stavbo.';
+    for (const q of obBr) { const m = brHit(q, x, y, z); if (m) return m; }
+    { const m = lmHit(x, y, z); if (m) return m; }
+    { const m = lifeHit(x, y, z); if (m) return m; }
     for (const t of obAir) if (Math.abs(y - t.y - t.ey) < Math.max(3, t.size * 0.12) && Math.hypot(x - t.x - t.ex, z - t.z - t.ez) < t.size * 0.45) return `Trčil si v letalo ${t.name}.`;
     return null;
   }
@@ -1590,7 +1582,7 @@ float zh3(vec3 p) { p = fract(p * vec3(0.1031, 0.103, 0.0973)); p += dot(p, p.yz
     obT -= dt;
     if (obT <= 0) { obT = 0.2; obCollect(S.pos); }
     const trees = S.agl < 75 && S.vel.length() > 3 && treeChunks.size > 0;
-    if (!obNear.length && !obHouse.length && !obAir.length && !trees && !(obStatic && obStatic.length)) return;
+    if (!obNear.length && !obHouse.length && !obAir.length && !obBr.length && !lifeN() && !trees && !(obStatic && obStatic.length)) return;
     basis();
     const P = AC.pts, n = P.length;
     for (let k = -1; k < n + 2; k++) {
@@ -2301,6 +2293,986 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
     for (const k of ['position', 'color', 'gp']) { const a = DYN.g.attributes[k]; a.needsUpdate = true; a.clearUpdateRanges(); a.addUpdateRange(0, DYN.n * a.itemSize); }
   }
 
+  await tick('Pripravljam mostove …', 0.9);
+
+  // ---------------------------------------------------------------- bridges and viaducts (OpenStreetMap via Overture Maps)
+  // mostovi.bin: 4096 m tiles; per bridge its road class, kind (0 beam bridge, 1 concrete arch, 4 stone arch) and its line in 0.5 m steps.
+  // The roads painted on the ground leave these stretches out, so the deck is the road there.
+  const brT0 = performance.now();
+  let MSD = null;
+  try {
+    const mb = await mostoviP; mostoviP = null;
+    if (mb && mb.length > 8) {
+      const raw = await inflateBytes(mb.subarray(8)), dv = new DataView(raw.buffer);
+      const NX = dv.getUint32(4, true), NZ = dv.getUint32(8, true);
+      MSD = { dv, NX, NZ, TS: dv.getUint32(12, true), x0: dv.getFloat32(16, true), z0: dv.getFloat32(20, true), offs: new Uint32Array(raw.buffer, 24, NX * NZ + 1), base: 24 + 4 * (NX * NZ + 1) };
+    }
+  } catch (e) { console.warn('mostovi', e); }
+  const BRW = (cl) => (cl === 13 ? 5.4 : cl === 14 ? 4.2 : cl === 10 ? 5 : Math.max(RWD[cl][0], 3.5) + 1.6);
+  const MST = new Map();
+  if (MSD) {
+    const dv = MSD.dv;
+    for (let j = 0; j < MSD.NZ; j++) for (let i = 0; i < MSD.NX; i++) {
+      const key = j * MSD.NX + i;
+      if (MSD.offs[key + 1] - MSD.offs[key] <= 2) continue;
+      const ox = MSD.x0 + i * MSD.TS, oz = MSD.z0 + j * MSD.TS, list = [];
+      let p = MSD.base + MSD.offs[key];
+      const n = dv.getUint16(p, true); p += 2;
+      for (let r = 0; r < n; r++) {
+        const cl = dv.getUint8(p), fl = dv.getUint8(p + 1), np = dv.getUint16(p + 2, true); p += 4;
+        const xs = new Float64Array(np), zs = new Float64Array(np), S = new Float64Array(np);
+        let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
+        for (let v = 0; v < np; v++, p += 4) {
+          const x = ox + dv.getInt16(p, true) / 2, z = oz + dv.getInt16(p + 2, true) / 2; xs[v] = x; zs[v] = z;
+          if (v) S[v] = S[v - 1] + Math.hypot(x - xs[v - 1], z - zs[v - 1]);
+          if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z;
+        }
+        list.push({ cl, fl, xs, zs, S, L: S[np - 1], x0, z0, x1, z1, w: BRW(cl), rail: cl === 13 || cl === 14, P: null, far: false });
+      }
+      MST.set(key, list);
+    }
+  }
+  // point and direction at distance s along the bridge
+  function brAt(q, s, o) {
+    const S = q.S; let lo = 0, hi = S.length - 1;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (S[m] <= s) lo = m; else hi = m; }
+    const l = S[hi] - S[lo] || 1, t = clamp((s - S[lo]) / l, 0, 1);
+    o[0] = q.xs[lo] + (q.xs[hi] - q.xs[lo]) * t; o[1] = q.zs[lo] + (q.zs[hi] - q.zs[lo]) * t;
+    o[2] = (q.xs[hi] - q.xs[lo]) / l; o[3] = (q.zs[hi] - q.zs[lo]) / l;
+    return o;
+  }
+  const _bo = [0, 0, 0, 0], _bA = [0, 0, 0, 0];
+  let brWet = false;
+  function brGround(x, z) {
+    let g = groundH(x, z); brWet = false;
+    if (watAt((x - X0) / CELL - 0.5, (z - Z0) / CELL - 0.5) > 0.5) { const sf = surface(x, z); if (sf.water) { g = Math.max(g, sf.h); brWet = true; } }
+    return g;
+  }
+  const bss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  // height profile: the deck runs from bank to bank, lifted over what lies below where it has to be; piers and arches
+  function brProf(q) {
+    if (q.P) return q.P;
+    const L = q.L, n = q.xs.length, ns = clamp(Math.ceil(L / 9), 4, 300);
+    const G = new Float32Array(ns + 1), Wt = new Uint8Array(ns + 1), Y = new Float32Array(ns + 1);
+    for (let k = 0; k <= ns; k++) { brAt(q, (k / ns) * L, _bo); G[k] = brGround(_bo[0], _bo[1]); Wt[k] = brWet ? 1 : 0; }
+    const hA = groundH(q.xs[0], q.zs[0]) + 0.4, hB = groundH(q.xs[n - 1], q.zs[n - 1]) + 0.4;
+    const clr = q.rail ? 6 : L < 60 ? 3.2 : 5.5, rr = clamp(110 / L, 0.06, 0.5), shp = (t) => bss(0, rr, t) * bss(0, rr, 1 - t);
+    let need = 0;
+    for (let k = 1; k < ns; k++) { const t = k / ns, f = shp(t); if (f > 0.3) need = Math.max(need, (G[k] + clr - (hA + (hB - hA) * t)) / f); }
+    const C = clamp(need, 0, Math.min(0.07 * L, 30));
+    let hmax = 0, wet = 0, ymax = -1e9, gmin = 1e9, kmin = 0;
+    for (let k = 0; k <= ns; k++) {
+      const t = k / ns; Y[k] = Math.max(hA + (hB - hA) * t + C * shp(t), G[k] + 0.4);
+      hmax = Math.max(hmax, Y[k] - G[k]); wet += Wt[k]; ymax = Math.max(ymax, Y[k]);
+      if (G[k] - Wt[k] * 5 < gmin) { gmin = G[k] - Wt[k] * 5; kmin = k; }
+    }
+    gmin = G[kmin];
+    // the hand-modelled arches have their real heights: the terrain grid (100 m) fills in the gorge and the channels
+    let kA = null;
+    if (q.fl === 1) {
+      // Krk bridge: arches of 390 m and 244 m over the two channels, the deck 67 m and 55 m above the sea at the crowns
+      let best = null;
+      for (let k = 0; k <= ns;) { if (!Wt[k]) { k++; continue; } let e = k; while (e + 1 <= ns && Wt[e + 1]) e++; if (!best || e - k > best[1] - best[0]) best = [k, e]; k = e + 1; }
+      if (best) {
+        const run = ((best[1] - best[0]) / ns) * L, big = run > 330, span = big ? 390 : 244, mid = ((best[0] + best[1]) / 2 / ns) * L;
+        const sA = clamp(mid - span / 2, 4, L - 4 - span), sB = sA + span, top = big ? 67 : 55;
+        kA = { sA, sB, top };
+        for (let k = 0; k <= ns; k++) { const s = (k / ns) * L, d = s < sA ? sA - s : s > sB ? s - sB : 0; Y[k] = Math.max(Y[k], top - 0.04 * d); }
+      }
+    } else if (q.fl === 4) for (let k = 0; k <= ns; k++) Y[k] = Math.max(Y[k], gmin + 34);   // Solkan bridge: 34 m above the Soča
+    if (kA || q.fl === 4) { hmax = 0; ymax = -1e9; for (let k = 0; k <= ns; k++) { hmax = Math.max(hmax, Y[k] - G[k]); ymax = Math.max(ymax, Y[k]); } }
+    const lerp = (A, s) => { const f = clamp(s / L, 0, 1) * ns, k = Math.min(Math.floor(f), ns - 1), t = f - k; return A[k] + (A[k + 1] - A[k]) * t; };
+    const yAt = (s) => lerp(Y, s), gAt = (s) => lerp(G, s);
+    const span0 = clamp(14 + 1.1 * hmax, 20, 140), np = q.fl === 4 ? 0 : hmax > 3.5 || (wet > 2 && L > 45) ? Math.max(0, Math.round(L / span0) - 1) : 0;
+    const th = clamp(0.8 + (0.028 * L) / (np + 1), 1, q.rail ? 3.5 : 4.5);
+    const P = { G, Y, ns, hmax, ymax, th, yAt, gAt, piers: [], arch: null, bot: null, wet };
+    P.msg = q.fl === 4 ? 'Zadel si Solkanski most.' : q.fl === 1 ? 'Zadel si Krški most.' : L > 300 && hmax > 25 ? 'Zadel si viadukt.' : 'Zadel si most.';
+    P.msgP = L > 300 && hmax > 25 ? 'Zadel si steber viadukta.' : 'Zadel si steber mostu.';
+    if (q.fl === 1 && kA) {
+      // concrete arch: a box girder from rock to rock, the deck stands on it on pairs of columns; abutments at the ends
+      const { sA, sB } = kA, yC = yAt((sA + sB) / 2) - th - 0.6, A = { k: 1, sA, sB, yS: 3, yC, d: 6.5, wr: q.w * 0.72 };
+      A.y = (s) => { const u = (2 * s - sA - sB) / (sB - sA); return A.yS + (yC - A.yS) * (1 - u * u); };
+      P.arch = A;
+      for (let s = sA + 20; s < sB - 12; s += 24) {
+        const top = yAt(s) - th, ya = A.y(s);
+        if (top - ya < 2.5) continue;
+        brAt(q, s, _bo);
+        for (const sd of [-1, 1]) { const o = sd * q.w * 0.3; P.piers.push({ x: _bo[0] - _bo[3] * o, z: _bo[1] + _bo[2] * o, ux: _bo[2], uz: _bo[3], hl: 0.9, hw: 0.9, y0: ya - 1, y1: top }); }
+      }
+      for (const s of [1.5, L - 1.5]) { brAt(q, s, _bo); const y1 = yAt(s) - th, y0 = gAt(s) - 3; if (y1 - y0 > 2) P.piers.push({ x: _bo[0], z: _bo[1], ux: _bo[2], uz: _bo[3], hl: 1.5, hw: q.w / 2, y0, y1 }); }
+    } else if (q.fl === 4) {
+      // stone arch (Solkan bridge): an 85 m arch over the river, small arches on the approaches
+      const sc = (kmin / ns) * L, sA = clamp(sc - 42.5, 8, Math.max(8, L - 93)), sB = sA + 85, sm = (sA + sB) / 2;
+      const yS = gmin + 3, yC = yAt(sm) - 3.4;
+      const A = { k: 4, sA, sB, yS, yC };
+      A.y = (s) => { const u = (2 * s - sA - sB) / (sB - sA); return yS + (yC - yS) * Math.sqrt(Math.max(0, 1 - u * u)); };
+      P.arch = A;
+      P.bot = (s) => {
+        const g = gAt(s) - 2;
+        if (s >= sA && s <= sB) { const yi = A.y(s); return yi > g + 2 ? yi : g; }
+        const d = s < sA ? sA - s : s - sB, ph = (d - 4) % 11;
+        if (d < 4 || ph < 2.6) return g;
+        const yd = yAt(s);
+        if (yd - g < 7) return g;
+        const u = (ph - 2.6 - 4.2) / 4.2, yi = yd - 7.2 + 4.2 * Math.sqrt(Math.max(0, 1 - u * u));
+        return yi > g + 2 ? yi : g;
+      };
+    }
+    for (let k = 1; k <= np; k++) {
+      const s = (k * L) / (np + 1);
+      if (P.arch && s > P.arch.sA - 8 && s < P.arch.sB + 8) continue;
+      brAt(q, s, _bo);
+      const y1 = yAt(s) - th, y0 = gAt(s) - 2.5, h = y1 - y0;
+      if (h < 3) continue;
+      P.piers.push({ x: _bo[0], z: _bo[1], ux: _bo[2], uz: _bo[3], hl: clamp(0.8 + 0.012 * h, 0.8, 2.6), hw: q.w * (q.rail ? 0.36 : 0.31), y0, y1 });
+    }
+    return (q.P = P);
+  }
+
+  // ---- meshes, in the same material as the tall buildings (no windows)
+  const BRC = { conc: C3(0xc5c1b8), dark: C3(0x8e8b84), asph: C3(0x4f5256), ball: C3(0x766f68), par: C3(0xd5d1c7), stone: C3(0xd2c6aa), ring: C3(0xe4dbc5), soff: C3(0xb0a68d), pier: C3(0xbab6ac) };
+  const BUP = [0, 1, 0], BDN = [0, -1, 0];
+  // a band between two lines of points, one pair per cross-section; N: one normal or one per cross-section
+  function bStrip(g, A, B, N, col, wb = NOW) {
+    const o = g.v, n = A.length, one = typeof N[0] === 'number';
+    for (let k = 0; k < n; k++) { const nn = one ? N : N[k]; gV(g, A[k][0], A[k][1], A[k][2], nn[0], nn[1], nn[2], col, 0, wb); gV(g, B[k][0], B[k][1], B[k][2], nn[0], nn[1], nn[2], col, 0, wb); }
+    let sg = 0;
+    for (let k = 0; k + 1 < n; k++) {
+      const ax = B[k][0] - A[k][0], ay = B[k][1] - A[k][1], az = B[k][2] - A[k][2], bx = A[k + 1][0] - A[k][0], by = A[k + 1][1] - A[k][1], bz = A[k + 1][2] - A[k][2], nn = one ? N : N[k];
+      sg += (ay * bz - az * by) * nn[0] + (az * bx - ax * bz) * nn[1] + (ax * by - ay * bx) * nn[2];
+    }
+    for (let k = 0; k + 1 < n; k++) { const a0 = o + 2 * k, b0 = a0 + 1, a1 = a0 + 2, b1 = a0 + 3; if (sg >= 0) g.i.push(a0, b0, a1, b0, b1, a1); else g.i.push(a0, a1, b0, b0, a1, b1); }
+  }
+  function brGeo(g, q, lamps) {
+    const P = brProf(q), L = q.L, hw = q.w / 2, ph = q.rail ? 0.85 : 1.05, pw = 0.32, A = P.arch, stone = A && A.k === 4;
+    const wb = stone ? FLOOD - (P.arch.yS - 2) : NOW;
+    const ns = Math.max(2, Math.ceil(L / (stone ? 1.2 : clamp(L / 14, 5, 24)))), sec = [];
+    for (let k = 0; k <= ns; k++) {
+      const s = (k / ns) * L; brAt(q, s, _bA);
+      brAt(q, Math.max(0, s - 2.5), _bo); const ax = _bo[0], az = _bo[1]; brAt(q, Math.min(L, s + 2.5), _bo);
+      let ux = _bo[0] - ax, uz = _bo[1] - az; const ul = Math.hypot(ux, uz) || 1; ux /= ul; uz /= ul;
+      const y = P.yAt(s);
+      sec.push({ s, x: _bA[0], z: _bA[1], ux, uz, nx: -uz, nz: ux, y, b: stone ? P.bot(s) : y - P.th });
+    }
+    const M = (o, f) => sec.map((c) => [c.x + c.nx * o, f(c), c.z + c.nz * o]), NL = sec.map((c) => [c.nx, 0, c.nz]), NR = sec.map((c) => [-c.nx, 0, -c.nz]);
+    const yT = (c) => c.y, yP = (c) => c.y + ph, yB = (c) => c.b;
+    bStrip(g, M(hw - pw, yT), M(-hw + pw, yT), BUP, q.rail ? BRC.ball : BRC.asph);
+    bStrip(g, M(hw - pw, yP), M(hw, yP), BUP, BRC.par); bStrip(g, M(-hw + pw, yP), M(-hw, yP), BUP, BRC.par);
+    bStrip(g, M(hw - pw, yT), M(hw - pw, yP), NR, BRC.par); bStrip(g, M(-hw + pw, yT), M(-hw + pw, yP), NL, BRC.par);
+    if (stone) {
+      const yR = (c) => Math.min(c.b + 1.1, c.y);
+      bStrip(g, M(hw, yB), M(hw, yR), NL, BRC.ring, wb); bStrip(g, M(hw, yR), M(hw, yP), NL, BRC.stone, wb);
+      bStrip(g, M(-hw, yB), M(-hw, yR), NR, BRC.ring, wb); bStrip(g, M(-hw, yR), M(-hw, yP), NR, BRC.stone, wb);
+      bStrip(g, M(hw, yB), M(-hw, yB), BDN, BRC.soff, wb);
+    } else {
+      bStrip(g, M(hw, yB), M(hw, yP), NL, BRC.conc); bStrip(g, M(-hw, yB), M(-hw, yP), NR, BRC.conc);
+      bStrip(g, M(hw, yB), M(-hw, yB), BDN, BRC.dark);
+    }
+    for (const c of [sec[0], sec[ns]]) {
+      const f = c === sec[0] ? 1 : -1, cx = c.x + c.ux * f * 3, cz = c.z + c.uz * f * 3;
+      gPoly(g, [[c.x + c.nx * hw, c.b, c.z + c.nz * hw], [c.x - c.nx * hw, c.b, c.z - c.nz * hw], [c.x - c.nx * hw, c.y + ph, c.z - c.nz * hw], [c.x + c.nx * hw, c.y + ph, c.z + c.nz * hw]], stone ? BRC.stone : BRC.conc, cx, c.y, cz);
+    }
+    for (const r of P.piers) {
+      const h = r.y1 - r.y0;
+      if (h > 30) { const ym = r.y0 + h * 0.55; gBox(g, r.x, r.z, r.ux, r.uz, r.hl * 1.25, r.hw * 1.1, r.y0, ym, BRC.pier, null, NOW); gBox(g, r.x, r.z, r.ux, r.uz, r.hl, r.hw, ym, r.y1, BRC.pier, null, NOW); }
+      else gBox(g, r.x, r.z, r.ux, r.uz, r.hl, r.hw, r.y0, r.y1, BRC.pier, null, NOW);
+    }
+    if (A && A.k === 1) {
+      // the arch rib: a box girder curving from rock to rock
+      const n = Math.ceil((A.sB - A.sA) / 6), R = [];
+      for (let k = 0; k <= n; k++) {
+        const s = A.sA + ((A.sB - A.sA) * k) / n; brAt(q, s, _bo);
+        const y = A.y(s), dy = (A.y(s + 0.5) - A.y(s - 0.5)) / 1, nl = Math.hypot(dy, 1);
+        R.push({ x: _bo[0], z: _bo[1], nx: -_bo[3], nz: _bo[2], y, nu: [(-dy * _bo[2]) / nl, 1 / nl, (-dy * _bo[3]) / nl] });
+      }
+      const wr = A.wr / 2, MR = (o, dy) => R.map((c) => [c.x + c.nx * o, c.y + dy, c.z + c.nz * o]);
+      bStrip(g, MR(wr, 0), MR(-wr, 0), R.map((c) => c.nu), BRC.conc);
+      bStrip(g, MR(wr, -A.d), MR(-wr, -A.d), R.map((c) => [-c.nu[0], -c.nu[1], -c.nu[2]]), BRC.dark);
+      bStrip(g, MR(wr, -A.d), MR(wr, 0), R.map((c) => [c.nx, 0, c.nz]), BRC.conc);
+      bStrip(g, MR(-wr, -A.d), MR(-wr, 0), R.map((c) => [-c.nx, 0, -c.nz]), BRC.conc);
+    }
+    // street lamps on town bridges
+    if (lamps && !q.rail && urbAt((sec[ns >> 1].x - X0) / CELL - 0.5, (sec[ns >> 1].z - Z0) / CELL - 0.5) >= 0.16) {
+      const sod = hsh21(Math.floor(sec[0].x / 1500) + 3.7, Math.floor(sec[0].z / 1500) + 3.7) < 0.55 ? 1 : 0;
+      let side = 1;
+      for (let s = 12; s < L - 6; s += 30) { brAt(q, s, _bo); const o = (hw - 0.2) * side; lamps.push(_bo[0] - _bo[3] * o, P.yAt(s) + 6.5, _bo[1] + _bo[2] * o, sod); side = -side; }
+    }
+  }
+  function brLampMesh(Lp) {
+    const n = Lp.length / 4; if (!n) return null;
+    const g = new THREE.BufferGeometry(), pos = new Float32Array(n * 3), col = new Float32Array(n * 3), gp = new Float32Array(n * 4);
+    for (let k = 0; k < n; k++) {
+      pos[k * 3] = Lp[k * 4]; pos[k * 3 + 1] = Lp[k * 4 + 1]; pos[k * 3 + 2] = Lp[k * 4 + 2];
+      if (Lp[k * 4 + 3]) { col[k * 3] = 1; col[k * 3 + 1] = 0.62; col[k * 3 + 2] = 0.26; } else { col[k * 3] = 0.95; col[k * 3 + 1] = 0.92; col[k * 3 + 2] = 0.85; }
+      gp[k * 4] = 4.5; gp[k * 4 + 1] = 8;
+    }
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('gp', new THREE.BufferAttribute(gp, 4));
+    g.computeBoundingSphere(); g.boundingSphere.radius += 80;
+    const m = new THREE.Points(g, glowMat); m.renderOrder = 4; m.matrixAutoUpdate = false; scene.add(m);
+    return m;
+  }
+  // long high viaducts and the hand-modelled arches are always there; the rest are built tile by tile around the camera
+  const brFar = [];
+  let brFarMesh = null, brFarL = null;
+  if (MSD) {
+    for (const list of MST.values()) for (const q of list) if (q.fl || q.L >= 450) { const P = brProf(q); if (q.fl || P.hmax >= 22) { q.far = true; brFar.push(q); } }
+    const g = GB(), Lp = [];
+    for (const q of brFar) brGeo(g, q, Lp);
+    brFarMesh = zgMeshOf(g); brFarL = brLampMesh(Lp);
+  }
+  const brSetupMs = performance.now() - brT0;
+  const BR_R = isTouch ? 7000 : 10000, BR_MS = isTouch ? 3 : 5, brTiles = new Map();
+  let brJob = null;
+  function* brGen(list) {
+    const g = GB(), Lp = []; let t0 = performance.now();
+    for (const q of list) { if (q.far) continue; brGeo(g, q, Lp); if (performance.now() - t0 > BR_MS) { yield; t0 = performance.now(); } }
+    return [g, Lp];
+  }
+  function brDrop(T) {
+    if (T.mesh) { scene.remove(T.mesh); T.mesh.geometry.dispose(); T.mesh = null; }
+    if (T.lamps) { scene.remove(T.lamps); T.lamps.geometry.dispose(); T.lamps = null; }
+  }
+  function updateBridges(cp) {
+    if (!MSD) return;
+    const on = TOD.night > 0.005, TS2 = MSD.TS;
+    if (brFarL) brFarL.visible = on;
+    for (const [k, T] of brTiles) {
+      if (T.lamps) T.lamps.visible = on;
+      if (!T.busy && Math.hypot(T.cx - cp.x, T.cz - cp.z) > BR_R + TS2) { brDrop(T); brTiles.delete(k); }
+    }
+    if (brJob) {
+      const r = brJob.it.next();
+      if (r.done) { const T = brJob.T; brJob = null; T.busy = false; T.mesh = zgMeshOf(r.value[0]); T.lamps = brLampMesh(r.value[1]); if (T.lamps) T.lamps.visible = on; }
+      return;
+    }
+    const i0 = Math.max(0, Math.floor((cp.x - BR_R - MSD.x0) / TS2)), i1 = Math.min(MSD.NX - 1, Math.floor((cp.x + BR_R - MSD.x0) / TS2));
+    const j0 = Math.max(0, Math.floor((cp.z - BR_R - MSD.z0) / TS2)), j1 = Math.min(MSD.NZ - 1, Math.floor((cp.z + BR_R - MSD.z0) / TS2));
+    let best = null, bd = 1e18;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const key = j * MSD.NX + i;
+      if (!MST.has(key) || brTiles.has(key)) continue;
+      const cx = MSD.x0 + (i + 0.5) * TS2, cz = MSD.z0 + (j + 0.5) * TS2, d = Math.hypot(cx - cp.x, cz - cp.z);
+      if (d < BR_R + TS2 * 0.71 && d < bd) { bd = d; best = [key, cx, cz]; }
+    }
+    if (best) { const T = { cx: best[1], cz: best[2], busy: true, mesh: null, lamps: null }; brTiles.set(best[0], T); brJob = { T, it: brGen(MST.get(best[0])) }; }
+  }
+  // ---- collisions: deck and parapets, stone walls, piers, arch rib; under the deck and through the arches is free
+  let obBr = [];
+  function brCollect(p) {
+    obBr = [];
+    if (!MSD) return;
+    const TS2 = MSD.TS, r = 300, m = 2000;
+    const i0 = Math.max(0, Math.floor((p.x - r - m - MSD.x0) / TS2)), i1 = Math.min(MSD.NX - 1, Math.floor((p.x + r + m - MSD.x0) / TS2));
+    const j0 = Math.max(0, Math.floor((p.z - r - m - MSD.z0) / TS2)), j1 = Math.min(MSD.NZ - 1, Math.floor((p.z + r + m - MSD.z0) / TS2));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const list = MST.get(j * MSD.NX + i); if (!list) continue;
+      for (const q of list) if (p.x > q.x0 - r && p.x < q.x1 + r && p.z > q.z0 - r && p.z < q.z1 + r && p.y < brProf(q).ymax + 80) obBr.push(q);
+    }
+  }
+  function brHit(q, x, y, z) {
+    const P = q.P, hw = q.w / 2 + 0.4, A = P.arch;
+    if (x < q.x0 - 30 || x > q.x1 + 30 || z < q.z0 - 30 || z > q.z1 + 30 || y > P.ymax + 3) return null;
+    for (let v = 0; v + 1 < q.xs.length; v++) {
+      const ax = q.xs[v], az = q.zs[v], dx = q.xs[v + 1] - ax, dz = q.zs[v + 1] - az, l2 = dx * dx + dz * dz;
+      if (l2 < 1e-6) continue;
+      const t = ((x - ax) * dx + (z - az) * dz) / l2;
+      if (t < -0.02 || t > 1.02) continue;
+      const l = Math.sqrt(l2), c = (-(x - ax) * dz + (z - az) * dx) / l;
+      if (Math.abs(c) > hw) continue;
+      const s = q.S[v] + clamp(t, 0, 1) * l, yt = P.yAt(s), yb = P.bot ? P.bot(s) : yt - P.th;
+      if (y > yb - 0.3 && y < yt + 1.5) return P.msg;
+      if (A && A.k === 1 && s > A.sA && s < A.sB && Math.abs(c) < A.wr / 2 + 0.4) { const ya = A.y(s); if (y < ya + 0.4 && y > ya - A.d - 0.4) return P.msg; }
+    }
+    for (const r of P.piers) {
+      const dx = x - r.x, dz = z - r.z, a = dx * r.ux + dz * r.uz, c = -dx * r.uz + dz * r.ux;
+      if (Math.abs(a) < r.hl * 1.25 + 0.5 && Math.abs(c) < r.hw * 1.1 + 0.5 && y > r.y0 && y < r.y1 + 0.5) return P.msgP;
+    }
+    return null;
+  }
+
+  // ---------------------------------------------------------------- landmarks made by hand: Bled island and castle, Ljubljana castle
+  // (the Šoštanj chimney is added to the tall structures, Piran's church and campanile come with the map data)
+  {
+    const W1 = C3(0xf4f0e7), W2 = C3(0xebe2cf), ST = C3(0xd8ccb4), ST2 = C3(0xc5b89e), RF1 = C3(0xa4432f), RF2 = C3(0x8e4a36), RF3 = C3(0x9b5a3c);
+    const SPG = C3(0x4f5457), GRN = C3(0x4d7838), GRN2 = C3(0x3c6330), ROCK = C3(0x8c877a), PAVE = C3(0xbbb5a6), STEP = C3(0xd6d1c6), TRC = [C3(0x2f5a2a), C3(0x3f6d2f), C3(0x4b7a35), C3(0x2a4f2a)];
+    const mk = (x, z, th, R, occ) => { const L = { x, z, th, ux: Math.cos(th), uz: Math.sin(th), R, occ, g: GB(), boxes: [] }; LMG.push(L); return L; };
+    const at = (L, a, c) => [L.x + L.ux * a - L.uz * c, L.z + L.uz * a + L.ux * c];
+    // box in the landmark's frame (a along, c across), turned by dth; with msg it also stops the aircraft
+    const box = (L, a, c, dth, hl, hw, y0, y1, col, top, wb, msg) => {
+      const [x, z] = at(L, a, c), th = L.th + dth, ux = Math.cos(th), uz = Math.sin(th);
+      gBox(L.g, x, z, ux, uz, hl, hw, y0, y1, col, top, wb);
+      if (msg) L.boxes.push({ x, z, ux, uz, hl, hw, y0, y1, msg });
+      return [x, z, ux, uz];
+    };
+    const roof = (L, a, c, dth, hl, hw, y, rh, col, wall) => { const [x, z] = at(L, a, c), th = L.th + dth; gGable(L.g, x, z, Math.cos(th), Math.sin(th), hl, hw, y, rh, col, wall); };
+    const tree = (g, x, y, z, s, k) => {
+      const c = TRC[k % TRC.length];
+      if (k % 3 === 0) gCyl(g, x, z, 2.4 * s, 0.25, y - 1, y + 11 * s, c, 7, null, false);
+      else { gCyl(g, x, z, 0.9 * s, 3.8 * s, y + 1.5 * s, y + 5.5 * s, c, 7, null, false); gCyl(g, x, z, 3.8 * s, 0.6 * s, y + 5.5 * s, y + 10 * s, c, 7, null, false); }
+    };
+    // Bled island: the church of the Assumption with its free-standing 52 m bell tower, the provost's house and the 99 steps
+    {
+      const ch = [-68429.5, -18161.4], th = -0.284, lv = 475.4;
+      const L = mk(ch[0] - Math.sin(th) * 4, ch[1] + Math.cos(th) * 4, th, 110, 0), g = L.g;
+      const RG = [[62, 45, lv - 2.5], [58, 41, lv + 1.2], [50, 34, lv + 6.5], [41, 27, lv + 11.8], [35, 22, lv + 14.2]], NA = 40;
+      const rp = RG.map(([a, b, y]) => {
+        const xs = [], zs = [];
+        for (let k = 0; k < NA; k++) { const an = (k / NA) * Math.PI * 2, f = 1 + 0.07 * Math.sin(an * 3 + 1.3) + 0.05 * Math.sin(an * 5 + 0.4), [x, z] = at(L, Math.cos(an) * a * f, Math.sin(an) * b * f); xs.push(x); zs.push(z); }
+        return { xs, zs, y };
+      });
+      for (let r = 0; r + 1 < rp.length; r++) for (let k = 0; k < NA; k++) {
+        const k2 = (k + 1) % NA, A = rp[r], B = rp[r + 1];
+        gPoly(g, [[A.xs[k], A.y, A.zs[k]], [A.xs[k2], A.y, A.zs[k2]], [B.xs[k2], B.y, B.zs[k2]], [B.xs[k], B.y, B.zs[k]]], r === 0 ? ROCK : r === 3 ? GRN2 : GRN, L.x, lv + 3, L.z);
+      }
+      gCap(g, rp[4].xs, rp[4].zs, rp[4].y, PAVE);
+      const top = lv + 14.2, wbF = FLOOD - top;
+      L.boxes.push({ x: L.x, z: L.z, ux: L.ux, uz: L.uz, hl: 40, hw: 25, y0: lv - 3, y1: top, msg: 'Zadel si Blejski otok.' });
+      L.boxes.push({ x: L.x, z: L.z, ux: L.ux, uz: L.uz, hl: 56, hw: 39, y0: lv - 3, y1: lv + 5, msg: 'Zadel si Blejski otok.' });
+      // trees on the slopes, none on the steps
+      const rnd = rng(4711);
+      for (let k = 0; k < 46; k++) {
+        const an = rnd() * Math.PI * 2; if (Math.abs(an - Math.PI / 2) < 0.32) continue;
+        const t = rnd(), [x, z] = at(L, Math.cos(an) * (52 - 11 * t), Math.sin(an) * (35 - 8 * t));
+        tree(g, x, lv + 6 + 5.5 * t, z, 0.75 + rnd() * 0.45, k);
+      }
+      // church (its centre is 4 m north of the island's), presbytery to the east, the tower apart on the south side
+      const cA = 0, cC = -4, msgC = 'Zadel si cerkev na Blejskem otoku.';
+      box(L, cA - 2, cC, 0, 10.5, 5.8, top - 2, top + 10.5, W1, null, wbF, msgC); roof(L, cA - 2, cC, 0, 11.1, 6.4, top + 10.5, 5.4, RF1, W1);
+      box(L, cA + 12, cC, 0, 3.6, 4.4, top - 2, top + 8.8, W1, null, wbF, msgC); roof(L, cA + 12, cC, 0, 4.1, 4.9, top + 8.8, 4, RF1, W1);
+      box(L, cA - 1, cC - 8.2, 0, 3.4, 2.4, top - 2, top + 6.5, W2, null, wbF, msgC); roof(L, cA - 1, cC - 8.2, 0, 3.8, 2.8, top + 6.5, 2.4, RF1, W2);
+      const [tx, tz, tux, tuz] = box(L, cA + 1.9, cC + 14.4, 0, 3.4, 3.2, top - 2, top + 36.5, W1, null, wbF, 'Zadel si zvonik na Blejskem otoku.');
+      gBox(g, tx, tz, tux, tuz, 3.75, 3.55, top + 36.5, top + 37.6, W2, null, wbF);
+      gSpire(g, tx, tz, tux, tuz, 3.5, top + 37.6, 14.4, SPG);
+      L.boxes.push({ x: tx, z: tz, ux: tux, uz: tuz, hl: 2, hw: 2, y0: top + 37, y1: top + 50, msg: 'Zadel si zvonik na Blejskem otoku.' });
+      // provost's house at the west end, a small house by the landing
+      box(L, -25, -2, 0.06, 9.5, 5.2, top - 4, top + 8, W2, null, wbF, 'Zadel si proštijo na Blejskem otoku.'); roof(L, -25, -2, 0.06, 10, 5.7, top + 8, 4.4, RF2, W2);
+      box(L, 18, 30, 0.2, 4, 3, lv - 0.5, lv + 4.5, W2, null, NOW, 'Zadel si hišo na Blejskem otoku.'); roof(L, 18, 30, 0.2, 4.4, 3.4, lv + 4.5, 2.6, RF3, W2);
+      // the 99 steps up from the landing on the south side
+      const P = (a, c, y) => { const [x, z] = at(L, a, c); return [x, y, z]; };
+      gPoly(g, [P(-9, 45.5, lv + 0.5), P(-3, 45.5, lv + 0.5), P(-3, 21.5, top + 0.15), P(-9, 21.5, top + 0.15)], STEP, L.x, lv - 20, L.z);
+      box(L, -6, 49, 0, 7, 3.2, lv - 1.2, lv + 0.45, PAVE, PAVE, NOW, null);
+    }
+    // Bled castle on its cliff above the lake: walls round two courtyards, the palace, chapel and keep
+    {
+      const lm = D.landmarks.find((q) => q.k === 'castle');
+      if (lm) {
+        const L = mk(lm.x, lm.z, 0.4, 80, 58), g0 = leafH(lm.x, lm.z), msg = 'Zadel si Blejski grad.';
+        const base = (a, c) => { const [x, z] = at(L, a, c); return Math.min(g0, leafH(x, z)) - 6; };
+        const WP = [[-44, -9], [-30, -19], [0, -21], [28, -17], [44, -6], [38, 12], [10, 17], [-22, 15], [-42, 5]];
+        for (let k = 0; k < WP.length; k++) {
+          const [a0, c0] = WP[k], [a1, c1] = WP[(k + 1) % WP.length], am = (a0 + a1) / 2, cm = (c0 + c1) / 2, len = Math.hypot(a1 - a0, c1 - c0), b = base(am, cm);
+          box(L, am, cm, Math.atan2(c1 - c0, a1 - a0), len / 2 + 0.9, 0.9, b, g0 + 6.5, ST, ST2, FLOOD - b, 'Zadel si obzidje Blejskega gradu.');
+        }
+        const part = (a, c, hl, hw, h, rh, col, rc) => { const b = base(a, c); box(L, a, c, 0, hl, hw, b, g0 + h, col, rh ? null : ST2, FLOOD - b, msg); if (rh) roof(L, a, c, 0, hl + 0.5, hw + 0.5, g0 + h, rh, rc, col); };
+        part(-2, 9, 17, 5.5, 13, 5, W2, RF1);
+        part(-30, 3, 9, 7.5, 11, 4.5, W2, RF1);
+        part(24, 7, 7, 4.5, 10, 4, W1, RF1);
+        part(30, -9, 11, 4.5, 8, 3.6, W2, RF3);
+        part(-35, -10, 4.6, 4.6, 22, 0, ST, null);
+        const [kx, kz] = at(L, -35, -10); gSpire(L.g, kx, kz, L.ux, L.uz, 5.4, g0 + 22, 6.5, RF2);
+        const b2 = base(19, 3); box(L, 19, 3, 0, 1.4, 1.4, b2, g0 + 17, W1, null, FLOOD - b2, msg);
+        const [cx, cz] = at(L, 19, 3); gSpire(L.g, cx, cz, L.ux, L.uz, 1.7, g0 + 17, 5, SPG);
+      }
+    }
+    // Ljubljana castle: wings round the courtyard, the outlook tower with the flag, the pentagonal and the round tower
+    {
+      const lm = D.landmarks.find((q) => q.k === 'ljcastle');
+      if (lm) {
+        const L = mk(lm.x, lm.z, -0.35, 110, 80), g0 = leafH(lm.x, lm.z), msg = 'Zadel si Ljubljanski grad.';
+        const base = (a, c) => { const [x, z] = at(L, a, c); return Math.min(g0, leafH(x, z)) - 7; };
+        const HP = [[-62, -5], [-42, -25], [34, -26], [62, -4], [40, 24], [-40, 23]];
+        for (let k = 0; k < HP.length; k++) {
+          const [a0, c0] = HP[k], [a1, c1] = HP[(k + 1) % HP.length], len = Math.hypot(a1 - a0, c1 - c0), da = (a1 - a0) / len, dc = (c1 - c0) / len;
+          let pa = -dc, pc = da; const am = (a0 + a1) / 2, cm = (c0 + c1) / 2; if (pa * -am + pc * -cm < 0) { pa = -pa; pc = -pc; }
+          const wa = am + pa * 5.5, wc = cm + pc * 5.5, b = base(wa, wc), h = k % 2 ? 12 : 14.5, dth = Math.atan2(dc, da);
+          box(L, wa, wc, dth, len / 2 - 3, 5.5, b, g0 + h, W2, null, FLOOD - b, msg); roof(L, wa, wc, dth, len / 2 - 2.6, 6, g0 + h, 4.4, RF2, W2);
+        }
+        const inner = HP.map(([a, c]) => at(L, a * 0.78, c * 0.6));
+        gCap(L.g, inner.map((p) => p[0]), inner.map((p) => p[1]), g0 + 0.4, PAVE);
+        // outlook tower at the west end, flag on top
+        const bt = base(-62, -5);
+        const [ox, oz, oux, ouz] = box(L, -62, -5, 0, 4.4, 4.4, bt, g0 + 29, ST, null, FLOOD - bt, 'Zadel si razgledni stolp Ljubljanskega gradu.');
+        gBox(L.g, ox, oz, oux, ouz, 5.1, 5.1, g0 + 29, g0 + 31, ST2, ST2, FLOOD - bt);
+        gBox(L.g, ox, oz, 1, 0, 0.09, 0.09, g0 + 31, g0 + 38, C3(0xdddddd), C3(0xdddddd), NOW);
+        const FLC = [C3(0xffffff), C3(0x1d50a6), C3(0xd4202b)];
+        for (let s = 0; s < 3; s++) {
+          const y1 = g0 + 37.8 - s * 0.7, y0 = y1 - 0.7, Q = [[ox, y0, oz], [ox + 3.2 * oux, y0, oz + 3.2 * ouz], [ox + 3.2 * oux, y1, oz + 3.2 * ouz], [ox, y1, oz]];
+          gPoly(L.g, Q, FLC[s], ox - ouz, y0, oz + oux); gPoly(L.g, Q, FLC[s], ox + ouz, y0, oz - oux);
+        }
+        // pentagonal tower at the east end, round tower on the south side
+        const [px, pz] = at(L, 62, -4), pb = base(62, -4), pxs = [], pzs = [];
+        for (let k = 0; k < 5; k++) { const an = L.th + (k / 5) * Math.PI * 2; pxs.push(px + Math.cos(an) * 6.5); pzs.push(pz + Math.sin(an) * 6.5); }
+        gWalls(L.g, pxs, pzs, pb, g0 + 19, ST, FLOOD - pb); gCap(L.g, pxs, pzs, g0 + 19, ST2);
+        L.boxes.push({ x: px, z: pz, ux: L.ux, uz: L.uz, hl: 6.5, hw: 6.5, y0: pb, y1: g0 + 19, msg });
+        const [rx, rz] = at(L, 34, -26), rb = base(34, -26);
+        gCyl(L.g, rx, rz, 5.5, 5.5, rb, g0 + 17, ST, 14, ST2, false);
+        L.boxes.push({ x: rx, z: rz, ux: 1, uz: 0, hl: 5.5, hw: 5.5, y0: rb, y1: g0 + 17, msg });
+        // St George's chapel by the outlook tower
+        const cb = base(-44, 6); box(L, -44, 6, 0.1, 6, 4.5, cb, g0 + 9, W1, null, FLOOD - cb, msg); roof(L, -44, 6, 0.1, 6.4, 4.9, g0 + 9, 3.6, RF1, W1);
+      }
+    }
+    for (const L of LMG) { const m = zgMeshOf(L.g); L.g = null; if (m) LMK.push(m); }
+  }
+  // no trees or generated houses on the castles (a clearing of radius occ)
+  function lmOcc(x, z) {
+    for (const L of LMG) if (L.occ && Math.abs(x - L.x) < L.occ && Math.abs(z - L.z) < L.occ && Math.hypot(x - L.x, z - L.z) < L.occ) return true;
+    return false;
+  }
+  // collisions with the landmarks
+  function lmHit(x, y, z) {
+    for (const L of LMG) {
+      if (Math.abs(x - L.x) > L.R || Math.abs(z - L.z) > L.R) continue;
+      for (const r of L.boxes) {
+        if (y < r.y0 || y > r.y1 + 0.4) continue;
+        const dx = x - r.x, dz = z - r.z, a = dx * r.ux + dz * r.uz, c = -dx * r.uz + dz * r.ux;
+        if (Math.abs(a) < r.hl + 0.4 && Math.abs(c) < r.hw + 0.4) return r.msg;
+      }
+    }
+    return null;
+  }
+
+  await tick('Pripravljam promet …', 0.91);
+
+  // ---------------------------------------------------------------- life on the ground and on the water
+  // cars and lorries on the motorways and main roads, trains on the railways (over the bridges, into the tunnels and out again),
+  // ferries on their real routes (OpenStreetMap), ships at anchor off Trieste, Koper, Rijeka and Venice,
+  // sailing and motor boats along the coast, rowing boats on the lakes and pletnas on the lake of Bled
+  let updateLife = () => {}, lifeHit = () => null, lifeN = () => 0, LIFE = null;
+  {
+    const LAD = await ladjeP; ladjeP = null;
+    const V = (x, y, z) => new THREE.Vector3(x, y, z), LC = (h) => new THREE.Color(h);
+    const lifeMat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    function lifeGeo(build) {
+      const g = GB(); build(g);
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(g.p, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(g.n, 3));
+      geo.setAttribute('color', new THREE.Float32BufferAttribute(g.c, 3)); geo.setIndex(g.i);
+      return geo;
+    }
+    // a hull: pointed bow at +x, square stern; from y0 to y1, length L, beam B
+    function hull(g, L, B, y0, y1, col, deck) {
+      const xs = [-L / 2, L / 2 - B * 0.9, L / 2, L / 2 - B * 0.9, -L / 2], zs = [-B / 2, -B / 2, 0, B / 2, B / 2];
+      gWalls(g, xs, zs, y0, y1, col, NOW); if (deck) gCap(g, xs, zs, y1, deck);
+    }
+    const WH = LC(0xffffff), GLS = LC(0x2c333c), DK = LC(0x26282b);
+    // models: front at +x; white parts take the colour of each vehicle
+    const MODELS = {
+      car: [700, (g) => { gBox(g, 0, 0, 1, 0, 2.2, 0.88, 0.18, 0.86, WH, WH, NOW); gBox(g, -0.25, 0, 1, 0, 1.25, 0.8, 0.86, 1.42, GLS, WH, NOW); gBox(g, 0, 0, 1, 0, 1.9, 0.82, 0, 0.18, DK, null, NOW); }],
+      truck: [160, (g) => { gBox(g, 5.0, 0, 1, 0, 1.0, 1.24, 0.45, 3.0, WH, WH, NOW); gBox(g, 5.55, 0, 1, 0, 0.47, 1.25, 1.7, 2.6, GLS, null, NOW); gBox(g, -0.9, 0, 1, 0, 4.9, 1.27, 0.95, 3.95, LC(0xe8e8e8), LC(0xe8e8e8), NOW); gBox(g, 0.8, 0, 1, 0, 6, 1.1, 0, 0.95, DK, null, NOW); }],
+      bus: [50, (g) => { gBox(g, 0, 0, 1, 0, 6, 1.26, 0.35, 3.15, WH, WH, NOW); gBox(g, 0.3, 0, 1, 0, 5.5, 1.28, 1.55, 2.6, GLS, null, NOW); gBox(g, 0, 0, 1, 0, 5.6, 1.1, 0, 0.35, DK, null, NOW); }],
+      loco: [16, (g) => { gBox(g, 0, 0, 1, 0, 9.4, 1.5, 0.6, 4.1, WH, LC(0x8a8f94), NOW); gBox(g, 8.6, 0, 1, 0, 0.8, 1.52, 2.4, 3.4, GLS, null, NOW); gBox(g, 0, 0, 1, 0, 8.5, 1.2, 0, 0.6, DK, null, NOW); }],
+      coach: [90, (g) => { gBox(g, 0, 0, 1, 0, 12.8, 1.45, 0.6, 4.0, WH, LC(0x9a9fa4), NOW); gBox(g, 0, 0, 1, 0, 12.0, 1.47, 2.2, 3.1, GLS, null, NOW); gBox(g, 0, 0, 1, 0, 12, 1.2, 0, 0.6, DK, null, NOW); }],
+      wagon: [120, (g) => { gBox(g, 0, 0, 1, 0, 7.5, 1.45, 0.6, 3.4, WH, WH, NOW); gBox(g, 0, 0, 1, 0, 7, 1.2, 0, 0.6, DK, null, NOW); }],
+      ferry: [150, (g) => {
+        hull(g, 80, 17, -1.5, 3.5, WH, LC(0x8d9196)); gBox(g, -6, 0, 1, 0, 26, 7.5, 3.5, 11, WH, WH, NOW); gBox(g, -6, 0, 1, 0, 25.5, 7.6, 6.2, 7.6, GLS, null, NOW);
+        gBox(g, 10, 0, 1, 0, 5, 6.5, 11, 14.5, WH, WH, NOW); gBox(g, 14.6, 0, 1, 0, 0.5, 6.6, 12.3, 13.8, GLS, null, NOW); gCyl(g, -20, 0, 2, 1.8, 11, 17.5, LC(0xd2232a), 10, DK, false);
+      }],
+      bus2: [150, (g) => { hull(g, 24, 5.4, -0.8, 1.6, WH, LC(0x9a9a9a)); gBox(g, -1, 0, 1, 0, 8.5, 2.5, 1.6, 4.0, WH, WH, NOW); gBox(g, -1, 0, 1, 0, 8.3, 2.55, 2.4, 3.5, GLS, null, NOW); }],
+      cargoA: [24, (g) => {
+        hull(g, 190, 30, -2, 11, LC(0x22416e), LC(0x7a2d23)); gBox(g, -80, 0, 1, 0, 8, 14, 11, 30, WH, WH, NOW); gBox(g, -80, 0, 1, 0, 7.5, 14.2, 25, 27.5, GLS, null, NOW); gCyl(g, -88, 0, 2.5, 2.3, 30, 35, DK, 8, DK, false);
+        const CC = [0xc0392b, 0x2e86c1, 0xd4ac0d, 0x239b56, 0x7d3c98, 0xe67e22, 0x5d6d7e, 0xa04000].map(LC); let k = 0;
+        for (let x = -62; x < 72; x += 13.5) for (let row = 0; row < 2; row++) { const h = 2.6 * (2 + ((k * 7) % 3)); gBox(g, x, (row - 0.5) * 13, 1, 0, 6.3, 6.2, 11, 11 + h, CC[k % 8], CC[(k + 3) % 8], NOW); k++; }
+      }],
+      cargoB: [24, (g) => {
+        hull(g, 180, 30, -2, 12, LC(0x7a2c1f), LC(0x8a8070)); gBox(g, -76, 0, 1, 0, 8, 13, 12, 29, WH, WH, NOW); gBox(g, -76, 0, 1, 0, 7.5, 13.2, 24, 26.5, GLS, null, NOW); gCyl(g, -84, 0, 2.5, 2.3, 29, 34, LC(0x1c1c1c), 8, DK, false);
+        for (let x = -55; x < 70; x += 25) { gBox(g, x, 0, 1, 0, 9, 11, 12, 13.2, LC(0x5f5a52), LC(0x6a645b), NOW); gBox(g, x + 12, 0, 1, 0, 0.6, 0.6, 13, 24, LC(0xd4ac0d), null, NOW); }
+      }],
+      cargoC: [24, (g) => {
+        hull(g, 175, 28, -2, 10, LC(0x1d1f22), LC(0x7a3326)); gBox(g, -74, 0, 1, 0, 7, 12, 10, 26, WH, WH, NOW); gBox(g, -74, 0, 1, 0, 6.5, 12.2, 21.5, 24, GLS, null, NOW); gCyl(g, -81, 0, 2.3, 2.1, 26, 31, LC(0xd2232a), 8, DK, false);
+        for (let x = -60; x < 70; x += 4) gBox(g, x, 0, 1, 0, 1.6, 0.5, 10, 11.4, LC(0x9a9a9a), null, NOW);
+      }],
+      boat: [160, (g) => { hull(g, 8, 2.6, -0.4, 0.9, WH, LC(0xd8d2c4)); gBox(g, -0.3, 0, 1, 0, 1.4, 0.95, 0.9, 2.0, WH, WH, NOW); gBox(g, 0.3, 0, 1, 0, 0.75, 0.97, 1.3, 1.8, GLS, null, NOW); }],
+      sail: [160, (g) => {
+        hull(g, 10, 3.2, -0.5, 0.9, WH, LC(0xc9a978)); gBox(g, 0.8, 0, 1, 0, 0.09, 0.09, 0.9, 14.5, LC(0xcfd3d6), null, NOW);
+        const sl = [[0.9, 1.6, 0], [0.9, 14.2, 0], [-3.6, 1.6, 0]], jb = [[1.0, 13.5, 0], [4.7, 1.2, 0], [1.0, 1.4, 0]], SC = LC(0xf8f6f0);
+        for (const s of [1, -1]) { gPoly(g, sl, SC, 0, 6, s); gPoly(g, jb, SC, 2, 6, s); }
+      }],
+      row: [80, (g) => { hull(g, 4.2, 1.4, -0.25, 0.45, WH, LC(0x6b4a2e)); }],
+      pletna: [24, (g) => { hull(g, 7.5, 2.0, -0.3, 0.7, LC(0x6e4b2a), LC(0x8a6440)); for (const x of [-1.6, 1.4]) for (const z of [-0.85, 0.85]) gBox(g, x, z, 1, 0, 0.05, 0.05, 0.7, 2.3, LC(0x5a3d22), null, NOW); gBox(g, -0.1, 0, 1, 0, 1.75, 1.0, 2.3, 2.45, LC(0xf3efe6), LC(0xc0392b), NOW); }],
+    };
+    const LIM = {};
+    for (const k in MODELS) {
+      const [n, build] = MODELS[k], m = new THREE.InstancedMesh(lifeGeo(build), lifeMat, n);
+      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.count = 0; m.frustumCulled = false; m.visible = false; scene.add(m);
+      m.setColorAt(0, WH); m.instanceColor.setUsage(THREE.DynamicDrawUsage);
+      LIM[k] = { m, n, i: 0 };
+    }
+    const _q = new THREE.Quaternion(), _p = V(0, 0, 0), _s = V(1, 1, 1), _m = new THREE.Matrix4(), _y = V(0, 1, 0);
+    // one instance of model k at x, y, z, facing (ux, uz), in colour col (white if none)
+    function lPut(k, x, y, z, ux, uz, col) {
+      const M = LIM[k]; if (M.i >= M.n) return;
+      _q.setFromAxisAngle(_y, Math.atan2(-uz, ux)); _p.set(x, y, z); _m.compose(_p, _q, _s);
+      M.m.setMatrixAt(M.i, _m); M.m.setColorAt(M.i, col || WH); M.i++;
+    }
+    // lights at night (steady glow points): head and tail lights, lit carriages, ships' lights
+    const LLN = 3000, llPos = new Float32Array(LLN * 3), llCol = new Float32Array(LLN * 3), llGp = new Float32Array(LLN * 4), llGeo = new THREE.BufferGeometry();
+    llGeo.setAttribute('position', new THREE.BufferAttribute(llPos, 3).setUsage(THREE.DynamicDrawUsage)); llGeo.setAttribute('color', new THREE.BufferAttribute(llCol, 3).setUsage(THREE.DynamicDrawUsage)); llGeo.setAttribute('gp', new THREE.BufferAttribute(llGp, 4).setUsage(THREE.DynamicDrawUsage));
+    const llPts = new THREE.Points(llGeo, glowMat); llPts.frustumCulled = false; llPts.renderOrder = 4; llPts.visible = false; scene.add(llPts);
+    let llN = 0;
+    function lLight(x, y, z, r, g, b, size) {
+      if (llN >= LLN) return;
+      const k = llN++; llPos[k * 3] = x; llPos[k * 3 + 1] = y; llPos[k * 3 + 2] = z; llCol[k * 3] = r; llCol[k * 3 + 1] = g; llCol[k * 3 + 2] = b; llGp[k * 4] = size; llGp[k * 4 + 1] = 9;
+    }
+    // obstacles for the collision test: trains and ships near the aircraft, made again every frame
+    let lifeOb = [];
+
+    // ---- the network for cars and trains: main roads and railways round the camera, joined end to end (also across the bridges)
+    // classes: 0 motorway 1 trunk 2 primary 3 secondary 4 tertiary 15 link 13 rail 14 narrow gauge
+    const CAR_DEN = { 0: 1 / 62, 1: 1 / 120, 2: 1 / 240, 3: 1 / 420, 4: 1 / 800, 15: 1 / 320 }, CAR_V = { 0: 33, 1: 25, 2: 20, 3: 17, 4: 14, 15: 16 }, CAR_OFF = { 0: 1.8, 1: 2.0, 2: 1.9, 3: 1.7, 4: 1.5, 15: 1.2 };
+    const WANT = (c) => CAR_DEN[c] !== undefined || c === 13 || c === 14;
+    const CAR_R = isTouch ? 2600 : 3600, CAR_MAX = isTouch ? 340 : 690, TRN_R = isTouch ? 4500 : 6000, TRN_MAX = isTouch ? 4 : 6, NET_R = Math.max(CAR_R, TRN_R) + 800;
+    const LN = { edges: [], node: new Map(), byId: new Map(), cx: 1e9, cz: 1e9, ver: 0, deadCar: [], deadRail: [] };
+    function lEdge(id, p, cl, br) {
+      const n = p.length / 2, S = new Float32Array(n);
+      let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
+      for (let k = 0; k < n; k++) {
+        const x = p[k * 2], z = p[k * 2 + 1]; if (k) S[k] = S[k - 1] + Math.hypot(x - p[k * 2 - 2], z - p[k * 2 - 1]);
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z;
+      }
+      return { id, p, S, L: S[n - 1], cl, rail: cl === 13 || cl === 14, br, h: null, hs: 0, ow: 0, x0, z0, x1, z1 };
+    }
+    const nKey = (x, z) => Math.round(x / 6) * 100003 + Math.round(z / 6);
+    const endXZ = (e, end) => { const n = e.p.length / 2; return end ? [e.p[n * 2 - 2], e.p[n * 2 - 1]] : [e.p[0], e.p[1]]; };
+    // the chains of one road tile, only the classes wanted, without keeping the tile in the road cache
+    function rdWanted(i, j, out) {
+      const k = j * RDS.NX + i, r = RDS.raw; let p = RDS.base + RDS.offs[k];
+      const rv = () => { let v = 0, s = 0, b; do { b = r[p++]; v |= (b & 127) << s; s += 7; } while (b >= 128); return v; };
+      const ox = RDS.x0 + i * RDS.TS, oz = RDS.z0 + j * RDS.TS, q = RDS.q, ng = rv();
+      let idx = 0;
+      for (let g = 0; g < ng; g++) {
+        const c = r[p++], nc = rv(), want = WANT(c & 15); let x = 0, z = 0;
+        for (let n = 0; n < nc; n++, idx++) {
+          const np = rv();
+          if (!want) { for (let m = 0; m < np * 2; m++) while (r[p++] >= 128); continue; }
+          const a = new Float32Array(np * 2);
+          for (let m = 0; m < np; m++) { const u = rv(), v = rv(); x += (u >>> 1) ^ -(u & 1); z += (v >>> 1) ^ -(v & 1); a[m * 2] = ox + x * q; a[m * 2 + 1] = oz + z * q; }
+          out.push([k * 65536 + idx, c & 15, a, null]);
+        }
+      }
+    }
+    // the network is made a few tiles at a time; the edges already known are kept, with their heights
+    function* lBuildGen(cx, cz, R) {
+      const items = [];
+      if (RDS) {
+        const T = RDS.TS, i0 = Math.max(0, Math.floor((cx - R - RDS.x0) / T)), i1 = Math.min(RDS.NX - 1, Math.floor((cx + R - RDS.x0) / T)), j0 = Math.max(0, Math.floor((cz - R - RDS.z0) / T)), j1 = Math.min(RDS.NZ - 1, Math.floor((cz + R - RDS.z0) / T));
+        for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { rdWanted(i, j, items); yield; }
+      }
+      if (MSD) {
+        const T = MSD.TS, m = 2000, i0 = Math.max(0, Math.floor((cx - R - m - MSD.x0) / T)), i1 = Math.min(MSD.NX - 1, Math.floor((cx + R + m - MSD.x0) / T)), j0 = Math.max(0, Math.floor((cz - R - m - MSD.z0) / T)), j1 = Math.min(MSD.NZ - 1, Math.floor((cz + R + m - MSD.z0) / T));
+        for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+          const key = j * MSD.NX + i, list = MST.get(key); if (!list) continue;
+          list.forEach((q, r) => {
+            if (!WANT(q.cl) || q.x1 < cx - R || q.x0 > cx + R || q.z1 < cz - R || q.z0 > cz + R) return;
+            const p = new Float32Array(q.xs.length * 2); for (let v = 0; v < q.xs.length; v++) { p[v * 2] = q.xs[v]; p[v * 2 + 1] = q.zs[v]; }
+            items.push([-(key * 4096 + r) - 1, q.cl, p, q]);
+          });
+        }
+      }
+      const edges = [], node = new Map(), byId = new Map();
+      for (const [id, cl, p, q] of items) {
+        const e = LN.byId.get(id) || lEdge(id, p, cl, q);
+        if (e.L < 2) continue;
+        edges.push(e); byId.set(id, e);
+        for (const end of [0, 1]) { const [x, z] = endXZ(e, end), k = nKey(x, z); let a = node.get(k); if (!a) node.set(k, (a = [])); a.push([e, end]); }
+      }
+      yield;
+      lOneWay(edges);
+      yield;
+      // dead ends: tunnel portals (the tunnels are cut out of the lines), the end of a railway, the edge of the network
+      const deadCar = [], deadRail = [];
+      for (const e of edges) for (const end of [0, 1]) {
+        const [x, z] = endXZ(e, end), kx = Math.round(x / 6), kz = Math.round(z / 6); let joined = false;
+        for (let a = -1; a <= 1 && !joined; a++) for (let b = -1; b <= 1 && !joined; b++) {
+          const list = node.get((kx + a) * 100003 + (kz + b)); if (!list) continue;
+          for (const [f, fe] of list) if ((f !== e || fe !== end) && f.rail === e.rail) { const [fx, fz] = endXZ(f, fe); if (Math.hypot(fx - x, fz - z) < 7) { joined = true; break; } }
+        }
+        if (joined) continue;
+        if (e.rail) deadRail.push([e, end]);
+        else if (!e.ow || (end === 0) === (e.ow > 0)) deadCar.push([e, end]);   // cars can come out here
+      }
+      return { edges, node, byId, cx, cz, deadCar, deadRail };
+    }
+    // one-way carriageways: a motorway or trunk line with another one alongside it 6-45 m away; in Slovenia the other carriageway is on the left
+    function lOneWay(edges) {
+      const C = edges.filter((e) => !e.rail && e.cl <= 1), grid = new Map(), o = [0, 0, 0, 0, 0], G = 50;
+      for (const e of C) for (let s = 0; s <= e.L; s += 25) {
+        lAtXZ(e, s, o); const k = Math.floor(o[0] / G) * 100003 + Math.floor(o[2] / G); let a = grid.get(k); if (!a) grid.set(k, (a = []));
+        a.push(e, o[0], o[2], o[3], o[4]);
+      }
+      for (const e of C) {
+        if (e.L < 30) continue;
+        let vote = 0;
+        for (const f of [0.2, 0.35, 0.5, 0.65, 0.8]) {
+          lAtXZ(e, e.L * f, o); const x = o[0], z = o[2], ux = o[3], uz = o[4], gi = Math.floor(x / G), gj = Math.floor(z / G);
+          let bd = 46, side = 0;
+          for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+            const A = grid.get((gi + a) * 100003 + gj + b); if (!A) continue;
+            for (let t = 0; t < A.length; t += 5) {
+              if (A[t] === e) continue;
+              const dx = A[t + 1] - x, dz = A[t + 2] - z, d = Math.hypot(dx, dz);
+              if (d < 6 || d >= bd || Math.abs(ux * A[t + 3] + uz * A[t + 4]) < 0.85) continue;
+              bd = d; side = dx * uz - dz * ux;   // > 0: the other line is on the left of the way the points run
+            }
+          }
+          if (side) vote += side > 0 ? 1 : -1;
+        }
+        e.ow = vote >= 2 ? 1 : vote <= -2 ? -1 : 0;
+      }
+    }
+    // position on an edge at s: o = [x, y, z, ux, uz]
+    function lAtXZ(e, s, o) {
+      const S = e.S, n = S.length; let lo = 0, hi = n - 1;
+      while (hi - lo > 1) { const m = (lo + hi) >> 1; if (S[m] <= s) lo = m; else hi = m; }
+      const l = S[hi] - S[lo] || 1, t = clamp((s - S[lo]) / l, 0, 1), p = e.p;
+      o[0] = p[lo * 2] + (p[hi * 2] - p[lo * 2]) * t; o[2] = p[lo * 2 + 1] + (p[hi * 2 + 1] - p[lo * 2 + 1]) * t; o[3] = (p[hi * 2] - p[lo * 2]) / l; o[4] = (p[hi * 2 + 1] - p[lo * 2 + 1]) / l;
+      return o;
+    }
+    const _hz = [0, 0, 0, 0, 0];
+    function lAt(e, s, o) {
+      s = clamp(s, 0, e.L); lAtXZ(e, s, o);
+      if (e.br) o[1] = brProf(e.br).yAt(s);
+      else {
+        // ground heights along the line every 20 m, worked out when a vehicle first comes onto it
+        if (!e.h) { const nh = Math.max(2, Math.ceil(e.L / 20) + 1); e.h = new Float32Array(nh); e.hs = e.L / (nh - 1); for (let k = 0; k < nh; k++) { lAtXZ(e, k * e.hs, _hz); e.h[k] = groundH(_hz[0], _hz[2]); } }
+        const f = s / e.hs, k = Math.min(Math.floor(f), e.h.length - 2); o[1] = e.h[k] + (e.h[k + 1] - e.h[k]) * (f - k);
+      }
+      return o;
+    }
+    // the way on from the end of an edge: the line that carries on most nearly straight (a little at random), not against a one-way carriageway
+    const _ln = [0, 0, 0, 0, 0];
+    function lNext(e, end, rnd) {
+      const [x, z] = endXZ(e, end);
+      lAtXZ(e, end ? Math.max(0, e.L - 8) : Math.min(e.L, 8), _ln);
+      let dx = x - _ln[0], dz = z - _ln[2]; const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl;
+      let best = null, bs = -1e9;
+      const kx = Math.round(x / 6), kz = Math.round(z / 6);
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+        const list = LN.node.get((kx + a) * 100003 + (kz + b)); if (!list) continue;
+        for (const [f, fe] of list) {
+          if (f === e || f.rail !== e.rail) continue;
+          if (f.ow && (fe ? -1 : 1) !== f.ow) continue;
+          const [fx, fz] = endXZ(f, fe);
+          if (Math.hypot(fx - x, fz - z) > 7) continue;
+          lAtXZ(f, fe ? Math.max(0, f.L - 8) : Math.min(f.L, 8), _ln);
+          let ox = _ln[0] - fx, oz = _ln[2] - fz; const ol = Math.hypot(ox, oz) || 1; ox /= ol; oz /= ol;
+          const d = dx * ox + dz * oz;
+          if (d < -0.2) continue;
+          const sc = d + rnd() * (e.rail ? 0.15 : 0.6) + (f.cl === e.cl ? 0.3 : 0) + (e.rail ? 0 : (CAR_DEN[f.cl] || 0) * 60);
+          if (sc > bs) { bs = sc; best = [f, fe]; }
+        }
+      }
+      return best;
+    }
+    const lrnd = rng(90210);
+    // places to start from near the camera: the lines in reach, weighted by traffic, and the dead ends where vehicles come out
+    let CC = { x: 1e9, z: 1e9, ver: -1, E: [], W: [], tot: 0, dead: [] }, RC = { x: 1e9, z: 1e9, ver: -1, E: [], W: [], tot: 0, dead: [] };
+    function cand(cp, R, rail, old) {
+      if (Math.abs(cp.x - old.x) < 400 && Math.abs(cp.z - old.z) < 400 && old.ver === LN.ver) return old;
+      const E = [], W = []; let tot = 0;
+      for (const e of LN.edges) if (e.rail === rail && e.x1 > cp.x - R && e.x0 < cp.x + R && e.z1 > cp.z - R && e.z0 < cp.z + R) { tot += rail ? e.L : e.L * CAR_DEN[e.cl]; E.push(e); W.push(tot); }
+      const dead = (rail ? LN.deadRail : LN.deadCar).filter(([e, end]) => { const [x, z] = endXZ(e, end); return Math.abs(x - cp.x) < R && Math.abs(z - cp.z) < R; });
+      return { x: cp.x, z: cp.z, ver: LN.ver, E, W, tot, dead };
+    }
+    function pick(C) {
+      const r = lrnd() * C.tot, W = C.W; let lo = 0, hi = W.length - 1;
+      while (lo < hi) { const m = (lo + hi) >> 1; if (W[m] < r) lo = m + 1; else hi = m; }
+      return C.E[lo];
+    }
+    const CARC = [0xf2f2f2, 0x1e1e1e, 0x8c9399, 0xb8bec4, 0x23395d, 0x7b1e1e, 0xc0392b, 0x2e5e3a, 0x2e86c1, 0xd4ac0d, 0x5d4037, 0xe8e2d0, 0xf2f2f2, 0x1e1e1e, 0x8c9399].map(LC);
+    const TRKC = [0xffffff, 0xd5d8dc, 0x1f618d, 0xb03a2e, 0xf4d03f, 0x239b56].map(LC), BUSC = [0xf1c40f, 0x2e86c1, 0xe8e8e8, 0xc0392b].map(LC);
+    const cars = [], trains = [];
+    const carSpeed = (c) => (CAR_V[c.e.cl] || 15) * c.vf * (c.kind === 'car' ? 1 : c.e.cl === 0 ? 0.78 : 0.9);
+    function carMake(e, s, dir) {
+      const r = lrnd(), kind = e.cl <= 1 && r < 0.17 ? 'truck' : r < 0.025 ? 'bus' : 'car';
+      const c = { e, s, dir, kind, vf: 0.88 + lrnd() * 0.24, lane: 1, col: kind === 'car' ? CARC[(lrnd() * CARC.length) | 0] : kind === 'truck' ? TRKC[(lrnd() * TRKC.length) | 0] : BUSC[(lrnd() * BUSC.length) | 0] };
+      if (e.ow && kind === 'car' && lrnd() < 0.45) c.lane = -1;   // the fast lane
+      return c;
+    }
+    // a new car somewhere on the lines in reach, if possible not too near the camera
+    function carNew(cp, minD) {
+      if (!CC.E.length || CC.tot <= 0) return null;
+      for (let t = 0; t < 8; t++) {
+        const e = pick(CC), s = lrnd() * e.L; lAtXZ(e, s, _ln);
+        if (Math.max(Math.abs(_ln[0] - cp.x), Math.abs(_ln[2] - cp.z)) > CAR_R || (t < 6 && Math.hypot(_ln[0] - cp.x, _ln[2] - cp.z) < minD)) continue;
+        return carMake(e, s, e.ow || (lrnd() < 0.5 ? 1 : -1));
+      }
+      return null;
+    }
+    // a car that has gone into a tunnel (or to the end of the network) comes out of another one
+    function carOut(cp) {
+      if (!CC.dead.length) return carNew(cp, 700);
+      const [e, end] = CC.dead[(lrnd() * CC.dead.length) | 0];
+      return carMake(e, end ? e.L : 0, end ? -1 : 1);
+    }
+    const _lo = [0, 0, 0, 0, 0];
+    let cpx = 1e9, cpz = 1e9;
+    function updateCars(dt, cp, show, night) {
+      if (!show) { cars.length = 0; return; }
+      if (Math.abs(cp.x - cpx) > 1500 || Math.abs(cp.z - cpz) > 1500) cars.length = 0;
+      cpx = cp.x; cpz = cp.z;
+      CC = cand(cp, CAR_R, false, CC);
+      const want = Math.min(CAR_MAX, Math.round(CC.tot));
+      for (let n = 0; cars.length < want && n < (cars.length < want * 0.6 ? 60 : 25); n++) { const c = carNew(cp, cars.length < want * 0.6 ? 0 : 700); if (!c) break; cars.push(c); }
+      if (cars.length > want) cars.length = want;
+      for (let k = 0; k < cars.length; k++) {
+        let c = cars[k];
+        c.s += c.dir * carSpeed(c) * dt;
+        for (let guard = 0; guard < 4 && (c.s < 0 || c.s > c.e.L); guard++) {
+          const end = c.s > c.e.L ? 1 : 0, over = end ? c.s - c.e.L : -c.s, nx = lNext(c.e, end, lrnd);
+          if (!nx) { c = cars[k] = carOut(cp) || c; c.s = clamp(c.s, 0, c.e.L); break; }
+          const [f, fe] = nx; c.e = f; c.dir = fe ? -1 : 1; c.s = fe ? f.L - over : over;
+          if (!f.ow) c.lane = 1;
+        }
+        lAt(c.e, c.s, _lo);
+        const ux = _lo[3] * c.dir, uz = _lo[4] * c.dir, off = (CAR_OFF[c.e.cl] || 1.5) * c.lane, x = _lo[0] - uz * off, z = _lo[2] + ux * off;
+        if (Math.abs(x - cp.x) > CAR_R + 400 || Math.abs(z - cp.z) > CAR_R + 400) { cars[k] = carNew(cp, 700) || c; continue; }
+        lPut(c.kind, x, _lo[1] + 0.06, z, ux, uz, c.col);
+        if (night) {
+          const hl = c.kind === 'car' ? 2.25 : c.kind === 'truck' ? 6.1 : 6.05, tl = c.kind === 'car' ? -2.2 : c.kind === 'truck' ? -5.85 : -6.05;
+          lLight(x + ux * hl, _lo[1] + 0.75, z + uz * hl, 1, 0.95, 0.82, 2.2);
+          lLight(x + ux * tl, _lo[1] + 0.8, z + uz * tl, 1, 0.12, 0.08, 1.4);
+        }
+      }
+    }
+    // trains: a locomotive and coaches (or wagons), each car following the head along the way it has come
+    const TRC2 = [[0x1f4e8c, 0xf2f2f2], [0xc0392b, 0xe8e8e8], [0x2e7d32, 0xf2f2f2], [0x4a4f55, 0x1f4e8c]].map((q) => q.map(LC)), FRC = [0x6e4b3a, 0x5f6a6a, 0x8e3b2e, 0x3e5a74, 0x7a6a4f].map(LC);
+    function trainNew(cp) {
+      if (!RC.E.length) return null;
+      const pass = lrnd() < 0.65, n = pass ? 3 + ((lrnd() * 4) | 0) : 8 + ((lrnd() * 10) | 0), carL = pass ? 26.6 : 15.6, len = 19.6 + n * carL, pal = TRC2[(lrnd() * TRC2.length) | 0];
+      const T = { path: null, v: pass ? 22 + lrnd() * 8 : 16 + lrnd() * 4, pass, n, carL, len, over: 0, loco: pal[0], body: pass ? pal[1] : null, wc: pass ? null : [...Array(n)].map(() => FRC[(lrnd() * FRC.length) | 0]) };
+      // out of a tunnel (or from the end of a line), or somewhere along the line out of sight
+      if (RC.dead.length && lrnd() < 0.5) {
+        const [e, end] = RC.dead[(lrnd() * RC.dead.length) | 0], s = end ? e.L : 0;
+        T.path = [{ e, dir: end ? -1 : 1, sIn: s, s }]; return T;
+      }
+      for (let t = 0; t < 10; t++) {
+        const e = pick(RC); if (e.L < len + 40) continue;
+        const dir = lrnd() < 0.5 ? 1 : -1, s = dir > 0 ? len + lrnd() * (e.L - len) : lrnd() * (e.L - len);
+        lAtXZ(e, s, _ln); if (t < 8 && Math.hypot(_ln[0] - cp.x, _ln[2] - cp.z) < 1500) continue;
+        T.path = [{ e, dir, sIn: dir > 0 ? 0 : e.L, s }]; return T;
+      }
+      return null;
+    }
+    // a point d metres behind the head along the way the train has come; null: in the tunnel, or not out of it yet
+    function trainAt(T, d, o) {
+      d -= T.over; if (d < 0) return null;
+      for (let k = T.path.length - 1; k >= 0; k--) {
+        const P = T.path[k], span = Math.abs(P.s - P.sIn);
+        if (d <= span) { lAt(P.e, P.s - P.dir * d, o); o[3] *= P.dir; o[4] *= P.dir; return o; }
+        d -= span;
+      }
+      return null;
+    }
+    const _ta = [0, 0, 0, 0, 0], _tb = [0, 0, 0, 0, 0];
+    function updateTrains(dt, cp, show, night) {
+      if (!show) { trains.length = 0; return; }
+      RC = cand(cp, TRN_R, true, RC);
+      const want = Math.min(TRN_MAX, Math.round(RC.tot / 8000));
+      if (trains.length < want) { const t = trainNew(cp); if (t) trains.push(t); }
+      if (trains.length > want) trains.length = want;
+      for (let k = 0; k < trains.length; k++) {
+        const T = trains[k], mv = T.v * dt;
+        if (T.over > 0) T.over += mv;
+        else {
+          const H = T.path[T.path.length - 1];
+          H.s += H.dir * mv;
+          for (let guard = 0; guard < 4; guard++) {
+            const cur = T.path[T.path.length - 1];
+            if (cur.s >= 0 && cur.s <= cur.e.L) break;
+            const end = cur.s > cur.e.L ? 1 : 0, over = end ? cur.s - cur.e.L : -cur.s;
+            cur.s = end ? cur.e.L : 0;
+            const nx = lNext(cur.e, end, lrnd);
+            if (!nx) { T.over = Math.max(over, 0.01); break; }   // into a tunnel: the train goes out of sight car by car
+            const [f, fe] = nx;
+            T.path.push({ e: f, dir: fe ? -1 : 1, sIn: fe ? f.L : 0, s: fe ? f.L - over : over });
+            let tot = 0; for (let m = T.path.length - 1; m > 0; m--) { tot += Math.abs(T.path[m].s - T.path[m].sIn); if (tot > T.len + 60) { T.path.splice(0, m); break; } }
+          }
+        }
+        const hd = trainAt(T, Math.max(0, T.over), _ta);
+        if (T.over > T.len + 30 || (hd && (Math.abs(hd[0] - cp.x) > TRN_R + 1500 || Math.abs(hd[2] - cp.z) > TRN_R + 1500))) {
+          const t2 = trainNew(cp); if (t2) trains[k] = t2; else { trains.splice(k, 1); k--; }
+          continue;
+        }
+        // the locomotive, then the coaches; each one on the line between its two bogies
+        let d = 0;
+        for (let c = 0; c <= T.n; c++) {
+          const L = c === 0 ? 19.6 : T.carL, a = trainAt(T, d + 1.5, _ta), b = a && trainAt(T, d + L - 1.5, _tb);
+          d += L;
+          if (!a || !b) continue;
+          let ux = a[0] - b[0], uz = a[2] - b[2]; const ul = Math.hypot(ux, uz) || 1; ux /= ul; uz /= ul;
+          const x = (a[0] + b[0]) / 2, y = (a[1] + b[1]) / 2 + 0.15, z = (a[2] + b[2]) / 2;
+          lPut(c === 0 ? 'loco' : T.pass ? 'coach' : 'wagon', x, y, z, ux, uz, c === 0 ? T.loco : T.pass ? T.body : T.wc[c - 1]);
+          if (Math.abs(x - S.pos.x) < 400 && Math.abs(z - S.pos.z) < 400) lifeOb.push({ x, z, ux, uz, hl: L / 2, hw: 1.6, y0: y - 1, y1: y + 4.6, msg: 'Zadel si vlak.' });
+          if (night) {
+            if (c === 0) lLight(x + ux * 9.9, y + 1.6, z + uz * 9.9, 1, 0.95, 0.85, 2.6);
+            else if (T.pass) for (const f of [-0.6, -0.2, 0.2, 0.6]) for (const sd of [-1, 1]) lLight(x + ux * f * L * 0.85 - uz * 1.5 * sd, y + 2.9, z + uz * f * L * 0.85 + ux * 1.5 * sd, 1, 0.85, 0.55, 1.5);
+          }
+        }
+      }
+    }
+
+    // ---- ships: ferries on their routes, ships at anchor, boats near the coast and on the lakes
+    const typXZ = (x, z) => typAt(Math.round((x - X0) / CELL - 0.5), Math.round((z - Z0) / CELL - 0.5));
+    const FER = [];
+    if (LAD) for (const d of LAD.f) {
+      const n = d.length / 2, p = new Float32Array(d.length); let x = 0, z = 0, x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
+      for (let k = 0; k < n; k++) { x += d[k * 2]; z += d[k * 2 + 1]; p[k * 2] = x; p[k * 2 + 1] = z; x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+      const e = lEdge(0, p, 99, null); if (e.L < 200) continue;
+      const mid = lAtXZ(e, e.L / 2, [0, 0, 0, 0, 0]), sf = surface(mid[0], mid[2]), wl = sf.water ? sf.h : 0;
+      const bled = LMG[0] && sf.water && sf.h > 1 && Math.hypot(mid[0] - LMG[0].x, mid[2] - LMG[0].z) < 2500;
+      const big = e.L > 40000, kind = bled ? 'pletna' : e.L > 3500 ? 'ferry' : 'bus2', v = bled ? 1.3 : big ? 9.5 : e.L > 3500 ? 6.5 : 4.5, ns = bled ? 2 : Math.min(4, 1 + Math.floor(e.L / 30000)), ph0 = (((strSeed(String(e.L | 0)) % 997) + 997) % 997) / 997;
+      for (let i = 0; i < ns; i++) FER.push({ e, wl: bled ? 475.4 : wl, kind, v, ph: i / ns + ph0, dwell: bled ? 240 : big ? 300 : 120, x0, x1, z0, z1 });
+    }
+    const ANCH = [];
+    if (LAD) {
+      const r = rng(1234);
+      for (const [ax, az, rad, n] of LAD.a) for (let i = 0; i < n; i++) for (let t = 0; t < 30; t++) {
+        const an = r() * Math.PI * 2, d = Math.sqrt(r()) * rad, x = ax + Math.cos(an) * d, z = az + Math.sin(an) * d;
+        if (seaAt((x - X0) / CELL - 0.5, (z - Z0) / CELL - 0.5) < 0.99 || ANCH.some((q) => Math.hypot(q.x - x, q.z - z) < 450)) continue;
+        ANCH.push({ x, z, kind: ['cargoA', 'cargoB', 'cargoC'][(r() * 3) | 0], sw: r() * 6.28, dh: (r() - 0.5) * 0.5 }); break;
+      }
+    }
+    // boats in 2 km squares: each square near the coast (or on a lake) has its own few boats going to and fro
+    const BCELL = 2000, bCells = new Map();
+    function bCell(ci, cj) {
+      const key = ci * 100003 + cj; let C = bCells.get(key);
+      if (C) return C;
+      C = []; const r = rng((ci * 73856093) ^ (cj * 19349663)), x0 = ci * BCELL, z0 = cj * BCELL, ty = typXZ(x0 + BCELL / 2, z0 + BCELL / 2);
+      let nb = 0;
+      if (ty === 2) {
+        let land = false; for (let a = 0; a < 8 && !land; a++) { const an = (a / 8) * 6.283; if (typXZ(x0 + BCELL / 2 + Math.cos(an) * 4000, z0 + BCELL / 2 + Math.sin(an) * 4000) === 0) land = true; }
+        nb = land ? (r() < 0.55 ? 1 : 0) + (r() < 0.35 ? 1 : 0) + (r() < 0.15 ? 1 : 0) : r() < 0.15 ? 1 : 0;
+      } else if (ty === 1) nb = r() < 0.6 ? 1 : 0;
+      for (let b = 0; b < nb; b++) for (let t = 0; t < 12; t++) {
+        const ax = x0 + r() * BCELL, az = z0 + r() * BCELL, an = r() * 6.283, len = 300 + r() * 900, bx = ax + Math.cos(an) * len, bz = az + Math.sin(an) * len;
+        let ok = true;
+        for (let k = 0; k <= 6 && ok; k++) { const f = k / 6, x = ax + (bx - ax) * f, z = az + (bz - az) * f; if (typXZ(x, z) !== ty || typXZ(x + 120, z) !== ty || typXZ(x - 120, z) !== ty || typXZ(x, z + 120) !== ty || typXZ(x, z - 120) !== ty) ok = false; }
+        if (!ok) continue;
+        const kind = ty === 1 ? (r() < 0.6 ? 'row' : 'boat') : r() < 0.55 ? 'sail' : 'boat', wl = ty === 2 ? 0 : surface(ax, az).h;
+        C.push({ ax, az, bx, bz, len, kind, wl, v: kind === 'sail' ? 2.6 + r() * 1.5 : kind === 'row' ? 0.9 : 5 + r() * 6, ph: r() * 1000, col: kind === 'boat' && r() < 0.4 ? CARC[(r() * CARC.length) | 0] : null }); break;
+      }
+      if (bCells.size > 900) bCells.clear();
+      bCells.set(key, C); return C;
+    }
+    // pletnas on the lake of Bled: from the shore to the landing below the 99 steps and back
+    const PLET = [];
+    {
+      const L = LMG[0];
+      if (L) {
+        const land = [L.x - L.ux * 6 - L.uz * 56, L.z - L.uz * 6 + L.ux * 56];
+        for (const an of [Math.PI / 2, 0, -Math.PI / 4, -Math.PI / 2, (3 * Math.PI) / 4, Math.PI]) {
+          let d = 0; const ux = Math.cos(an), uz = Math.sin(an);
+          while (d < 2500 && typXZ(land[0] + ux * (d + 20), land[1] + uz * (d + 20)) === 1) d += 20;
+          if (d < 200) continue;
+          PLET.push({ ax: land[0] + ux * (d - 40), az: land[1] + uz * (d - 40), bx: land[0], bz: land[1] });
+        }
+      }
+    }
+    // to and fro along a line: distance along it and the way it is going at time t
+    function pingPong(len, v, t, dwell) {
+      const T1 = len / v, cyc = 2 * (T1 + dwell), u = ((t % cyc) + cyc) % cyc;
+      if (u < T1) return [u * v, 1];
+      if (u < T1 + dwell) return [len, 1];
+      if (u < 2 * T1 + dwell) return [len - (u - T1 - dwell) * v, -1];
+      return [0, -1];
+    }
+    const SHIP_R = isTouch ? 16000 : 26000, BOAT_R = isTouch ? 6000 : 9000;
+    function shipBox(x, z, ux, uz, hl, hw, y0, y1, msg) { if (Math.abs(x - S.pos.x) < hl + 300 && Math.abs(z - S.pos.z) < hl + 300) lifeOb.push({ x, z, ux, uz, hl, hw, y0, y1, msg }); }
+    const _so = [0, 0, 0, 0, 0], _sn = [0, 0, 0, 0, 0], bList = [], SDIM = { ferry: [40, 8.5, 17.5], bus2: [12, 2.7, 4], pletna: [3.8, 1.1, 2.5] };
+    function updateShips(t, cp, night) {
+      for (const F of FER) {
+        if (F.x1 < cp.x - SHIP_R || F.x0 > cp.x + SHIP_R || F.z1 < cp.z - SHIP_R || F.z0 > cp.z + SHIP_R) continue;
+        const [s, dir] = pingPong(F.e.L, F.v, t + F.ph * 2 * (F.e.L / F.v + F.dwell), F.dwell);
+        lAtXZ(F.e, s, _so);
+        if (Math.abs(_so[0] - cp.x) > SHIP_R || Math.abs(_so[2] - cp.z) > SHIP_R) continue;
+        lAtXZ(F.e, clamp(s + dir * 30, 0, F.e.L), _sn);
+        let ux = _sn[0] - _so[0], uz = _sn[2] - _so[2];
+        if (Math.hypot(ux, uz) < 1) { lAtXZ(F.e, clamp(s - dir * 30, 0, F.e.L), _sn); ux = _so[0] - _sn[0]; uz = _so[2] - _sn[2]; }
+        const l2 = Math.hypot(ux, uz) || 1; ux /= l2; uz /= l2;
+        const big = F.kind === 'ferry', x = _so[0], z = _so[2], dm = SDIM[F.kind];
+        lPut(F.kind, x, F.wl, z, ux, uz, null);
+        shipBox(x, z, ux, uz, dm[0], dm[1], F.wl - 2, F.wl + dm[2], big ? 'Zadel si trajekt.' : F.kind === 'pletna' ? 'Zadel si pletno.' : 'Zadel si ladjo.');
+        if (night && F.kind !== 'pletna') {
+          const yb = F.wl + (big ? 14.5 : 4.2), f1 = big ? 10 : 2, sw = big ? 7 : 2.6;
+          lLight(x + ux * (big ? 12 : 3), yb + (big ? 6 : 1.5), z + uz * (big ? 12 : 3), 1, 1, 0.92, 3.2);
+          lLight(x + ux * f1 + uz * sw, yb, z + uz * f1 - ux * sw, 1, 0.1, 0.1, 2.6);
+          lLight(x + ux * f1 - uz * sw, yb, z + uz * f1 + ux * sw, 0.1, 1, 0.3, 2.6);
+          if (big) for (let f = -24; f <= 14; f += 7) for (const sd of [-1, 1]) lLight(x + ux * f - uz * 7.7 * sd, F.wl + 7, z + uz * f + ux * 7.7 * sd, 1, 0.85, 0.6, 2);
+        }
+      }
+      // ships at anchor lie head to wind, swinging a little
+      const wl2 = turb.wind.x * turb.wind.x + turb.wind.z * turb.wind.z, wd = Math.atan2(-turb.wind.z, -turb.wind.x);
+      for (const A of ANCH) {
+        if (Math.abs(A.x - cp.x) > SHIP_R || Math.abs(A.z - cp.z) > SHIP_R) continue;
+        const h = (wl2 > 1 ? wd : 0.6) + A.dh + Math.sin(t * 0.004 + A.sw) * 0.12, ux = Math.cos(h), uz = Math.sin(h);
+        lPut(A.kind, A.x, 0, A.z, ux, uz, null);
+        shipBox(A.x, A.z, ux, uz, 95, 15, -2, 35, 'Zadel si tovorno ladjo.');
+        if (night) { lLight(A.x + ux * 80, 22, A.z + uz * 80, 1, 1, 0.92, 4); lLight(A.x - ux * 85, 37, A.z - uz * 85, 1, 1, 0.92, 4); for (let f = -70; f <= 60; f += 26) lLight(A.x + ux * f, 14, A.z + uz * f, 1, 0.8, 0.5, 2.6); }
+      }
+      // boats, the nearest squares first
+      bList.length = 0;
+      const ci0 = Math.floor((cp.x - BOAT_R) / BCELL), ci1 = Math.floor((cp.x + BOAT_R) / BCELL), cj0 = Math.floor((cp.z - BOAT_R) / BCELL), cj1 = Math.floor((cp.z + BOAT_R) / BCELL);
+      for (let cj = cj0; cj <= cj1; cj++) for (let ci = ci0; ci <= ci1; ci++) bList.push([ci, cj, ((ci + 0.5) * BCELL - cp.x) ** 2 + ((cj + 0.5) * BCELL - cp.z) ** 2]);
+      bList.sort((a, b) => a[2] - b[2]);
+      for (const [ci, cj] of bList) for (const B of bCell(ci, cj)) {
+        const [s, dir] = pingPong(B.len, B.v, t + B.ph, 20), f = s / B.len, x = B.ax + (B.bx - B.ax) * f, z = B.az + (B.bz - B.az) * f;
+        const ux = ((B.bx - B.ax) / B.len) * dir, uz = ((B.bz - B.az) / B.len) * dir;
+        lPut(B.kind, x, B.wl, z, ux, uz, B.col);
+        if (B.kind !== 'row') shipBox(x, z, ux, uz, 5, 1.7, B.wl - 1, B.wl + (B.kind === 'sail' ? 14.5 : 2.2), 'Zadel si čoln.');
+        if (night && B.kind !== 'row') lLight(x, B.wl + (B.kind === 'sail' ? 14.6 : 2.6), z, 1, 1, 0.92, 1.8);
+      }
+      for (let i = 0; i < PLET.length; i++) {
+        const P = PLET[i]; if (Math.abs(P.ax - cp.x) > BOAT_R || Math.abs(P.az - cp.z) > BOAT_R) continue;
+        const len = Math.hypot(P.bx - P.ax, P.bz - P.az), [s, dir] = pingPong(len, 1.25, t + i * 260, 240), f = s / len;
+        lPut('pletna', P.ax + (P.bx - P.ax) * f, 475.4, P.az + (P.bz - P.az) * f, ((P.bx - P.ax) / len) * dir, ((P.bz - P.az) / len) * dir, null);
+      }
+    }
+    // all of it once a frame; traffic on the ground only when it can be seen (below about 3 km above the ground); still while paused
+    let lJob = null, lClock = (Date.now() / 1000) % 100000, lBuildMs = 0;
+    let lUpMs = 0, lUpN = 0;
+    function lifeUpdate(dt, cp, agl) {
+      const tA = performance.now();
+      lifeUpdate2(dt, cp, agl);
+      lUpMs += performance.now() - tA; lUpN++;
+    }
+    function lifeUpdate2(dt, cp, agl) {
+      if (settings.life === false) {
+        if (llPts.visible || cars.length || trains.length || lifeOb.length) { for (const k in LIM) { LIM[k].m.count = 0; LIM[k].m.visible = false; } llPts.visible = false; lifeOb = []; cars.length = 0; trains.length = 0; }
+        return;
+      }
+      const d = state !== 'pause' && state !== 'map' ? dt : 0;
+      lClock += d;
+      for (const k in LIM) LIM[k].i = 0;
+      llN = 0; lifeOb = [];
+      const low = agl < 3200, night = TOD.night > 0.01;
+      if (low && !lJob && (Math.abs(cp.x - LN.cx) > 2000 || Math.abs(cp.z - LN.cz) > 2000)) lJob = lBuildGen(cp.x, cp.z, NET_R);
+      if (lJob) {
+        const t0 = performance.now(), bud = LN.edges.length ? (isTouch ? 1.5 : 2.5) : 12;
+        while (performance.now() - t0 < bud) {
+          const r = lJob.next();
+          if (r.done) { Object.assign(LN, r.value); LN.ver++; lJob = null; break; }
+        }
+        lBuildMs += performance.now() - t0;
+      }
+      updateCars(d, cp, low && agl < 2400, night);
+      updateTrains(d, cp, low, night);
+      updateShips(lClock, cp, night);
+      for (const k in LIM) { const M = LIM[k]; M.m.count = M.i; M.m.visible = M.i > 0; if (M.i) { M.m.instanceMatrix.needsUpdate = true; M.m.instanceColor.needsUpdate = true; } }
+      llGeo.setDrawRange(0, llN); llPts.visible = llN > 0 && night;
+      if (llN && night) { llGeo.attributes.position.needsUpdate = true; llGeo.attributes.color.needsUpdate = true; llGeo.attributes.gp.needsUpdate = true; }
+    }
+    function lifeHitT(x, y, z) {
+      for (const r of lifeOb) {
+        if (y < r.y0 || y > r.y1) continue;
+        const dx = x - r.x, dz = z - r.z, a = dx * r.ux + dz * r.uz, c = -dx * r.uz + dz * r.ux;
+        if (Math.abs(a) < r.hl + 0.4 && Math.abs(c) < r.hw + 0.4) return r.msg;
+      }
+      return null;
+    }
+    updateLife = lifeUpdate; lifeHit = lifeHitT; lifeN = () => lifeOb.length;
+    LIFE = { LN, cars, trains, FER, ANCH, PLET, LIM, bCells, get CC() { return CC; }, get RC() { return RC; }, get job() { return lJob; }, get buildMs() { return lBuildMs; }, get clock() { return lClock; }, get ob() { return lifeOb; }, get lights() { return llN; }, get upMs() { return lUpMs; }, get upN() { return lUpN; }, resetT() { lUpMs = 0; lUpN = 0; lBuildMs = 0; }, lNext, lAt };
+  }
+
   await tick('Pripravljam Cessno …', 0.92);
   // ---------------------------------------------------------------- aircraft models
   function hexa(pts, mats, skip = []) {
@@ -2951,6 +3923,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
     if (state === 'fly') toast(VIEWN[v], 1200);
   }
   function updateCamera(dt) {
+    if (window.__camHook) { window.__camHook(camera); return; }
     const p = S.pos;
     const wide = state === 'menu' && innerWidth >= 1000;
     if (wide !== cam.off) { cam.off = wide; if (wide) camera.setViewOffset(innerWidth, innerHeight, -innerWidth * 0.2, 0, innerWidth, innerHeight); else camera.clearViewOffset(); }
@@ -3399,7 +4372,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
     papi.instanceColor.needsUpdate = true;
     updateClouds(cp);
     const agl = cp.y - surface(cp.x, cp.z).h;
-    updateRoads(cp); updateTall(cp); updateTrees(cp, agl); updateHouses(cp, agl);
+    updateRoads(cp); updateTall(cp); updateBridges(cp); updateLife(dt, cp, agl); updateTrees(cp, agl); updateHouses(cp, agl);
     TU.uT.value = (performance.now() / 1000) % 3600;
     // see further from high up: fog and far plane follow the camera height
     updateWeather(dt, cp);
@@ -3937,12 +4910,12 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
     pad.lookY = ny; pad.lookP = np;
   }
   const optSync = () => {
-    $('oAssist').checked = settings.assist; $('oInvert').checked = settings.invert; $('oSound').checked = settings.sound; $('oLabels').checked = settings.labels; $('oTraffic').checked = settings.traffic; $('oTilt').checked = settings.tilt; $('oTurb').checked = settings.turb;
+    $('oAssist').checked = settings.assist; $('oInvert').checked = settings.invert; $('oSound').checked = settings.sound; $('oLabels').checked = settings.labels; $('oTraffic').checked = settings.traffic; $('oTilt').checked = settings.tilt; $('oTurb').checked = settings.turb; $('oLife').checked = settings.life !== false;
     $('pTilt').textContent = `Nagibanje telefona: ${settings.tilt ? 'vklopljeno' : 'izklopljeno'}`; $('pTilt').classList.toggle('on', !!settings.tilt); $('pTilt').hidden = !isTouch;
     $('invDesc').textContent = settings.invert ? 'Palica navzgor dvigne nos.' : 'Palica navzdol (proti sebi) dvigne nos, kot v pravem letalu.';
     $('cStick').textContent = settings.invert ? 'Potisni navzgor: nos gor in vzpenjanje. Povleci navzdol: spuščanje. Levo ali desno: nagib in zavoj. Na tleh zavija prednje kolo.' : 'Povleci navzdol (proti sebi): nos gor in vzpenjanje. Potisni navzgor: spuščanje. Levo ali desno: nagib in zavoj. Na tleh zavija prednje kolo.';
   };
-  for (const [id, key] of [['oAssist', 'assist'], ['oInvert', 'invert'], ['oSound', 'sound'], ['oLabels', 'labels'], ['oTraffic', 'traffic'], ['oTilt', 'tilt'], ['oTurb', 'turb']]) $(id).addEventListener('change', (e) => { settings[key] = e.target.checked; saveSettings(); optSync(); if (key === 'tilt') tiltEnable(); });
+  for (const [id, key] of [['oAssist', 'assist'], ['oInvert', 'invert'], ['oSound', 'sound'], ['oLabels', 'labels'], ['oTraffic', 'traffic'], ['oTilt', 'tilt'], ['oTurb', 'turb'], ['oLife', 'life']]) $(id).addEventListener('change', (e) => { settings[key] = e.target.checked; saveSettings(); optSync(); if (key === 'tilt') tiltEnable(); });
   function begin() {
     $('menu').classList.add('hide'); document.body.classList.add('fly');
     tiltEnable().then(() => tiltCal()); if (tilt.on && isTouch && !settings.tiltTold) { settings.tiltTold = true; saveSettings(); setTimeout(() => toast('Nagibanje: drži telefon kot volan. Lega ob vzletu je sredina, gumb Sredina jo ponastavi.', 4500), 1200); }
@@ -3981,7 +4954,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
     if (AC.electric && hot.bat != null) S.bat = hot.bat;
     setView(hot.view || 0); setThrUI(); setFlapUI(); setGearUI(); primeTerrain(S.pos);
   }
-  window.__sim = { TOD, todSet, todInfo, AST, LST, DYN, GLOW, landL, NIGHT, keyDir, sunDir, updateLights, zgTiles, get zgJob() { return zgJob; }, SLQ, get slJob() { return slJob; }, stars, starMat, sky, sun, hemi, zgTile, zgOcc, ZGSKY, zgBase, get ZG() { return ZG; }, obHit, treeHit, treeCell, obstacleCheck, obCollect, get obNear() { return obNear; }, get obHouse() { return obHouse; }, get obAir() { return obAir; }, aptGroup, scene, WX, WXP, wxSet, wxApply, fromLive, wxVisAt, updateWeather, turb, roadAt, rdTile, rdChains, rdDraw, buildHouses, buildTrees, get RDS() { return RDS; }, RLN, RLF, ctryAt, toLL, convLL, get conv() { return conv; }, houses, treeChunks, TU, MC, treeAt, conAt, watAt, urbAt, cropAt, chAt, rockAt, leafH, tcol, lc4, X0, Z0, CELL, ap, apStep, apSet, pad, padPoll, tilt, onMotion, LIVE, trIngest, trClear, cam, mapXY: (x, z) => mapFit && [(mapFit.ox + ((x - X0) / MC) * mapFit.s) / mapFit.dpr, (mapFit.oy + ((z - Z0) / MC) * mapFit.s) / mapFit.dpr], get rig() { return rig; }, geo, setTarget, jumpBehind, myTrail, get tgt() { return tgt; }, S, inp, settings, get state() { return state; }, get AC() { return AC; }, begin, selectStart, selectPlane, setView, placeStart, STARTS, PLANES, surface, groundH, step, RW, renderer, camera, openMap, toggleGear, drawn: () => drawn.length, nodes: () => nodes.size };
+  window.__sim = { get MSD() { return MSD; }, MST, brProf, brHit, brAt, brTiles, get brJob() { return brJob; }, brFar, brSetupMs, get obBr() { return obBr; }, brCollect, updateBridges, LMG, LMK, lmHit, get LIFE() { return LIFE; }, lifeHit, TOD, todSet, todInfo, AST, LST, DYN, GLOW, landL, NIGHT, keyDir, sunDir, updateLights, zgTiles, get zgJob() { return zgJob; }, SLQ, get slJob() { return slJob; }, stars, starMat, sky, sun, hemi, zgTile, zgOcc, ZGSKY, zgBase, get ZG() { return ZG; }, obHit, treeHit, treeCell, obstacleCheck, obCollect, get obNear() { return obNear; }, get obHouse() { return obHouse; }, get obAir() { return obAir; }, aptGroup, scene, WX, WXP, wxSet, wxApply, fromLive, wxVisAt, updateWeather, turb, roadAt, rdTile, rdChains, rdDraw, buildHouses, buildTrees, get RDS() { return RDS; }, RLN, RLF, ctryAt, toLL, convLL, get conv() { return conv; }, houses, treeChunks, TU, MC, treeAt, conAt, watAt, urbAt, cropAt, chAt, rockAt, leafH, tcol, lc4, X0, Z0, CELL, ap, apStep, apSet, pad, padPoll, tilt, onMotion, LIVE, trIngest, trClear, cam, mapXY: (x, z) => mapFit && [(mapFit.ox + ((x - X0) / MC) * mapFit.s) / mapFit.dpr, (mapFit.oy + ((z - Z0) / MC) * mapFit.s) / mapFit.dpr], get rig() { return rig; }, geo, setTarget, jumpBehind, myTrail, get tgt() { return tgt; }, S, inp, settings, get state() { return state; }, get AC() { return AC; }, begin, selectStart, selectPlane, setView, placeStart, STARTS, PLANES, surface, groundH, step, RW, renderer, camera, openMap, toggleGear, drawn: () => drawn.length, nodes: () => nodes.size };
   setLoad('Pripravljeno', 1);
   $('load').classList.add('hide');
   if (state === 'menu') $('menu').classList.remove('hide');

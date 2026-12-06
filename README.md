@@ -8,7 +8,10 @@ Letalski simulator nad pravim reliefom Slovenije in sosednjih držav, kot Androi
 - **Prave ceste in železnice** iz OpenStreetMap, od avtocest do ulic; hiše stojijo ob ulicah in so obrnjene proti njim, drevesa ne rastejo na cestah
 - Njive, naselja, skale, ledeniki, reke, jezera in morje z valovi in odsevi
 - **Prave visoke stavbe, dimniki in cerkve** iz OpenStreetMap: nebotičniki z okni (Ljubljana, Zagreb, Gradec …), Trboveljski dimnik (360 m) in drugi dimniki z rdeče-belimi pasovi, hladilni stolp v Šoštanju, TV stolpi in oddajniki ter okoli 11.000 cerkva z zvoniki
-- **Trki**: zabiješ se lahko v hišo, stavbo, cerkev, dimnik, stolp, drevo, letališko stavbo ali v drugo letalo
+- **Mostovi in viadukti v 3D** po pravih mostovih iz OpenStreetMap: viadukt Črni Kal na visokih stebrih, Solkanski most s kamnitim lokom, Krški most z dvema betonskima lokoma in več kot 11.000 drugih; pod njimi lahko preletiš, ponoči na njih svetijo luči
+- **Znamenitosti, narejene na roko**: Blejski otok s cerkvijo, zvonikom in 99 stopnicami, Blejski grad na skali, Ljubljanski grad z razglednim stolpom in zastavo, dimnik TEŠ (230 m); ponoči so osvetljeni
+- **Promet na tleh in na vodi**: avtomobili, tovornjaki in avtobusi na avtocestah in glavnih cestah (po pravih pasovih, v predore in iz njih), vlaki s potniškimi vagoni ali tovornimi vozovi na progah in mostovih, trajekti na pravih linijah (Kvarner, Benetke, Piran, Trst), tovorne ladje na sidriščih pred Koprom, Trstom, Reko in Benetkami, jadrnice in čolni ob obali, čolni na jezerih in pletne na Blejskem jezeru; ponoči z lučmi. Na šibkejših telefonih ga izklopiš v nastavitvah
+- **Trki**: zabiješ se lahko v hišo, stavbo, cerkev, dimnik, stolp, most, steber viadukta, grad, drevo, letališko stavbo, vlak, ladjo ali v drugo letalo
 - **Vreme**: jasno, oblačno, dež, nevihta s strelami in grmenjem, megla po dolinah ali sneg (pokrajina pobeli); ali **vreme v živo** – tako, kot je ta trenutek tam, kjer letiš (Open-Meteo). Veter in sunki vplivajo na let, puščica na zaslonu kaže smer in moč vetra
 - **Dan in noč**: sonce in luna sta na nebu tam, kjer sta ta trenutek (po uri v telefonu), ali pa izbereš jutro, dan, večer ali noč. Ponoči svetijo ulične luči ob pravih ulicah, okna hiš in stolpnic, osvetljene cerkve in gradovi, luči letališč (robne luči steze, prilet z utripajočimi lučmi, PAPI), rdeče luči na dimnikih in stolpih ter pozicijske luči, bliskavice in žarometi letal, tudi pri prometu v živo; na nebu so zvezde in luna z mesečevo meno
 - 35 letališč, med njimi Celovec, Gradec, Trst, Benetke, Zagreb, Reka in Pulj; meje na karti in obvestilo, ko preletiš mejo
@@ -71,9 +74,12 @@ Prva gradnja ustvari ključ za podpis `release.jks`. Shrani ga, ker telefon poso
 - `app/assets/teren.json`: letališča, kraji, vrhovi, meje in izhodišča
 - `app/assets/roads.bin`: ceste in železnice (opis zapisa v `tools/roads/README.md`)
 - `app/assets/zgradbe.bin`: visoke stavbe, dimniki, stolpi in cerkve (opis zapisa v `tools/buildings/README.md`)
+- `app/assets/mostovi.bin`: mostovi in viadukti (opis zapisa v `tools/bridges/README.md`)
+- `app/assets/ladje.json`: trajektne linije in sidrišča ladij (`tools/roads/fetch_ferries.py`)
 - `tools/terrain/`: skripte, ki iz javnih podatkov naredijo teren
 - `tools/roads/`: skripte, ki iz OpenStreetMap (prek Overture Maps) naredijo ceste
 - `tools/buildings/`: skripte, ki iz OpenStreetMap (prek Overture Maps) naredijo visoke stavbe, dimnike in cerkve
+- `tools/bridges/`: skripta, ki iz mostov v OpenStreetMap naredi `mostovi.bin`
 - `app/src/si/cessna/sim/MainActivity.java`: WebView, ki igro streže iz paketa, in posrednik za promet v živo
 
 ## Viri in licence
