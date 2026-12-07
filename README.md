@@ -7,6 +7,7 @@ Letalski simulator nad pravim reliefom Slovenije in sosednjih držav, kot Androi
 - Gozdovi po lidarskem modelu krošenj in gozdnih sestojih: višina dreves ter iglavci in listavci, kot rastejo v resnici
 - **Prave ceste in železnice** iz OpenStreetMap, od avtocest do ulic; hiše stojijo ob ulicah in so obrnjene proti njim, drevesa ne rastejo na cestah
 - Njive, naselja, skale, ledeniki, reke, jezera in morje z valovi in odsevi
+- **Grafika**: zračna perspektiva (daljni grebeni se postopoma zlijejo z modrino neba), nebo z barvami po višini sonca, mehki kopasti oblaki iz kosmov, ki jih sonce osvetli z vrha in ob robovih, spodaj pa so temnejši. Njihove sence padajo na tla in vodo, v oblaku je vse belo. Od blizu se v gozdu vidijo posamezne krošnje in v gorah skalovje; smreke imajo deblo in tri vence vej, listavci razgibano krošnjo; voda odseva nebo
 - **Prave visoke stavbe, dimniki in cerkve** iz OpenStreetMap: nebotičniki z okni (Ljubljana, Zagreb, Gradec …), Trboveljski dimnik (360 m) in drugi dimniki z rdeče-belimi pasovi, hladilni stolp v Šoštanju, TV stolpi in oddajniki ter okoli 11.000 cerkva z zvoniki
 - **Mostovi in viadukti v 3D** po pravih mostovih iz OpenStreetMap: viadukt Črni Kal na visokih stebrih, Solkanski most s kamnitim lokom, Krški most z dvema betonskima lokoma in več kot 11.000 drugih; pod njimi lahko preletiš, ponoči na njih svetijo luči
 - **Znamenitosti, narejene na roko**: Blejski otok s cerkvijo, zvonikom in 99 stopnicami, Blejski grad na skali, Ljubljanski grad z razglednim stolpom in zastavo, dimnik TEŠ (230 m); ponoči so osvetljeni
