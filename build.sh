@@ -6,7 +6,7 @@ cd "$(dirname "$0")/app"
 J=${ANDROID_JAR:-/usr/lib/android-sdk/platforms/android-23/android.jar}
 OUT=../build; rm -rf "$OUT"; mkdir -p "$OUT/obj" "$OUT/gen"
 aapt package -f -m -J "$OUT/gen" -M AndroidManifest.xml -S res -I "$J"
-javac -nowarn -source 8 -target 8 -bootclasspath "$J" -classpath "$J" -d "$OUT/obj" "$OUT"/gen/si/cessna/sim/R.java src/si/cessna/sim/MainActivity.java
+javac -nowarn -source 8 -target 8 -bootclasspath "$J" -classpath "$J" -d "$OUT/obj" "$OUT"/gen/si/cessna/sim/R.java src/si/cessna/sim/*.java
 dalvik-exchange --dex --min-sdk-version=23 --output="$OUT/classes.dex" "$OUT/obj"
 aapt package -f -M AndroidManifest.xml -S res -A assets -I "$J" -0 json -0 bin -F "$OUT/unsigned.apk"
 (cd "$OUT" && aapt add unsigned.apk classes.dex >/dev/null && zipalign -f -p 4 unsigned.apk aligned.apk)
