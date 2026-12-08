@@ -167,6 +167,10 @@ body.coaching .coach{display:block}
 .tg input{width:22px;height:22px;margin:1px 0 0;accent-color:var(--acc)}
 .tg b{font-weight:600}
 .tg small{grid-column:2;color:var(--mute);font-size:13px}
+.keyrow{padding:0 0 6px 32px}
+.keyrow input{width:100%;height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.08);color:inherit;font:500 15px Barlow,sans-serif}
+.keyrow input::placeholder{color:var(--mute)}
+.keyrow.off{display:none}
 .help{margin-top:8px;color:var(--mute);font-size:14px}
 .help summary{cursor:pointer;color:var(--ink);font-weight:600;padding:6px 0}
 .help p{margin:6px 0}
@@ -180,7 +184,7 @@ body.coaching .coach{display:block}
 <div id="menu" class="hide">
   <div class="card">
     <h1>Cessna nad Slovenijo</h1>
-    <p class="sub">Letala nad pravim reliefom Slovenije in sosednjih držav, od Grossglocknerja do Kvarnerja. 35 letališč, mesta in gradovi, mostovi in viadukti, promet na cestah, progah in morju. Načrt leta z avtopilotom, jadranje v vzgornikih in naloge z oceno pristanka.</p>
+    <p class="sub">Letala nad pravim reliefom Slovenije in sosednjih držav, od Grossglocknerja do Kvarnerja. 35 letališč, mesta in gradovi, mostovi in viadukti, promet na cestah, progah in morju. Letala in ladje v živo, načrt leta z avtopilotom, jadranje v vzgornikih in naloge z oceno pristanka.</p>
     <h2>Naloge</h2>
     <div class="starts" id="miss"></div>
     <h2>Letalo</h2>
@@ -192,7 +196,7 @@ body.coaching .coach{display:block}
     <h2>Čas dneva</h2>
     <div class="starts" id="tods"></div>
     <h2>Nastavitve</h2>
-    <label class="tg"><input type="checkbox" id="oAssist"><b>Pomoč pri letenju</b><small>Palica naprej in nazaj določa hitrost vzpenjanja ali spuščanja. Ko jo spustiš, letalo leti vodoravno in ne izgubi vzgona.</small></label>
+    <label class="tg"><input type="checkbox" id="oAssist"><b>Pomoč pri letenju</b><small>Palica naprej in nazaj določa hitrost vzpenjanja ali spuščanja. Ko jo spustiš, letalo leti vodoravno in ne izgubi vzgona. Brez pomoči letiš kot v pravem letalu: propeler pri vzletu vleče nos v levo, s smernim krmilom držiš kroglico na vrhu umetnega horizonta na sredini, prevlečeno letalo s polnim smernim krmilom pade v vrij.</small></label>
     <label class="tg"><input type="checkbox" id="oInvert"><b>Obrnjena palica gor–dol</b><small id="invDesc"></small></label>
     <label class="tg"><input type="checkbox" id="oSound"><b>Zvok motorja</b></label>
     <label class="tg"><input type="checkbox" id="oLabels"><b>Imena krajev, vrhov in letališč</b></label>
@@ -200,6 +204,8 @@ body.coaching .coach{display:block}
     <label class="tg"><input type="checkbox" id="oTurb"><b>Turbulenca</b><small>Rahlo premetavanje v zraku, močnejše nizko nad hribi. Lahka letala ga čutijo bolj kot potniško.</small></label>
     <label class="tg"><input type="checkbox" id="oLife"><b>Promet na tleh in na vodi</b><small>Avtomobili, tovornjaki in vlaki na pravih cestah in progah, trajekti, tovorne ladje, jadrnice in čolni. Na šibkejših telefonih ga lahko izklopiš.</small></label>
     <label class="tg"><input type="checkbox" id="oTraffic"><b>Promet v živo</b><small>Prava letala, ki so ta trenutek v zraku okoli tebe (ADS-B, airplanes.live in adsb.lol). Potrebuje internet.</small></label>
+    <label class="tg"><input type="checkbox" id="oShips"><b>Ladje v živo</b><small>Prave ladje, ki so ta trenutek na morju okoli tebe (AIS): tovorne ladje, tankerji, trajekti, ribiške ladje, jahte in jadrnice, na karti v barvah po vrsti. Potrebuje internet in brezplačen ključ: na aisstream.io se prijaviš (z GitHubom), v razdelku API Keys ustvariš ključ in ga prilepiš spodaj.</small></label>
+    <div class="keyrow" id="aisRow"><input id="oAisKey" type="text" inputmode="text" placeholder="Ključ API z aisstream.io" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
     <div class="gorow"><button class="go" id="go">Vzleti</button><button class="go sec" id="mCtl">Kontrole</button></div>
     <p class="note">Relief: Copernicus DEM GLO-90 (© DLR e.V. 2010–2014 in © Airbus Defence and Space GmbH 2014–2018, Copernicus, EU in ESA), v Sloveniji popravljen z lidarskim modelom krošenj. Gozdovi: lidarski model krošenj DMK 2023–2025 in gozdni sestoji (Zavod za gozdove Slovenije). Raba tal, vode in naselja: ESA WorldCover 2021 (CC BY 4.0). Ceste, železnice, visoke stavbe, dimniki in cerkve: © sodelavci OpenStreetMap (ODbL), prek Overture Maps. Steze: OurAirports. Meje: Natural Earth. Vreme v živo: Open-Meteo.com (CC BY 4.0).</p>
   </div>
@@ -288,7 +294,7 @@ const isTouch = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoi
 if (isTouch) document.body.classList.add('touch');
 const setLoad = (t, f) => { $('loadTxt').textContent = t; if (f != null) $('loadBar').style.width = Math.round(f * 100) + '%'; };
 const fail = (m) => { setLoad(m); $('load').classList.add('err'); };
-const settings = { assist: true, invert: false, sound: true, labels: true, traffic: true, life: true, turb: true, tilt: false, wx: 'clear', tod: 'now', start: 'LJBL:32', plane: 'c172', coached: false };
+const settings = { assist: true, invert: false, sound: true, labels: true, traffic: true, ships: false, aisKey: '', life: true, turb: true, tilt: false, wx: 'clear', tod: 'now', start: 'LJBL:32', plane: 'c172', coached: false };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('cessna-si') || '{}')); } catch (e) {}
 if (!settings.tilt15) { settings.tilt = false; settings.tilt15 = true; }
 const saveSettings = () => { try { localStorage.setItem('cessna-si', JSON.stringify(settings)); } catch (e) {} };
@@ -1814,7 +1820,7 @@ float zh3(vec3 p) { p = fract(p * vec3(0.1031, 0.103, 0.0973)); p += dot(p, p.yz
     const font = `${kind === 'big' ? 700 : 600} ${fpx}px "Barlow Semi Condensed", Barlow, sans-serif`;
     g.font = font; const w = Math.ceil(g.measureText(text).width) + pad * 2; cv.width = w; cv.height = fpx + pad * 2;
     g.font = font; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 7; g.strokeStyle = 'rgba(12,20,30,.88)';
-    g.strokeText(text, pad, cv.height / 2 + 1); g.fillStyle = kind === 'traffic' ? '#8fdcff' : kind === 'peak' ? '#fff0c2' : kind === 'apt' ? '#ffd45e' : '#ffffff'; g.fillText(text, pad, cv.height / 2 + 1);
+    g.strokeText(text, pad, cv.height / 2 + 1); g.fillStyle = kind === 'traffic' ? '#8fdcff' : kind === 'ship' ? '#9df0cf' : kind === 'peak' ? '#fff0c2' : kind === 'apt' ? '#ffd45e' : '#ffffff'; g.fillText(text, pad, cv.height / 2 + 1);
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.minFilter = THREE.LinearFilter; tex.generateMipmaps = false;
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false, sizeAttenuation: false, transparent: true, fog: false }));
     sp.center.set(0.5, 0); sp.position.set(x, y, z); sp.renderOrder = 5; sp.visible = false;
@@ -3215,32 +3221,61 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
         gBox(g, 10, 0, 1, 0, 5, 6.5, 11, 14.5, WH, WH, NOW); gBox(g, 14.6, 0, 1, 0, 0.5, 6.6, 12.3, 13.8, GLS, null, NOW); gCyl(g, -20, 0, 2, 1.8, 11, 17.5, LC(0xd2232a), 10, DK, false);
       }],
       bus2: [150, (g) => { hull(g, 24, 5.4, -0.8, 1.6, WH, LC(0x9a9a9a)); gBox(g, -1, 0, 1, 0, 8.5, 2.5, 1.6, 4.0, WH, WH, NOW); gBox(g, -1, 0, 1, 0, 8.3, 2.55, 2.4, 3.5, GLS, null, NOW); }],
-      cargoA: [24, (g) => {
+      cargoA: [48, (g) => {
         hull(g, 190, 30, -2, 11, LC(0x22416e), LC(0x7a2d23)); gBox(g, -80, 0, 1, 0, 8, 14, 11, 30, WH, WH, NOW); gBox(g, -80, 0, 1, 0, 7.5, 14.2, 25, 27.5, GLS, null, NOW); gCyl(g, -88, 0, 2.5, 2.3, 30, 35, DK, 8, DK, false);
         const CC = [0xc0392b, 0x2e86c1, 0xd4ac0d, 0x239b56, 0x7d3c98, 0xe67e22, 0x5d6d7e, 0xa04000].map(LC); let k = 0;
         for (let x = -62; x < 72; x += 13.5) for (let row = 0; row < 2; row++) { const h = 2.6 * (2 + ((k * 7) % 3)); gBox(g, x, (row - 0.5) * 13, 1, 0, 6.3, 6.2, 11, 11 + h, CC[k % 8], CC[(k + 3) % 8], NOW); k++; }
       }],
-      cargoB: [24, (g) => {
+      cargoB: [48, (g) => {
         hull(g, 180, 30, -2, 12, LC(0x7a2c1f), LC(0x8a8070)); gBox(g, -76, 0, 1, 0, 8, 13, 12, 29, WH, WH, NOW); gBox(g, -76, 0, 1, 0, 7.5, 13.2, 24, 26.5, GLS, null, NOW); gCyl(g, -84, 0, 2.5, 2.3, 29, 34, LC(0x1c1c1c), 8, DK, false);
         for (let x = -55; x < 70; x += 25) { gBox(g, x, 0, 1, 0, 9, 11, 12, 13.2, LC(0x5f5a52), LC(0x6a645b), NOW); gBox(g, x + 12, 0, 1, 0, 0.6, 0.6, 13, 24, LC(0xd4ac0d), null, NOW); }
       }],
-      cargoC: [24, (g) => {
+      cargoC: [48, (g) => {
         hull(g, 175, 28, -2, 10, LC(0x1d1f22), LC(0x7a3326)); gBox(g, -74, 0, 1, 0, 7, 12, 10, 26, WH, WH, NOW); gBox(g, -74, 0, 1, 0, 6.5, 12.2, 21.5, 24, GLS, null, NOW); gCyl(g, -81, 0, 2.3, 2.1, 26, 31, LC(0xd2232a), 8, DK, false);
         for (let x = -60; x < 70; x += 4) gBox(g, x, 0, 1, 0, 1.6, 0.5, 10, 11.4, LC(0x9a9a9a), null, NOW);
       }],
-      boat: [160, (g) => { hull(g, 8, 2.6, -0.4, 0.9, WH, LC(0xd8d2c4)); gBox(g, -0.3, 0, 1, 0, 1.4, 0.95, 0.9, 2.0, WH, WH, NOW); gBox(g, 0.3, 0, 1, 0, 0.75, 0.97, 1.3, 1.8, GLS, null, NOW); }],
-      sail: [160, (g) => {
+      boat: [220, (g) => { hull(g, 8, 2.6, -0.4, 0.9, WH, LC(0xd8d2c4)); gBox(g, -0.3, 0, 1, 0, 1.4, 0.95, 0.9, 2.0, WH, WH, NOW); gBox(g, 0.3, 0, 1, 0, 0.75, 0.97, 1.3, 1.8, GLS, null, NOW); }],
+      sail: [220, (g) => {
         hull(g, 10, 3.2, -0.5, 0.9, WH, LC(0xc9a978)); gBox(g, 0.8, 0, 1, 0, 0.09, 0.09, 0.9, 14.5, LC(0xcfd3d6), null, NOW);
         const sl = [[0.9, 1.6, 0], [0.9, 14.2, 0], [-3.6, 1.6, 0]], jb = [[1.0, 13.5, 0], [4.7, 1.2, 0], [1.0, 1.4, 0]], SC = LC(0xf8f6f0);
         for (const s of [1, -1]) { gPoly(g, sl, SC, 0, 6, s); gPoly(g, jb, SC, 2, 6, s); }
       }],
       row: [80, (g) => { hull(g, 4.2, 1.4, -0.25, 0.45, WH, LC(0x6b4a2e)); }],
       pletna: [24, (g) => { hull(g, 7.5, 2.0, -0.3, 0.7, LC(0x6e4b2a), LC(0x8a6440)); for (const x of [-1.6, 1.4]) for (const z of [-0.85, 0.85]) gBox(g, x, z, 1, 0, 0.05, 0.05, 0.7, 2.3, LC(0x5a3d22), null, NOW); gBox(g, -0.1, 0, 1, 0, 1.75, 1.0, 2.3, 2.45, LC(0xf3efe6), LC(0xc0392b), NOW); }],
+      // live ships only: tanker, car carrier, cruise ship, tug, fishing boat, navy patrol ship
+      tanker: [40, (g) => {
+        hull(g, 180, 32, -2, 9, LC(0x5c1f1b), LC(0x8a3a2c)); gBox(g, -76, 0, 1, 0, 7, 13, 9, 27, WH, WH, NOW); gBox(g, -76, 0, 1, 0, 7.1, 13.1, 22.5, 25, GLS, null, NOW);
+        gCyl(g, -84, 0, 2.6, 2.4, 27, 33, LC(0x1c1c1c), 8, DK, false); gBox(g, 4, 0, 1, 0, 70, 1.1, 9, 10.6, LC(0xa5aaae), null, NOW); gBox(g, 0, 0, 1, 0, 1.6, 14, 9, 10.4, LC(0xa5aaae), null, NOW);
+        gBox(g, 82, 0, 1, 0, 0.6, 0.6, 9, 21, LC(0xd4ac0d), null, NOW);
+      }],
+      carcar: [16, (g) => {
+        hull(g, 200, 32, -2, 8, LC(0x1f3550), null); gBox(g, -5, 0, 1, 0, 95, 16, 8, 40, WH, LC(0xd8dcdf), NOW); gBox(g, 90.3, 0, 1, 0, 0.4, 15, 35, 38.5, GLS, null, NOW);
+        gBox(g, -8, 0, 1, 0, 88, 16.1, 24, 26, LC(0x2a4a75), null, NOW); gCyl(g, -90, 0, 2.4, 2.2, 40, 45, LC(0x1c1c1c), 8, DK, false);
+      }],
+      cruise: [12, (g) => {
+        hull(g, 250, 32, -2, 12, WH, LC(0x9aa3ab)); gBox(g, -10, 0, 1, 0, 98, 15, 12, 40, WH, LC(0xc8d0d6), NOW);
+        for (const y of [15, 20.5, 26, 31.5]) gBox(g, -10, 0, 1, 0, 98.3, 15.3, y, y + 2.4, GLS, null, NOW);
+        gBox(g, -8, 0, 1, 0, 60, 15.8, 17.6, 19.6, LC(0xe67e22), null, NOW); gBox(g, 85, 0, 1, 0, 3.6, 15.4, 36, 38.6, GLS, null, NOW);
+        gBox(g, 0, 0, 1, 0, 34, 11, 40, 44.5, WH, LC(0x4aa3df), NOW); gBox(g, -78, 0, 1, 0, 9, 6, 40, 52, LC(0x23395d), DK, NOW);
+      }],
+      tug: [40, (g) => {
+        hull(g, 30, 10, -1.5, 2.5, LC(0x2b2b2b), LC(0x8a1f1f)); gBox(g, 3, 0, 1, 0, 4.5, 3.6, 2.5, 6, WH, WH, NOW);
+        gBox(g, 4, 0, 1, 0, 2.6, 3.0, 6, 8.6, WH, LC(0x8d9196), NOW); gBox(g, 4, 0, 1, 0, 2.65, 3.05, 7, 8.2, GLS, null, NOW); gCyl(g, -1, 0, 0.8, 0.7, 6, 9.5, LC(0xd4ac0d), 8, DK, false);
+      }],
+      fish: [40, (g) => {
+        hull(g, 25, 7, -1.2, 2.0, LC(0x2e5e8a), LC(0xc9c3b4)); gBox(g, 6, 0, 1, 0, 2.5, 2.6, 2, 5.2, WH, LC(0xc0392b), NOW); gBox(g, 6, 0, 1, 0, 2.55, 2.65, 4, 4.9, GLS, null, NOW);
+        gBox(g, 2, 0, 1, 0, 0.15, 0.15, 2, 11, LC(0xcfd3d6), null, NOW); gBox(g, -9, 0, 1, 0, 0.15, 3.2, 2, 7, LC(0xcfd3d6), null, NOW);
+      }],
+      navy: [12, (g) => {
+        const GR = LC(0x7d868c), GD = LC(0x5f676d);
+        hull(g, 90, 13, -2, 4.5, GR, GD); gBox(g, 8, 0, 1, 0, 14, 5.2, 4.5, 11, GR, GD, NOW); gBox(g, 18, 0, 1, 0, 3.5, 5.0, 9, 10.6, GLS, null, NOW);
+        gBox(g, 12, 0, 1, 0, 1.2, 1.2, 11, 22, GD, null, NOW); gCyl(g, 30, 0, 1.4, 1.4, 4.5, 6.2, GD, 8, GD, false);
+      }],
     };
     const LIM = {};
     for (const k in MODELS) {
       const [n, build] = MODELS[k], m = new THREE.InstancedMesh(lifeGeo(build), lifeMat, n);
-      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.count = 0; m.frustumCulled = false; m.visible = false; scene.add(m);
+      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.name = 'life:' + k; m.count = 0; m.frustumCulled = false; m.visible = false; scene.add(m);
       m.setColorAt(0, WH); m.instanceColor.setUsage(THREE.DynamicDrawUsage);
       LIM[k] = { m, n, i: 0 };
     }
@@ -3251,6 +3286,8 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
       _q.setFromAxisAngle(_y, Math.atan2(-uz, ux)); _p.set(x, y, z); _m.compose(_p, _q, _s);
       M.m.setMatrixAt(M.i, _m); M.m.setColorAt(M.i, col || WH); M.i++;
     }
+    // the same, stretched to a ship's length, height and beam
+    function lPutS(k, x, y, z, ux, uz, col, sx, sy, sz) { _s.set(sx, sy, sz); lPut(k, x, y, z, ux, uz, col); _s.set(1, 1, 1); }
     // lights at night (steady glow points): head and tail lights, lit carriages, ships' lights
     const LLN = 3000, llPos = new Float32Array(LLN * 3), llCol = new Float32Array(LLN * 3), llGp = new Float32Array(LLN * 4), llGeo = new THREE.BufferGeometry();
     llGeo.setAttribute('position', new THREE.BufferAttribute(llPos, 3).setUsage(THREE.DynamicDrawUsage)); llGeo.setAttribute('color', new THREE.BufferAttribute(llCol, 3).setUsage(THREE.DynamicDrawUsage)); llGeo.setAttribute('gp', new THREE.BufferAttribute(llGp, 4).setUsage(THREE.DynamicDrawUsage));
@@ -3626,8 +3663,51 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
     const SHIP_R = isTouch ? 16000 : 26000, BOAT_R = isTouch ? 6000 : 9000;
     function shipBox(x, z, ux, uz, hl, hw, y0, y1, msg) { if (Math.abs(x - S.pos.x) < hl + 300 && Math.abs(z - S.pos.z) < hl + 300) lifeOb.push({ x, z, ux, uz, hl, hw, y0, y1, msg }); }
     const _so = [0, 0, 0, 0, 0], _sn = [0, 0, 0, 0, 0], bList = [], SDIM = { ferry: [40, 8.5, 17.5], bus2: [12, 2.7, 4], pletna: [3.8, 1.1, 2.5] };
+    // live ships (AIS): models, collision boxes and lights; their position is worked out each frame in updateAis
+    function aisRender(cp, night) {
+      if (!aisOn() || !AIS.ships.size) return;
+      const R = SHIP_R * 1.3;
+      for (const s of AIS.ships.values()) {
+        if (!s.has || !s.K) continue;
+        const x = s.dx, z = s.dz;
+        if (Math.abs(x - cp.x) > R || Math.abs(z - cp.z) > R) continue;
+        const K = s.K, ux = Math.sin(s.dh), uz = -Math.cos(s.dh);
+        lPutS(K.k, x, 0, z, ux, uz, K.col, K.sx, K.sy, K.sz);
+        shipBox(x, z, ux, uz, K.L / 2, K.B / 2, -2, K.H, s.name ? `Zadel si ladjo ${s.name}.` : 'Zadel si ladjo.');
+        if (!night) continue;
+        // lights stand just outside the hull, or above it, so the ship's own model does not hide them
+        const L = K.L, H = K.H, big = L > 50, w = K.B * 0.5 + 0.4, pk = K.k;
+        const fore = pk === 'cruise' || pk === 'ferry' || pk === 'navy' || pk === 'bus2' || pk === 'boat' || pk === 'fish' || pk === 'tug';
+        const fb = big ? (fore ? L * 0.3 : -L * 0.32) : L * 0.05, yb = big ? H * 0.78 : Math.max(H * 0.6, 1.5);
+        const P = (f, sd, y, r, g, b, sz) => lLight(x + ux * f - uz * sd, y, z + uz * f + ux * sd, r, g, b, sz);
+        if (s.sp > 0.5) {
+          // under way: masthead lights (two on a big ship, the aft one higher), red to port, green to starboard, white astern
+          P(L * 0.28, 0, pk === 'sail' ? H * 1.01 : H * 0.92, 1, 1, 0.92, big ? 3.2 : 1.8);
+          if (big) P(-L * 0.25, 0, H * 1.04, 1, 1, 0.92, 3.2);
+          P(fb, -w, yb, 1, 0.1, 0.1, big ? 2.6 : 1.6);
+          P(fb, w, yb, 0.1, 1, 0.3, big ? 2.6 : 1.6);
+          P(-L * 0.5 - 0.3, 0, Math.max(H * 0.3, 1.2), 1, 1, 0.92, big ? 2.4 : 1.4);
+        } else {
+          // at anchor or moored: white lights fore and aft
+          P(L * 0.45, 0, big ? H * 0.7 : Math.max(H * 0.5, 2), 1, 1, 0.92, big ? 3.2 : 1.6);
+          if (big) P(-L * 0.45, 0, H * 0.9, 1, 1, 0.92, 3.2);
+        }
+        // lit windows: decks of passenger ships, the accommodation block and deck floodlights of the others (near ones only)
+        if (big && Math.abs(x - cp.x) + Math.abs(z - cp.z) < 9000) {
+          if (pk === 'cruise' || pk === 'ferry') {
+            for (let f = -0.38; f <= 0.39; f += 0.095) for (const yv of pk === 'cruise' ? [0.5, 0.64, 0.78] : [0.5, 0.66]) { P(L * f, w, H * yv, 1, 0.85, 0.6, 1.6); P(L * f, -w, H * yv, 1, 0.85, 0.6, 1.6); }
+          } else {
+            const fa = fore ? L * 0.3 : -L * 0.36;
+            for (const yv of [0.62, 0.76]) { P(fa, w, H * yv, 1, 0.85, 0.6, 1.8); P(fa, -w, H * yv, 1, 0.85, 0.6, 1.8); }
+            for (let f = -0.2; f <= 0.31; f += 0.17) P(L * f, 0, H * 0.95, 1, 0.92, 0.75, 2.2);
+          }
+        }
+      }
+    }
     function updateShips(t, cp, night) {
+      const live = aisOn() && AIS.nearN >= 3 && performance.now() - AIS.last < 120000;
       for (const F of FER) {
+        if (live && F.kind === 'ferry' && F.wl === 0) continue;
         if (F.x1 < cp.x - SHIP_R || F.x0 > cp.x + SHIP_R || F.z1 < cp.z - SHIP_R || F.z0 > cp.z + SHIP_R) continue;
         const [s, dir] = pingPong(F.e.L, F.v, t + F.ph * 2 * (F.e.L / F.v + F.dwell), F.dwell);
         lAtXZ(F.e, s, _so);
@@ -3650,6 +3730,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
       // ships at anchor lie head to wind, swinging a little
       const wl2 = turb.wind.x * turb.wind.x + turb.wind.z * turb.wind.z, wd = Math.atan2(-turb.wind.z, -turb.wind.x);
       for (const A of ANCH) {
+        if (live) break;
         if (Math.abs(A.x - cp.x) > SHIP_R || Math.abs(A.z - cp.z) > SHIP_R) continue;
         const h = (wl2 > 1 ? wd : 0.6) + A.dh + Math.sin(t * 0.004 + A.sw) * 0.12, ux = Math.cos(h), uz = Math.sin(h);
         lPut(A.kind, A.x, 0, A.z, ux, uz, null);
@@ -3673,6 +3754,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
         const len = Math.hypot(P.bx - P.ax, P.bz - P.az), [s, dir] = pingPong(len, 1.25, t + i * 260, 240), f = s / len;
         lPut('pletna', P.ax + (P.bx - P.ax) * f, 475.4, P.az + (P.bz - P.az) * f, ((P.bx - P.ax) / len) * dir, ((P.bz - P.az) / len) * dir, null);
       }
+      aisRender(cp, night);
     }
     // all of it once a frame; traffic on the ground only when it can be seen (below about 3 km above the ground); still while paused
     let lJob = null, lClock = (Date.now() / 1000) % 100000, lBuildMs = 0;
@@ -3685,6 +3767,11 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
     function lifeUpdate2(dt, cp, agl) {
       if (settings.life === false) {
         if (llPts.visible || cars.length || trains.length || lifeOb.length) { for (const k in LIM) { LIM[k].m.count = 0; LIM[k].m.visible = false; } llPts.visible = false; lifeOb = []; cars.length = 0; trains.length = 0; }
+        if (!aisOn() || !AIS.ships.size) return;
+        for (const k in LIM) LIM[k].i = 0;
+        llN = 0; lifeOb = [];
+        const night = TOD.night > 0.01;
+        aisRender(cp, night); lifeFlush(night);
         return;
       }
       const d = state !== 'pause' && state !== 'map' ? dt : 0;
@@ -3704,6 +3791,9 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
       updateCars(d, cp, low && agl < 2400, night);
       updateTrains(d, cp, low, night);
       updateShips(lClock, cp, night);
+      lifeFlush(night);
+    }
+    function lifeFlush(night) {
       for (const k in LIM) { const M = LIM[k]; M.m.count = M.i; M.m.visible = M.i > 0; if (M.i) { M.m.instanceMatrix.needsUpdate = true; M.m.instanceColor.needsUpdate = true; } }
       llGeo.setDrawRange(0, llN); llPts.visible = llN > 0 && night;
       if (llN && night) { llGeo.attributes.position.needsUpdate = true; llGeo.attributes.color.needsUpdate = true; llGeo.attributes.gp.needsUpdate = true; }
@@ -4109,6 +4199,20 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
     p.vapp = p.appFlap != null ? 1.27 * Math.sqrt((2 * p.m * G) / (1.225 * p.S * (p.clmax + p.fcm[p.appFlap]))) : 1.4 * Math.sqrt((2 * p.m * G) / (1.225 * p.S * (p.clmax + p.fcm[1])));
     if (p.toFlap != null) p.vr = Math.round((1.08 * Math.sqrt((2 * p.m * G) / (1.225 * p.S * (p.clmax + p.fcm[p.toFlap]))) * 3.6) / 5) * 5;
   }
+  // handling by hand and on the ground: pdrag, drag of a propeller that is not pulling (idle or windmilling, × wing area);
+  // dih, roll away from a sideslip; adv, adverse yaw of the ailerons; pyaw, the propeller's pull to the left in the air
+  // (slipstream, P-factor); pgy, the same on the ground; wv, the fin turning the nose into a crosswind on the ground;
+  // spinR, spinP: turn rate (rad/s) and nose attitude in a spin; rot0, rot1, rotR: the elevator's authority (with the slipstream)
+  // at which the nose wheel starts to come up and at which it comes all the way, and how fast it rises
+  const MECH = {
+    c172: { pdrag: 0.012, dih: 1.2, adv: 0.07, pyaw: 0.22, pgy: 0.025, wv: 0.34, spinR: 2.4, spinP: -0.85, rot0: 0.5, rotR: 0.15 },
+    virus: { pdrag: 0.004, dih: 1.0, adv: 0.06, pyaw: 0.18, pgy: 0.02, wv: 0.3, spinR: 2.6, spinP: -0.9, rot0: 0.5, rotR: 0.16 },
+    velis: { pdrag: 0.005, dih: 1.0, adv: 0.06, pyaw: 0.15, pgy: 0.018, wv: 0.3, spinR: 2.6, spinP: -0.9, rot0: 0.5, rotR: 0.16 },
+    glider: { pdrag: 0, dih: 0.8, adv: 0.12, pyaw: 0, pgy: 0, wv: 0.25, spinR: 1.9, spinP: -0.75, rot0: 0.45, rotR: 0.12 },
+    pc9: { pdrag: 0.016, dih: 0.8, adv: 0.05, pyaw: 0.35, pgy: 0.05, wv: 0.3, spinR: 3.0, spinP: -0.95, rot0: 0.5, rotR: 0.12 },
+    a320: { pdrag: 0, dih: 0, adv: 0, pyaw: 0, pgy: 0, wv: 0, spinR: 0, spinP: 0, rot0: 0.25, rot1: 0.6, rotR: 0.055 },
+  };
+  for (const p of PLANES) Object.assign(p, MECH[p.id]);
   let AC = PLANES[0], rig = null;
   const RIGS = {};
   const fInt = (arr, f) => { const i = Math.min(Math.floor(f), arr.length - 2), t = f - i; return arr[i] + (arr[i + 1] - arr[i]) * t; };
@@ -4119,7 +4223,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
     if (a > as) return Math.max(clmax - (a - as) * 4, 0.95 * Math.sin(2 * aa));
     return Math.min(-clmax * 0.75 + (an - a) * 4, 0.95 * Math.sin(2 * aa));
   }
-  const S = { pos: V3(), vel: V3(), q: new THREE.Quaternion(), w: V3(), pv: V3(0, 0, -1), thr: 0, flap: 0, flapT: 0, ground: true, crashed: false, alpha: 0, rpm: 700, prpm: 700, td: false, landed: false, engOut: false, agl: 0, stall: 0, rwy: null, surf: { h: 0, water: false }, gearDown: true, gearPos: 1, bat: 0, batOut: false, spool: 0, n1: 0.21, ias: 0, mach: 0, sig: 1, stalled: false, te: 0, eLast: null };
+  const S = { pos: V3(), vel: V3(), q: new THREE.Quaternion(), w: V3(), pv: V3(0, 0, -1), thr: 0, flap: 0, flapT: 0, ground: true, crashed: false, alpha: 0, rpm: 700, prpm: 700, td: false, landed: false, engOut: false, agl: 0, stall: 0, rwy: null, surf: { h: 0, water: false }, gearDown: true, gearPos: 1, bat: 0, batOut: false, spool: 0, n1: 0.21, ias: 0, mach: 0, sig: 1, stalled: false, te: 0, eLast: null, T: 0, lw: 1, ball: 0, spin: 0, spinA: 0, spinT: 0, trim: null };
   const inp = { pitch: 0, roll: 0, yaw: 0, brake: false };
   const _f = V3(), _u = V3(), _r = V3(), _vb = V3(), _qi = new THREE.Quaternion(), _F = V3(), _vd = V3(), _ld = V3(), _dq = new THREE.Quaternion(), _ax = V3(), _t = V3(), _e = new THREE.Euler(0, 0, 0, 'YXZ');
   const gearH = () => (AC.retract ? lerp(AC.belly, AC.gear, S.gearPos) : AC.gear);
@@ -4311,6 +4415,9 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
       const lap = AC.turbo ? Math.min(1, sig * 1.3) : AC.electric ? 1 : Math.pow(sig, 1.1);
       T = on ? Math.min(S.thr * AC.tst * sig, (S.thr * AC.pw * lap) / Math.max(V, 8)) : 0;
     }
+    // a propeller that is not pulling (idle, or windmilling with the engine stopped; a turboprop feathers its own) brakes the aircraft
+    if (AC.pdrag && V > 5) T -= qS * AC.pdrag * (on ? Math.max(0, 1 - S.thr / 0.2) : AC.turbo ? 0.25 : 1);
+    S.T = T;
     if (AC.electric && on && S.thr > 0) {
       S.bat = Math.max(0, S.bat - (S.thr * AC.pmax * dt) / 3600);
       if (S.bat <= 0 && !S.batOut) { S.batOut = true; toast('Baterija je prazna. Jadraj do najbližjega letališča ali travnika.', 5000); }
@@ -4324,12 +4431,24 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
       _F.addScaledVector(_r, -qS * 1.1 * sb);
     }
     _F.addScaledVector(_f, T);
+    // the weight left on the wheels (the wings carry the rest; an airliner's spoilers dump it) and the slip ball (sideways force)
+    S.lw = AC.jet ? 1 : clamp(-_F.y / (AC.m * G), 0, 1);
+    S.ball = V > 3 ? clamp(((qS * (1.1 + CD) * sb) / (AC.m * G)) * 4, -1, 1) : 0;
     S.alpha = alpha; S.stall = (clmax - cl0) / AC.cla - alpha;
     if (AC.jet && !S.ground && !S.crashed && S.stall < 0.035 && S.thr < 1) { S.thr = 1; setThrUI(); toast('Premajhna hitrost: motorja samodejno na polni potisk.', 3000); }
     const ctrl = clamp(qd / AC.qref, 0, 1.4), stab = Math.min(ctrl, 1);
     S.vel.addScaledVector(_F, dt / AC.m);
     S.pos.addScaledVector(S.vel, dt);
     if (AC.glider) { const e = S.pos.y + (V * V) / (2 * G); if (S.eLast != null && !S.ground) S.te += ((e - S.eLast) / dt - S.te) * Math.min(1, dt / 0.9); S.eLast = e; }
+    if (!AC.jet) {
+      // the trim (the angle of attack flown hands off): at the start set for level flight at that speed, on the ground for the climb
+      // after take-off; flying by hand, holding the stick off centre slowly trims toward where it is held, as a pilot would
+      const amax = (clmax - cl0) / AC.cla - 0.06;
+      if (S.trim == null) { const Vt = S.ground ? 1.35 * AC.vs : Math.max(V, 1.25 * AC.vs); S.trim = ((AC.m * G) / (0.5 * rho * Vt * Vt * AC.S) - cl0) / AC.cla; }
+      if (settings.assist || ap.on) S.trim = alpha;
+      else if (Math.abs(inp.pitch) > 0.12 && !S.ground && !S.spin) S.trim += (Math.min(alpha, amax) - S.trim) * Math.min(1, dt / 4);
+      S.trim = clamp(S.trim, -0.05, amax);
+    }
     if (S.ground) groundStep(dt, ctrl);
     else { airStep(dt, ctrl, stab, alpha, beta, cl0, clmax, qS, V); contact(); }
     obstacleCheck(dt);
@@ -4362,7 +4481,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
       S.stalled = false;
     } else {
       // the jet holds its flight path when the stick is let go (fly-by-wire); the light planes trim for one angle of attack
-      const gm = Math.asin(clamp(Vi > 1 ? S.vel.y / Vi : 0, -1, 1)), aTrim = AC.jet ? clamp(((AC.m * G * Math.cos(gm)) / Math.max(Math.cos(bank), 0.3) / Math.max(qS, 50) - cl0) / AC.cla, -0.05, (clmax - cl0) / AC.cla - 0.05) : 0.02;
+      const gm = Math.asin(clamp(Vi > 1 ? S.vel.y / Vi : 0, -1, 1)), aTrim = AC.jet ? clamp(((AC.m * G * Math.cos(gm)) / Math.max(Math.cos(bank), 0.3) / Math.max(qS, 50) - cl0) / AC.cla, -0.05, (clmax - cl0) / AC.cla - 0.05) : S.trim;
       tx = inp.pitch * AC.pitch * ctrl - (AC.jet ? AC.resp[0] * 0.55 : 4.5) * (alpha - aTrim) * stab;
       tz = -inp.roll * AC.roll * ctrl;
       ty = -inp.yaw * AC.yaw * ctrl - 2.5 * beta * stab;
@@ -4373,11 +4492,36 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
         const ov = Math.max(S.ias - AC.vne * 0.98, (S.mach - AC.mmo) * 300); if (ov > 0) tx = Math.max(tx, Math.min(ov * 0.01, 0.15));
         const th = Math.asin(clamp(_f.y, -1, 1)); if (th > 0.52) tx = Math.min(tx, -(th - 0.52) * 2.5); if (th < -0.26) tx = Math.max(tx, (-0.26 - th) * 2.5);
         S.stalled = false;
-      } else if (S.stall < -0.01) {
-        // past the stall one wing drops and the nose falls through
-        if (!S.stalled) { S.stalled = true; turb.sdir = Math.random() < 0.5 ? -1 : 1; }
-        tz += turb.sdir * AC.roll * 0.4 * Math.min(1, -S.stall * 12);
-      } else S.stalled = false;
+      } else {
+        // the wings roll away from a sideslip (dihedral), the ailerons yaw the nose the other way (adverse yaw, more when slow), and at
+        // high power and low speed the propeller's slipstream and P-factor pull the nose left: the rudder keeps the ball in the middle
+        const cln = clamp((cl0 + AC.cla * alpha) / clmax, 0, 1);
+        tz += AC.dih * beta * stab;
+        ty += AC.adv * inp.roll * cln + AC.pyaw * (S.T / (AC.m * G)) * clamp(1.9 - V / (1.25 * AC.vs), 0, 1);
+        if (S.stall < -0.01) {
+          // past the stall one wing drops (in a skid the inner one) and the nose falls through
+          if (!S.stalled) { S.stalled = true; turb.sdir = beta > 0.02 ? 1 : beta < -0.02 ? -1 : Math.random() < 0.5 ? -1 : 1; }
+          tz += turb.sdir * AC.roll * 0.4 * Math.min(1, -S.stall * 12);
+        } else S.stalled = false;
+        // a spin: stalled with the stick held back and full rudder, the aircraft autorotates nose down about the vertical. Opposite
+        // rudder with the stick forward stops it in about half a turn; letting go of the controls stops it too, more slowly
+        const pro = inp.pitch > 0.4 && inp.yaw * (S.spin || Math.sign(inp.yaw)) > 0.5;
+        if (!S.spin) {
+          S.spinT = AC.spinR && pro && S.stall < 0.012 && S.ias < AC.vs * 1.6 ? S.spinT + dt : 0;
+          if (S.spinT > 0.5) { S.spin = Math.sign(inp.yaw); S.spinA = 0.05; toast('Vrij! Za izhod pritisni smerno krmilo v nasprotno stran in potisni palico naprej.', 4500); }
+        }
+        if (S.spin) {
+          const d = S.spin, rec = inp.yaw * d < -0.3 ? 1.1 : 0.35 + (inp.pitch < -0.2 ? 0.45 : 0);
+          S.spinA = clamp(S.spinA + (pro ? 0.7 : -rec) * dt, 0, 1);
+          if (S.spinA <= 0) S.spin = S.spinT = 0;
+          else {
+            // the turn about the vertical seen in the aircraft's own axes, with the nose held low and the wings banked into the spin
+            const a = S.spinA, th = Math.asin(clamp(_f.y, -1, 1));
+            _t.set(0, -d * AC.spinR * a, 0).applyQuaternion(_qi.copy(S.q).invert());
+            tx += (_t.x + (AC.spinP - th) * 2.2 - tx) * a; ty += (_t.y - ty) * a; tz += (_t.z - (d * 0.4 - bank) * 1.5 - tz) * a;
+          }
+        }
+      }
     }
     tz += turb.roll * 0.18 * clamp(75 / (AC.m / AC.S), 0.12, 1);
     const w = S.w;
@@ -4388,19 +4532,29 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
   function groundStep(dt, ctrl) {
     _e.setFromQuaternion(S.q, 'YXZ');
     let pitch = _e.x, yaw = _e.y;
-    pitch = clamp(pitch + (inp.pitch * 0.9 * Math.min(ctrl, 1.2) - 0.9 * pitch) * dt, 0, AC.rotMax || 0.22);
+    // the nose wheel comes up once the elevator (in the airflow and the propeller's slipstream) can lift it, and at a steady rate
+    const pm = AC.rotMax || 0.22, el = inp.pitch * (Math.min(ctrl, 1.2) + (AC.jet || AC.glider ? 0 : 0.25 * S.thr)), r0 = AC.rot0 || 0.5, r1 = AC.rot1 || 1;
+    pitch = clamp(pitch + clamp(clamp((el - r0) / (r1 - r0), 0, 1) * pm - pitch, -AC.rotR * 1.5 * dt, AC.rotR * dt), 0, pm);
     const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
     let along = S.vel.x * fx + S.vel.z * fz;
     const steer = clamp(inp.yaw + inp.roll, -1, 1);
     yaw -= steer * 0.5 * clamp(Math.abs(along) / 4, 0, 1) / (1 + Math.abs(along) / 16) * dt * (along < 0 ? -1 : 1);
+    if (!settings.assist && !ap.on) {
+      // by hand: the fin turns the nose into a crosswind, and at high power and low speed the propeller pulls it left
+      const ax = S.vel.x - turb.wind.x, az = S.vel.z - turb.wind.z, lat = ax * Math.cos(yaw) - az * Math.sin(yaw), mv = clamp(Math.abs(along) / 3, 0, 1);
+      yaw -= ((AC.wv * lat * Math.hypot(ax, az)) / (AC.vs * AC.vs)) * mv * dt;
+      yaw += AC.pgy * (S.engOut ? 0 : S.thr) * clamp(1 - Math.abs(along) / (1.3 * AC.vs), 0, 1) * mv * dt;
+    }
     S.q.setFromEuler(_e.set(pitch, yaw, 0, 'YXZ'));
     S.w.set(0, 0, 0);
     const nfx = -Math.sin(yaw), nfz = -Math.cos(yaw);
     along = S.vel.x * nfx + S.vel.z * nfz;
     const kl = Math.exp(-dt * 10), lx = (S.vel.x - nfx * along) * kl, lz = (S.vel.z - nfz * along) * kl;
-    const rw = runwayAt(S.pos.x, S.pos.z);
-    let dec = (rw ? 0.02 : 0.06) * G;
-    if ((AC.glider ? S.thr > 0.85 : S.thr < 0.05) || inp.brake) dec += 3.4;
+    // rolling and braking friction grow with the weight on the wheels; grass, a wet runway and snow brake worse
+    const rw = runwayAt(S.pos.x, S.pos.z), hard = !!rw && rw.paved !== false, wc = WX.c;
+    const mu = (hard ? 0.42 : 0.28) * (wc.snowG > 0.5 ? 0.45 : 1 - 0.35 * clamp(wc.rain * 1.5, 0, 1));
+    let dec = (hard ? 0.02 : rw ? 0.04 : 0.06) * G * Math.max(S.lw, 0.3);
+    if ((AC.glider ? S.thr > 0.85 : S.thr < 0.05) || inp.brake) dec += mu * G * S.lw * (AC.jet ? 0.7 : 1);
     along = Math.sign(along) * Math.max(0, Math.abs(along) - dec * dt);
     S.vel.x = nfx * along + lx; S.vel.z = nfz * along + lz;
     const sf = surface(S.pos.x, S.pos.z);
@@ -4497,7 +4651,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
   // the airliner needs a long paved runway; the small planes skip the cruise start
   const startOk = (s) => (s.jet != null ? s.jet === !!AC.jet : !(AC.jet && s.kind === 'rwy' && s.r.len < 1800));
   function headingQuat(hdgRad, pitch = 0) { return new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, -hdgRad, 0, 'YXZ')); }
-  function resetFlight() { S.w.set(0, 0, 0); S.crashed = false; S.td = false; S.landed = false; S.flap = S.flapT; rig.root.visible = true; inp.pitch = inp.roll = inp.yaw = 0; S.bat = AC.bat || 0; S.batOut = false; S.stalled = false; S.te = 0; S.eLast = null; S.engOut = false; LND = null; if (boom) { scene.remove(boom.g); boom = null; } }
+  function resetFlight() { S.w.set(0, 0, 0); S.crashed = false; S.td = false; S.landed = false; S.flap = S.flapT; rig.root.visible = true; inp.pitch = inp.roll = inp.yaw = 0; S.bat = AC.bat || 0; S.batOut = false; S.stalled = false; S.te = 0; S.eLast = null; S.engOut = false; S.spin = S.spinA = S.spinT = 0; S.ball = 0; S.lw = 1; S.trim = null; LND = null; if (boom) { scene.remove(boom.g); boom = null; } }
   function placeStart(st) {
     resetFlight();
     if (AC.glider && st.kind === 'rwy') {
@@ -4838,6 +4992,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
     mmg.fillStyle = '#6f8f5a'; mmg.fillRect(0, 0, S2, S2);
     const sx0 = cx - span / 2, sz0 = cz - span / 2, ax = Math.max(0, sx0), az = Math.max(0, sz0), bx = Math.min(MW, sx0 + span), bz = Math.min(MH, sz0 + span), k = S2 / span;
     if (bx > ax && bz > az) mmg.drawImage(mapCv, ax, az, bx - ax, bz - az, (ax - sx0) * k, (az - sz0) * k, (bx - ax) * k, (bz - az) * k);
+    shipDraw(mmg, (x, z) => [((x - X0) / MC - sx0) * k, ((z - Z0) / MC - sz0) * k], 1.2, (x, y) => (x - 128) ** 2 + (y - 128) ** 2 < 120 ** 2);
     trDraw(mmg, (x, z) => [((x - X0) / MC - sx0) * k, ((z - Z0) / MC - sz0) * k], 1.4, (x, y) => (x - 128) ** 2 + (y - 128) ** 2 < 120 ** 2);
     planDrawMini(sx0, sz0, k);
     mmg.translate(128, 128); mmg.rotate((heading() * Math.PI) / 180);
@@ -4867,6 +5022,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
       if (k.h < 2400) continue;
       const [x, y] = P(k.x, k.z); bmg.fillStyle = '#fff0c2'; bmg.font = `600 ${11 * dpr}px "Barlow Semi Condensed", sans-serif`; bmg.strokeText('▲ ' + k.name, x, y); bmg.fillText('▲ ' + k.name, x, y);
     }
+    shipDraw(bmg, P, dpr);
     trDraw(bmg, P, dpr);
     planDrawBig(P, dpr);
     const [px, py] = P(S.pos.x, S.pos.z), hd = (heading() * Math.PI) / 180;
@@ -5119,6 +5275,12 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
     pg.strokeStyle = '#fff'; pg.lineWidth = 2; for (let k = -2; k <= 2; k++) { if (!k) continue; const y = off - k * 0.1745 * 160 / 2; pg.beginPath(); pg.moveTo(-14, y); pg.lineTo(14, y); pg.stroke(); }
     pg.beginPath(); pg.moveTo(-R * 2, off); pg.lineTo(R * 2, off); pg.stroke(); pg.restore();
     pg.strokeStyle = '#ffb020'; pg.lineWidth = 5; pg.beginPath(); pg.moveTo(X(1) - 34, Y); pg.lineTo(X(1) - 12, Y); pg.lineTo(X(1), Y + 8); pg.lineTo(X(1) + 12, Y); pg.lineTo(X(1) + 34, Y); pg.stroke();
+    // slip ball at the top of the attitude indicator: in a turn flown well it stays between the lines (step on the ball: rudder
+    // toward the side it leans to)
+    const by = Y - R + 21;
+    pg.fillStyle = 'rgba(10,11,13,.88)'; pg.fillRect(X(1) - 36, by - 10, 72, 20); pg.strokeStyle = '#e8e8e8'; pg.lineWidth = 2;
+    pg.beginPath(); pg.moveTo(X(1) - 9, by - 10); pg.lineTo(X(1) - 9, by + 10); pg.moveTo(X(1) + 9, by - 10); pg.lineTo(X(1) + 9, by + 10); pg.stroke();
+    pg.fillStyle = '#f4f4f4'; pg.beginPath(); pg.arc(X(1) + clamp(S.ball, -1, 1) * 27, by, 7.5, 0, 7); pg.fill();
     // altimeter (feet)
     const ft = (S.pos.y - AC.gear) * 3.281;
     dial(X(2), Y, R); ticks(X(2), Y, R, -Math.PI / 2, Math.PI * 1.5, 50, 6, 1.5); ticks(X(2), Y, R, -Math.PI / 2, Math.PI * 1.3, 9, 12, 3);
@@ -5584,6 +5746,215 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
     }
     g.restore();
   }
+  // ---------------------------------------------------------------- live ships: AIS from aisstream.io, through the app
+  // The app keeps one connection to the service open for the sea around the player and hands the page the new messages
+  // at each poll. A ship reports its position every few seconds (under way) to every few minutes (at anchor); in between
+  // it sails on along its course at its speed. Name, type and size come in their own messages every few minutes, so
+  // they are remembered on the phone for the next flight. The reported position is that of the ship's GPS antenna,
+  // the size says how far it is from the bow, stern and sides: the model is moved to the middle of the hull.
+  const AIS = { ships: new Map(), next: 0, busy: false, ok: null, first: true, last: 0, bad: null, near: false, nearT: 0, nx: 0, nz: 0, cache: {}, dirty: false, saveT: 0, tLab: 0, web: false, nearN: 0 };
+  try { AIS.cache = JSON.parse(localStorage.getItem('cessna-ais') || '{}') || {}; } catch (e) { AIS.cache = {}; }
+  const AIS_R = 45;   // km around the player
+  const aisOn = () => !!settings.ships && !!(settings.aisKey || '').trim();
+  // models: length, beam and height of each (as built), map colour and a word for each kind (colours as on the ship-tracking sites)
+  const AIS_M = { cargoA: [190, 30, 35], cargoB: [180, 30, 34], cargoC: [175, 28, 31], tanker: [180, 32, 33], carcar: [200, 32, 45], cruise: [250, 32, 52], ferry: [80, 17, 17.5], bus2: [24, 5.4, 4], tug: [30, 10, 9.5], fish: [25, 7, 11], navy: [90, 13, 22], boat: [8, 2.6, 2.2], sail: [10, 3.2, 14.5] };
+  const AIS_CAT = { cargo: '#7ccf6a', tanker: '#e2504c', pass: '#4f8ff0', hsc: '#f2d23c', serv: '#3fc8d6', fish: '#f0996a', yacht: '#d06ad6', navy: '#9aa5ae', other: '#c5cbd1' };
+  // a boat's colour tints the whole model, so only light ones (rescue boats orange)
+  const AIS_YACHT = [0xffffff, 0xffffff, 0xf4f1ea, 0xe3ebf4, 0xdcdfe2, 0xf2e8d5].map((c) => new THREE.Color(c)), AIS_RESC = new THREE.Color(0xffa860);
+  // which model for a ship, from its AIS type (and its name and size where the type says little)
+  function aisKind(s) {
+    const t = s.type, n = s.name.toUpperCase(), h = Math.imul(s.id | 0, 2654435761) >>> 0;
+    let k, cat, w, Ld;
+    if (t >= 80 && t <= 89) { k = 'tanker'; cat = 'tanker'; w = 'tanker'; Ld = 150; }
+    else if (t >= 70 && t <= 79) {
+      cat = 'cargo'; w = 'tovorna ladja'; Ld = 160;
+      if (/HOEGH|H.EGH|GRANDE|GLOVIS|NEPTUNE|MORNING|AUTOSTAR|AUTOSKY|AUTOPRIDE|SIEM |UECC|HIGHWAY|LEADER|WALLENIUS|PCTC|CAR CARRIER/.test(n)) { k = 'carcar'; w = 'ladja za avtomobile'; }
+      else if (/^MSC |MAERSK|CMA CGM|COSCO|^EVER |HAPAG|^ONE |YM |YANG MING|^ZIM |^HMM |OOCL|^APL |X-PRESS|CONTAINER|SEALAND|^CSCL|^SAFMARINE/.test(n)) { k = 'cargoA'; w = 'kontejnerska ladja'; }
+      else k = ['cargoA', 'cargoB', 'cargoC', 'cargoB', 'cargoC'][h % 5];
+    } else if (t >= 60 && t <= 69) {
+      cat = 'pass'; Ld = 90;
+      if (s.len > 160) { k = 'cruise'; w = 'potniška ladja'; } else if (s.len > 45 || (!s.len && /JADROLINIJA|LIBERTY|VENEZIA|TRAGHETT|FERRY|KAPETAN|ANEK|MINOAN|GRIMALDI|MOBY|SNAV/.test(n))) { k = 'ferry'; w = 'trajekt'; } else { k = 'bus2'; w = 'potniška ladja'; Ld = 28; }
+    } else if (t >= 40 && t <= 49) { k = 'bus2'; cat = 'hsc'; w = 'hitra ladja'; Ld = 35; }
+    else if (t === 30) { k = 'fish'; cat = 'fish'; w = 'ribiška ladja'; Ld = 20; }
+    else if (t === 31 || t === 32 || t === 52) { k = 'tug'; cat = 'serv'; w = 'vlačilec'; Ld = 28; }
+    else if (t === 33) { k = 'tug'; cat = 'serv'; w = 'bager'; Ld = 50; }
+    else if (t === 35) { k = 'navy'; cat = 'navy'; w = 'vojaška ladja'; Ld = 60; }
+    else if (t === 36) { k = 'sail'; cat = 'yacht'; w = 'jadrnica'; Ld = 12; }
+    else if (t === 37) { k = 'boat'; cat = 'yacht'; w = 'jahta'; Ld = 14; }
+    else if (t === 50) { k = 'boat'; cat = 'serv'; w = 'pilotski čoln'; Ld = 15; }
+    else if (t === 51) { k = 'boat'; cat = 'serv'; w = 'reševalni čoln'; Ld = 18; }
+    else if (t === 55) { k = 'boat'; cat = 'serv'; w = 'policijski čoln'; Ld = 15; }
+    else if (t === 34 || t === 53 || t === 58) { k = 'boat'; cat = 'serv'; w = 'službeni čoln'; Ld = 15; }
+    else if (s.cls === 'B') { k = /^(S\/Y|SY |SAIL)/.test(n) ? 'sail' : 'boat'; cat = 'yacht'; w = k === 'sail' ? 'jadrnica' : 'čoln'; Ld = 11; }
+    else { cat = 'other'; w = 'ladja'; Ld = s.len || 90; k = Ld > 60 ? 'cargoC' : Ld > 25 ? 'tug' : 'boat'; }
+    const M = AIS_M[k], L = clamp(s.len || Ld, 3, 420), B = clamp(s.beam || (L * M[1]) / M[0], 1, 70), sx = L / M[0], sz = clamp(B / M[1], sx * 0.6, sx * 1.6);
+    const sy = k === 'sail' ? sx : Math.sqrt(sx * sz);
+    const col = k === 'boat' ? (t === 51 ? AIS_RESC : AIS_YACHT[h % AIS_YACHT.length]) : null;
+    s.K = { k, cat, w, L, B: sz * M[1], H: M[2] * sy, sx, sy, sz, col };
+    return s.K;
+  }
+  function aisAge(md) {
+    const m = /^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d)(\.\d+)?/.exec((md && md.time_utc) || '');
+    if (!m) return 0;
+    const a = (Date.now() - (Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]) + (m[7] ? parseFloat(m[7]) * 1000 : 0))) / 1000;
+    return a > -30 && a < 600 ? Math.max(a, 0) : 0;   // a phone clock far off: no age
+  }
+  const aisName = (v) => (typeof v === 'string' ? v.replace(/@+/g, ' ').replace(/\s+/g, ' ').trim() : '');
+  function aisStatic(s, name, type, dim) {
+    let ch = false;
+    const nm = aisName(name); if (nm && nm !== s.name) { s.name = nm; ch = true; }
+    if (typeof type === 'number' && type > 0 && type !== s.type) { s.type = type; ch = true; }
+    if (dim) {
+      const a = dim.A | 0, b = dim.B | 0, c = dim.C | 0, d = dim.D | 0, L = a + b, B = c + d;
+      if (L >= 3 && L < 460 && B >= 1 && B < 70 && (L !== s.len || B !== s.beam || a !== s.dim[0] || c !== s.dim[2])) { s.len = L; s.beam = B; s.dim = [a, b, c, d]; ch = true; }
+    }
+    if (!ch) return;
+    s.K = null;
+    const key = 'm' + s.id; delete AIS.cache[key]; AIS.cache[key] = [s.name, s.type, s.dim]; AIS.dirty = true;
+  }
+  function aisIngest(m, now) {
+    const ty = m && m.MessageType, b = m && m.Message && m.Message[ty], md = (m && m.MetaData) || {};
+    if (!b) return;
+    const id = md.MMSI || b.UserID; if (!id) return;
+    let s = AIS.ships.get(id);
+    if (!s) {
+      s = { id, name: '', type: 0, len: 0, beam: 0, dim: [0, 0, 0, 0], cls: /ClassB|StaticDataReport/.test(ty) ? 'B' : 'A', has: false, x: 0, z: 0, ex: 0, ez: 0, sp: 0, ch: 0, hd: null, hErr: 0, nav: 15, posT: 0, seen: now, dx: 0, dz: 0, dh: 0, K: null, lab: null, labT: '' };
+      const c = AIS.cache['m' + id];
+      if (c) { s.name = c[0] || ''; s.type = c[1] || 0; if (c[2]) { s.dim = c[2]; s.len = c[2][0] + c[2][1]; s.beam = c[2][2] + c[2][3]; } }
+      AIS.ships.set(id, s);
+    }
+    s.seen = now;
+    if (!s.name) { const nm = aisName(md.ShipName); if (nm) { s.name = nm; s.K = null; } }
+    if (ty === 'PositionReport' || ty === 'StandardClassBPositionReport' || ty === 'ExtendedClassBPositionReport') {
+      const la = b.Latitude, lo = b.Longitude;
+      if (typeof la !== 'number' || typeof lo !== 'number' || Math.abs(la) > 90 || Math.abs(lo) > 180) return;
+      if (ty === 'PositionReport') { s.cls = 'A'; s.nav = typeof b.NavigationalStatus === 'number' ? b.NavigationalStatus : 15; } else s.cls = 'B';
+      const [x0, z0] = geo(la, lo), cv = convLL(la, lo), sog = typeof b.Sog === 'number' && b.Sog < 102.2 ? b.Sog : 0;
+      const sp = s.nav === 1 || s.nav === 5 ? Math.min(sog * 0.5144, 0.3) : sog * 0.5144;   // at anchor or moored: the reported speed is the swing
+      const ch = typeof b.Cog === 'number' && b.Cog < 360 ? (b.Cog - cv) * DG : null, th = typeof b.TrueHeading === 'number' && b.TrueHeading < 360 ? (b.TrueHeading - cv) * DG : null;
+      const age = aisAge(md);
+      let x = x0, z = z0;
+      if (ch != null && sp > 0.2) { x += Math.sin(ch) * sp * age; z -= Math.cos(ch) * sp * age; }
+      if (s.has) { s.ex += s.x - x; s.ez += s.z - z; if (Math.hypot(s.ex, s.ez) > 3000) s.ex = s.ez = 0; }
+      s.x = x; s.z = z; s.sp = sp; if (ch != null) s.ch = ch; s.posT = now;
+      const hd = th != null ? th : sp > 0.6 && ch != null ? ch : s.hd;
+      if (hd != null) { if (s.has && s.hd != null) s.hErr = wrapRad(s.hErr + s.hd - hd); s.hd = hd; }
+      s.has = true;
+      if (ty === 'ExtendedClassBPositionReport') aisStatic(s, b.Name, b.Type, b.Dimension);
+    } else if (ty === 'ShipStaticData') aisStatic(s, b.Name, b.Type, b.Dimension);
+    else if (ty === 'StaticDataReport') {
+      if (b.ReportA && b.ReportA.Valid) aisStatic(s, b.ReportA.Name, null, null);
+      if (b.ReportB && b.ReportB.Valid) aisStatic(s, null, b.ReportB.ShipType, b.ReportB.Dimension);
+    }
+  }
+  const wrapRad = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  const aisWord = (n) => { const m = n % 100; return m === 1 ? 'ladja' : m === 2 ? 'ladji' : m === 3 || m === 4 ? 'ladje' : 'ladij'; };
+  // is there sea within reach (a few points in rings around the player)?
+  function aisNearSea(x, z) {
+    for (const r of [0, 10000, 25000, 45000]) for (let k = 0; k < (r ? 16 : 1); k++) {
+      const a = (k / 16) * Math.PI * 2, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r;
+      if (px < X0 || px >= XM || pz < Z0 || pz >= ZM) continue;
+      if (typAt(Math.floor((px - X0) / CELL), Math.floor((pz - Z0) / CELL)) === 2) return true;
+    }
+    return false;
+  }
+  async function aisPoll() {
+    AIS.busy = true;
+    const key = (settings.aisKey || '').trim();
+    try {
+      const [la, lo] = toLL(S.pos.x, S.pos.z), res = await fetch(`ships?lat=${la.toFixed(3)}&lon=${lo.toFixed(3)}&r=${AIS_R}&key=${encodeURIComponent(key)}`, { cache: 'no-store' });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const d = await res.json(), now = performance.now();
+      if (d.st === 'key') {
+        if (AIS.bad !== key) toast('Ključ za ladje v živo ni veljaven. Preveri ga v nastavitvah.', 4500);
+        AIS.bad = key; AIS.ok = false; AIS.next = now + 20000;
+      } else {
+        const L = d.m || [];
+        for (const m of L) aisIngest(m, now);
+        if (L.length) AIS.last = now;
+        if (d.st === 'err' && AIS.ok !== false) { toast('Ladij v živo ni bilo mogoče naložiti. Preveri internetno povezavo.', 3600); AIS.ok = false; }
+        else if (d.st === 'ok') AIS.ok = true;
+        if (AIS.first && AIS.last && now - AIS.last < 100) {
+          AIS.first = false;
+          let n = 0; for (const s of AIS.ships.values()) if (s.has && Math.hypot(s.x - S.pos.x, s.z - S.pos.z) < AIS_R * 1000) n++;
+          toast(`Ladje v živo: ${n} ${aisWord(n)} na morju okoli tebe`, 3200);
+        }
+        AIS.next = now + 3000;
+      }
+    } catch (e) {
+      // in a browser there is no app to relay the ships
+      if (!AIS.web) { AIS.web = true; console.warn('ships', e); }
+      AIS.ok = false; AIS.next = performance.now() + 30000;
+    }
+    AIS.busy = false;
+  }
+  function aisLabSize(sp) { const k = (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)) / innerHeight, h = sp.userData.px * 1.62 * k; sp.scale.set(h * sp.userData.ar, h, 1); }
+  function aisLabDrop(s) {
+    const l = s.lab; if (!l) return;
+    scene.remove(l); const i = labels.indexOf(l); if (i >= 0) labels.splice(i, 1);
+    l.material.map.dispose(); l.material.dispose(); s.lab = null; s.labT = '';
+  }
+  function aisDrop(id, s) { aisLabDrop(s); AIS.ships.delete(id); }
+  function aisClear() { for (const [id, s] of [...AIS.ships]) aisDrop(id, s); }
+  function aisSave(now) {
+    AIS.saveT = now + 60000; AIS.dirty = false;
+    const ks = Object.keys(AIS.cache); if (ks.length > 3000) for (const k of ks.slice(0, ks.length - 2500)) delete AIS.cache[k];
+    try { localStorage.setItem('cessna-ais', JSON.stringify(AIS.cache)); } catch (e) {}
+  }
+  // names over the nearest ships (once a second)
+  const _aisL = [];
+  function aisLabels(cp) {
+    _aisL.length = 0; let n = 0;
+    for (const s of AIS.ships.values()) { if (!s.has) continue; const d = Math.hypot(s.dx - cp.x, s.dz - cp.z); if (d < 40000) n++; if (d < 34000) _aisL.push([d, s]); else if (s.lab) aisLabDrop(s); }
+    AIS.nearN = n;
+    _aisL.sort((a, b) => a[0] - b[0]);
+    for (let i = 0; i < _aisL.length; i++) {
+      const [d, s] = _aisL[i], want = i < 30 && d < 28000, keep = i < 40;
+      const txt = `${s.name || 'MMSI ' + s.id} · ${(s.K || aisKind(s)).w}`;
+      if (s.lab && (!keep || s.labT !== txt)) aisLabDrop(s);
+      if (want && !s.lab) { s.lab = addLabel(txt, 'ship', s.dx, (s.K || aisKind(s)).H + 18, s.dz, 30000, 15); s.lab.userData.pri = 2.2; s.labT = txt; aisLabSize(s.lab); }
+    }
+  }
+  // each frame: poll, sail the ships on, smooth the jumps at each report, drop the ships not heard of for 12 minutes
+  function updateAis() {
+    // ships are real, so they move on real time (the frame step is capped, which slows the world on a slow phone)
+    const now = performance.now(), dt = Math.min((now - (AIS.tF || now)) / 1000, 2); AIS.tF = now;
+    if (!aisOn()) { if (AIS.ships.size) aisClear(); AIS.first = true; AIS.ok = null; return; }
+    // again every 10 s, and at once after a jump (a new start, a mission, flying behind another aircraft)
+    if (now > AIS.nearT || Math.abs(S.pos.x - AIS.nx) + Math.abs(S.pos.z - AIS.nz) > 5000) { AIS.nearT = now + 10000; AIS.nx = S.pos.x; AIS.nz = S.pos.z; AIS.near = aisNearSea(S.pos.x, S.pos.z); }
+    if (AIS.near && !AIS.busy && now > AIS.next && !document.hidden && state !== 'menu' && AIS.bad !== (settings.aisKey || '').trim()) aisPoll();
+    const k = Math.exp(-dt / 2.5);
+    for (const [id, s] of AIS.ships) {
+      if (now - s.seen > 720000 || (s.has && Math.abs(s.x - S.pos.x) + Math.abs(s.z - S.pos.z) > 260000)) { aisDrop(id, s); continue; }
+      if (!s.has) continue;
+      if (s.sp > 0.2 && now - s.posT < 150000) { s.x += Math.sin(s.ch) * s.sp * dt; s.z -= Math.cos(s.ch) * s.sp * dt; }
+      s.ex *= k; s.ez *= k; s.hErr *= k;
+      const K = s.K || aisKind(s);
+      let h = s.hd;
+      if (h == null) h = s.nav === 1 && (turb.wind.x || turb.wind.z) ? Math.atan2(-turb.wind.x, turb.wind.z) : 0;   // at anchor, no heading: head to wind
+      h += s.hErr;
+      const ux = Math.sin(h), uz = -Math.cos(h), d = s.dim, of = d[0] || d[1] ? ((d[0] - d[1]) / 2) * (K.L / Math.max(s.len, 1)) : 0, os = d[2] || d[3] ? ((d[3] - d[2]) / 2) * (K.B / Math.max(s.beam, 1)) : 0;
+      s.dx = s.x + s.ex + ux * of - uz * os; s.dz = s.z + s.ez + uz * of + ux * os; s.dh = h;
+      if (s.lab) s.lab.position.set(s.dx, K.H + 18, s.dz);
+    }
+    if (now > AIS.tLab) { AIS.tLab = now + 1000; aisLabels(camera.position); if (AIS.dirty && now > AIS.saveT) aisSave(now); }
+  }
+  // on the maps: a pointed mark for a ship under way, a short bar for one at anchor or moored, coloured by kind
+  function shipDraw(g, P, sc, clip) {
+    if (!aisOn() || !AIS.ships.size) return;
+    g.save(); g.lineWidth = 1.1 * sc; g.strokeStyle = '#06121c';
+    for (const s of AIS.ships.values()) {
+      if (!s.has) continue;
+      const [x, y] = P(s.dx, s.dz); if (clip && !clip(x, y)) continue;
+      const K = s.K || aisKind(s), k = sc * (K.L > 120 ? 1.25 : K.L > 40 ? 1 : 0.8);
+      g.save(); g.translate(x, y); g.rotate(s.dh); g.fillStyle = AIS_CAT[K.cat];
+      g.beginPath();
+      if (s.sp > 0.5) { g.moveTo(0, -6.5 * k); g.lineTo(3 * k, 4 * k); g.lineTo(-3 * k, 4 * k); }
+      else { g.moveTo(0, -4.5 * k); g.lineTo(2 * k, 0); g.lineTo(0, 4.5 * k); g.lineTo(-2 * k, 0); }
+      g.closePath(); g.stroke(); g.fill(); g.restore();
+    }
+    g.restore();
+  }
   // ---------------------------------------------------------------- following another aircraft
   const tgtEl = $('tgt'), mkEl = $('tgMk'), arEl = $('tgArr');
   function tgtDist(t) { return Math.hypot(t.x + t.ex - S.pos.x, (t.ground ? 0 : t.y + t.ey) - S.pos.y, t.z + t.ez - S.pos.z); }
@@ -5762,11 +6133,13 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
   }
   const optSync = () => {
     $('oAssist').checked = settings.assist; $('oInvert').checked = settings.invert; $('oSound').checked = settings.sound; $('oLabels').checked = settings.labels; $('oTraffic').checked = settings.traffic; $('oTilt').checked = settings.tilt; $('oTurb').checked = settings.turb; $('oLife').checked = settings.life !== false;
+    $('oShips').checked = !!settings.ships; $('aisRow').classList.toggle('off', !settings.ships); if (document.activeElement !== $('oAisKey')) $('oAisKey').value = settings.aisKey || '';
     $('pTilt').textContent = `Nagibanje telefona: ${settings.tilt ? 'vklopljeno' : 'izklopljeno'}`; $('pTilt').classList.toggle('on', !!settings.tilt); $('pTilt').hidden = !isTouch;
     $('invDesc').textContent = settings.invert ? 'Palica navzgor dvigne nos.' : 'Palica navzdol (proti sebi) dvigne nos, kot v pravem letalu.';
     $('cStick').textContent = settings.invert ? 'Potisni navzgor: nos gor in vzpenjanje. Povleci navzdol: spuščanje. Levo ali desno: nagib in zavoj. Na tleh zavija prednje kolo.' : 'Povleci navzdol (proti sebi): nos gor in vzpenjanje. Potisni navzgor: spuščanje. Levo ali desno: nagib in zavoj. Na tleh zavija prednje kolo.';
   };
-  for (const [id, key] of [['oAssist', 'assist'], ['oInvert', 'invert'], ['oSound', 'sound'], ['oLabels', 'labels'], ['oTraffic', 'traffic'], ['oTilt', 'tilt'], ['oTurb', 'turb'], ['oLife', 'life']]) $(id).addEventListener('change', (e) => { settings[key] = e.target.checked; saveSettings(); optSync(); if (key === 'tilt') tiltEnable(); });
+  for (const [id, key] of [['oAssist', 'assist'], ['oInvert', 'invert'], ['oSound', 'sound'], ['oLabels', 'labels'], ['oTraffic', 'traffic'], ['oTilt', 'tilt'], ['oTurb', 'turb'], ['oLife', 'life'], ['oShips', 'ships']]) $(id).addEventListener('change', (e) => { settings[key] = e.target.checked; saveSettings(); optSync(); if (key === 'tilt') tiltEnable(); });
+  $('oAisKey').addEventListener('input', (e) => { settings.aisKey = e.target.value.replace(/\s+/g, ''); saveSettings(); });
   function begin() {
     $('menu').classList.add('hide'); document.body.classList.add('fly');
     tiltEnable().then(() => tiltCal()); if (tilt.on && isTouch && !settings.tiltTold) { settings.tiltTold = true; saveSettings(); setTimeout(() => toast('Nagibanje: drži telefon kot volan. Lega ob vzletu je sredina, gumb Sredina jo ponastavi.', 4500), 1200); }
@@ -6034,7 +6407,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
     if (AC.electric && hot.bat != null) S.bat = hot.bat;
     setView(hot.view || 0); setThrUI(); setFlapUI(); setGearUI(); primeTerrain(S.pos);
   }
-  window.__sim = { HZ, HZK, TKC, CSH, csSortT: (c) => csSort(c), cshUpdateT: (c) => cshUpdate(c), csMat, csMesh, csD, csGeo, hzRe: () => scene.traverse((o) => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; }), MIS, MISS, REC, misStart, misEnd, misBegin, misTick, misOpen, misWx, ldScore, ldTouch, rwNear, get LND() { return LND; }, get wxOver() { return wxOver; }, get todOver() { return todOver; }, TH, thCell, thLife, thAge, thPos, thermAt, ridgeAt, liftAt, updateThermals, thClouds, gliderVs, thTip, plan, planOrbit, planGo, planTick, planSafe, planAlt, planUI, planTap, planStop, get MSD() { return MSD; }, MST, brProf, brHit, brAt, brTiles, get brJob() { return brJob; }, brFar, brSetupMs, get obBr() { return obBr; }, brCollect, updateBridges, LMG, LMK, lmHit, get LIFE() { return LIFE; }, lifeHit, TOD, todSet, todInfo, AST, LST, DYN, GLOW, landL, NIGHT, keyDir, sunDir, updateLights, zgTiles, get zgJob() { return zgJob; }, SLQ, get slJob() { return slJob; }, stars, starMat, sky, sun, hemi, zgTile, zgOcc, ZGSKY, zgBase, get ZG() { return ZG; }, obHit, treeHit, treeCell, obstacleCheck, obCollect, get obNear() { return obNear; }, get obHouse() { return obHouse; }, get obAir() { return obAir; }, aptGroup, scene, WX, WXP, wxSet, wxApply, fromLive, wxVisAt, updateWeather, turb, roadAt, rdTile, rdChains, rdDraw, buildHouses, buildTrees, get RDS() { return RDS; }, RLN, RLF, ctryAt, toLL, convLL, get conv() { return conv; }, houses, treeChunks, TU, MC, treeAt, conAt, watAt, urbAt, cropAt, chAt, rockAt, leafH, tcol, lc4, X0, Z0, CELL, ap, apStep, apSet, pad, padPoll, tilt, onMotion, LIVE, trIngest, trClear, cam, mapXY: (x, z) => mapFit && [(mapFit.ox + ((x - X0) / MC) * mapFit.s) / mapFit.dpr, (mapFit.oy + ((z - Z0) / MC) * mapFit.s) / mapFit.dpr], get rig() { return rig; }, geo, setTarget, jumpBehind, myTrail, get tgt() { return tgt; }, S, inp, settings, get state() { return state; }, get AC() { return AC; }, begin, selectStart, selectPlane, setView, placeStart, STARTS, PLANES, surface, groundH, step, RW, renderer, camera, openMap, toggleGear, drawn: () => drawn.length, nodes: () => nodes.size };
+  window.__sim = { AIS, aisIngest, aisKind, updateAis, shipDraw, HZ, HZK, TKC, CSH, csSortT: (c) => csSort(c), cshUpdateT: (c) => cshUpdate(c), csMat, csMesh, csD, csGeo, hzRe: () => scene.traverse((o) => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; }), MIS, MISS, REC, misStart, misEnd, misBegin, misTick, misOpen, misWx, ldScore, ldTouch, rwNear, get LND() { return LND; }, get wxOver() { return wxOver; }, get todOver() { return todOver; }, TH, thCell, thLife, thAge, thPos, thermAt, ridgeAt, liftAt, updateThermals, thClouds, gliderVs, thTip, plan, planOrbit, planGo, planTick, planSafe, planAlt, planUI, planTap, planStop, get MSD() { return MSD; }, MST, brProf, brHit, brAt, brTiles, get brJob() { return brJob; }, brFar, brSetupMs, get obBr() { return obBr; }, brCollect, updateBridges, LMG, LMK, lmHit, get LIFE() { return LIFE; }, lifeHit, TOD, todSet, todInfo, AST, LST, DYN, GLOW, landL, NIGHT, keyDir, sunDir, updateLights, zgTiles, get zgJob() { return zgJob; }, SLQ, get slJob() { return slJob; }, stars, starMat, sky, sun, hemi, zgTile, zgOcc, ZGSKY, zgBase, get ZG() { return ZG; }, obHit, treeHit, treeCell, obstacleCheck, obCollect, get obNear() { return obNear; }, get obHouse() { return obHouse; }, get obAir() { return obAir; }, aptGroup, scene, WX, WXP, wxSet, wxApply, fromLive, wxVisAt, updateWeather, turb, roadAt, rdTile, rdChains, rdDraw, buildHouses, buildTrees, get RDS() { return RDS; }, RLN, RLF, ctryAt, toLL, convLL, get conv() { return conv; }, houses, treeChunks, TU, MC, treeAt, conAt, watAt, urbAt, cropAt, chAt, rockAt, leafH, tcol, lc4, X0, Z0, CELL, ap, apStep, apSet, pad, padPoll, tilt, onMotion, LIVE, trIngest, trClear, cam, mapXY: (x, z) => mapFit && [(mapFit.ox + ((x - X0) / MC) * mapFit.s) / mapFit.dpr, (mapFit.oy + ((z - Z0) / MC) * mapFit.s) / mapFit.dpr], get rig() { return rig; }, geo, setTarget, jumpBehind, myTrail, get tgt() { return tgt; }, S, inp, settings, get state() { return state; }, get AC() { return AC; }, begin, selectStart, selectPlane, setView, placeStart, STARTS, PLANES, surface, groundH, step, RW, renderer, camera, openMap, toggleGear, drawn: () => drawn.length, nodes: () => nodes.size };
   setLoad('Pripravljeno', 1);
   $('load').classList.add('hide');
   if (state === 'menu') $('menu').classList.remove('hide');
@@ -6056,6 +6429,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
     if (state !== 'crash' || boom) updatePlane(dt);
     updateCamera(dt);
     updateTerrain(camera.position, state === 'fly' ? 6 : 12);
+    updateAis();
     updateWorld(dt);
     updateTraffic(dt);
     updateLights(dt, camera.position);

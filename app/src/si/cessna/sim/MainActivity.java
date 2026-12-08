@@ -49,6 +49,7 @@ public class MainActivity extends Activity {
                 if (p == null || p.equals("/") || p.isEmpty()) p = "/index.html";
                 p = p.substring(1);
                 if (p.equals("traffic")) return traffic(u);
+                if (p.equals("ships")) return ships(u);
                 if (p.contains("..")) return notFound();
                 try {
                     InputStream in = getAssets().open(p);
@@ -91,7 +92,7 @@ public class MainActivity extends Activity {
             try {
                 c = (HttpURLConnection) new URL(String.format(FEEDS[f], lat, lon, r)).openConnection();
                 c.setConnectTimeout(6000); c.setReadTimeout(8000);
-                c.setRequestProperty("User-Agent", "CessnaSLO/2.5 (flight sim)");
+                c.setRequestProperty("User-Agent", "CessnaSLO/2.6 (flight sim)");
                 c.setRequestProperty("Accept", "application/json");
                 if (c.getResponseCode() != 200) continue;
                 InputStream in = c.getInputStream();
@@ -110,6 +111,25 @@ public class MainActivity extends Activity {
             }
         }
         return new WebResourceResponse("application/json", "utf-8", 502, "Bad Gateway", new HashMap<String, String>(), new ByteArrayInputStream("{}".getBytes()));
+    }
+
+    // live ships: the page asks every few seconds; AisLink keeps one WebSocket to aisstream.io open while it does
+    static final AisLink AIS = new AisLink();
+    static { AIS.agent = "CessnaSLO/2.6 (flight sim)"; }
+
+    static double dnum(String v, double def) {
+        try { double d = Double.parseDouble(v); return Double.isNaN(d) || Double.isInfinite(d) ? def : d; } catch (Exception e) { return def; }
+    }
+
+    static WebResourceResponse ships(Uri u) {
+        String body = AIS.poll(u.getQueryParameter("key"), dnum(u.getQueryParameter("lat"), 45.6), dnum(u.getQueryParameter("lon"), 13.7), dnum(u.getQueryParameter("r"), 45));
+        Map<String, String> h = new HashMap<String, String>();
+        h.put("Cache-Control", "no-store");
+        try {
+            return new WebResourceResponse("application/json", "utf-8", 200, "OK", h, new ByteArrayInputStream(body.getBytes("UTF-8")));
+        } catch (Exception e) {
+            return notFound();
+        }
     }
 
     static WebResourceResponse notFound() {
@@ -136,7 +156,7 @@ public class MainActivity extends Activity {
     @Override protected void onSaveInstanceState(Bundle o) { super.onSaveInstanceState(o); web.saveState(o); }
     @Override protected void onPause() { web.onPause(); web.pauseTimers(); super.onPause(); }
     @Override protected void onResume() { super.onResume(); web.onResume(); web.resumeTimers(); hideBars(); }
-    @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
+    @Override protected void onDestroy() { AIS.stop(); web.destroy(); super.onDestroy(); }
 
     // ---- game controller: Android does not pass controllers to the WebView, so the page polls this state
     static class Pad {

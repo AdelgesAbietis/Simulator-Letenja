@@ -17,6 +17,7 @@ Letalski simulator nad pravim reliefom Slovenije in sosednjih držav, kot Androi
 - **Dan in noč**: sonce in luna sta na nebu tam, kjer sta ta trenutek (po uri v telefonu), ali pa izbereš jutro, dan, večer ali noč. Ponoči svetijo ulične luči ob pravih ulicah, okna hiš in stolpnic, osvetljene cerkve in gradovi, luči letališč (robne luči steze, prilet z utripajočimi lučmi, PAPI), rdeče luči na dimnikih in stolpih ter pozicijske luči, bliskavice in žarometi letal, tudi pri prometu v živo; na nebu so zvezde in luna z mesečevo meno
 - 35 letališč, med njimi Celovec, Gradec, Trst, Benetke, Zagreb, Reka in Pulj; meje na karti in obvestilo, ko preletiš mejo
 - **Promet v živo**: prava letala, ki so ta trenutek v zraku okoli tebe (ADS-B), z modeli po tipu letala, barvami letalskih družb in kondenznimi sledmi na višini
+- **Ladje v živo**: prave ladje, ki so ta trenutek na morju okoli tebe (AIS): kontejnerske in druge tovorne ladje, tankerji, ladje za avtomobile, trajekti, potniške ladje, vlačilci, ribiške in vojaške ladje, jahte in jadrnice. Model se ravna po vrsti ladje in je raztegnjen na njeno pravo dolžino in širino. Nad ladjo sta ime in vrsta, na karti so ladje v barvah po vrsti (kot na straneh za sledenje ladjam), ponoči svetijo pozicijske luči in okna. Med sporočili se ladje premikajo po smeri in hitrosti iz zadnjega sporočila. Ko so prave ladje na voljo, simulator skrije izmišljene trajekte in ladje na sidriščih. Potrebuješ brezplačen ključ (glej *Ladje v živo* spodaj)
 - **Sledenje**: gumb *Sledi* izbere letalo iz prometa, *Za njim* te postavi v zrak za njim; letalo lahko izbereš tudi na karti
 - **Avtopilot**: sam leti za izbranim letalom (smer, višina in hitrost) ali po načrtu leta, sicer drži višino, smer in hitrost; premik palice ali plina ga izklopi
 - **Načrt leta**: na karti z gumbom *Načrt leta* po vrsti tapneš letališča, kraje, vrhove ali katere koli točke. Pot je narisana na veliki in mali karti, med letom vidiš razdaljo, smer in čas do naslednje točke in do cilja, oznaka na zaslonu kaže, kje je točka. *Leti po načrtu* vklopi avtopilot, ki sam preleti vse točke in se pred gorami vzpne na varno višino (če je treba, kroži in se vzpenja)
@@ -26,9 +27,10 @@ Letalski simulator nad pravim reliefom Slovenije in sosednjih držav, kot Androi
 - **Rekordi**: najboljši pristanek na vsakem letališču in najboljši rezultat vsake naloge (točke ali čas) ostanejo shranjeni v telefonu
 - **Lučke PAPI** ob vsakem koncu asfaltne steze: dve beli in dve rdeči pomenita, da si na pravi poti za pristanek. Kot prileta je prilagojen terenu pred stezo, zato so v Portorožu (steza 33), v Lošinju (obe smeri) in v Pulju (steza 27) nastavljene na strmejši prilet. V Velenju (steza 15), na Grobniku (27) in v Zell am See (25) teren pred stezo strmo raste, zato tam lučk PAPI ni in se pristaja vizualno
 - **Igralni plošček** prek Bluetootha (Xbox, PlayStation in podobni)
-- Mehanika letenja: standardna atmosfera, indicirana hitrost in Mach, učinek tal, turbulenca (lahko jo izklopiš), počasno navijanje reaktivnih motorjev, zaščite letalnih omejitev pri Airbusu, padec krila pri izgubi vzgona pri malih letalih
+- Mehanika letenja: standardna atmosfera, indicirana hitrost in Mach, učinek tal, turbulenca (lahko jo izklopiš), počasno navijanje reaktivnih motorjev, zaščite letalnih omejitev pri Airbusu. Propeler v prostem teku ali brez motorja zavira, zato Cessna jadra približno 1 : 9 kot prava. Nosno kolo se dvigne šele, ko je hitrost dovolj velika, in se dviga postopoma. Zavore so slabše, dokler krila nosijo del teže, na travi, na mokri stezi in na snegu
+- **Letenje brez pomoči** (izklopi *Pomoč pri letenju*): letiš kot v pravem letalu. Propeler pri vzletu in vzpenjanju vleče nos v levo, bočni veter na tleh obrača nos v veter, krilca ob nagibu obrnejo nos v nasprotno smer, krila se nagnejo stran od bočnega zdrsa (zato zavije tudi samo smerno krmilo). Kroglica na vrhu umetnega horizonta v kabini kaže, ali letiš usklajeno. Pri izgubi vzgona pade notranje krilo; s polno povlečeno palico in polnim smernim krmilom letalo pade v **vrij** (izhod: smerno krmilo v nasprotno stran in palico naprej). Letalo je trimano za hitrost ob začetku leta, na stezi za vzpenjanje po vzletu, med letom pa se počasi pretrima tja, kjer držiš palico
 - **Upravljanje z nagibanjem telefona** (privzeto izklopljeno): telefon držiš kot volan; vklopiš ga v nastavitvah ali med letom v meniju *Pavza*
-- Igra deluje brez interneta; internet je potreben samo za promet in vreme v živo
+- Igra deluje brez interneta; internet je potreben samo za promet, ladje in vreme v živo
 
 ## Namestitev
 
@@ -63,6 +65,16 @@ Airbus vzleti z zakrilci 10° pri približno 270 km/h. Po vzletu dvigni kolesa, 
 
 Android ploščka ne posreduje WebViewu, zato ga `MainActivity` bere sama in stanje ponudi strani prek `AndroidPad`.
 
+## Ladje v živo
+
+Ladje prihajajo od [aisstream.io](https://aisstream.io). Storitev je brezplačna, a vsak uporabnik potrebuje svoj ključ:
+
+1. Na aisstream.io se prijaviš (z računom GitHub).
+2. V razdelku *API Keys* ustvariš ključ.
+3. V simulatorju v nastavitvah vklopiš *Ladje v živo* in ključ prilepiš v polje pod njo.
+
+Ključ ostane samo v telefonu. Ladje se nalagajo, ko letiš največ približno 45 km od morja, povezava pa se zapre, ko odletiš stran ali zapreš igro. Koliko ladij vidiš, je odvisno od sprejemnikov, ki jih ima aisstream.io ob obali. Prave ladje sporočila AIS oddajajo po radiu, zato jih včasih kakšno minuto ni.
+
 ## Gradnja
 
 Gradnja ne potrebuje Gradla ali Android Studia, le orodja iz paketov Ubuntu/Debian:
@@ -88,6 +100,7 @@ Prva gradnja ustvari ključ za podpis `release.jks`. Shrani ga, ker telefon poso
 - `tools/buildings/`: skripte, ki iz OpenStreetMap (prek Overture Maps) naredijo visoke stavbe, dimnike in cerkve
 - `tools/bridges/`: skripta, ki iz mostov v OpenStreetMap naredi `mostovi.bin`
 - `app/src/si/cessna/sim/MainActivity.java`: WebView, ki igro streže iz paketa, in posrednik za promet v živo
+- `app/src/si/cessna/sim/AisLink.java`: povezava WebSocket z aisstream.io za ladje v živo (navadna Java, preizkusiš jo lahko tudi na računalniku)
 
 ## Viri in licence
 
@@ -102,5 +115,6 @@ Prva gradnja ustvari ključ za podpis `release.jks`. Shrani ga, ker telefon poso
 - Meje držav: [Natural Earth](https://www.naturalearthdata.com) (javna domena)
 - Vreme v živo: [Open-Meteo.com](https://open-meteo.com) (CC BY 4.0)
 - Promet v živo: [airplanes.live](https://airplanes.live), [adsb.lol](https://adsb.lol) (ODbL), [adsb.fi](https://adsb.fi); samo za nekomercialno rabo
+- Ladje v živo: [aisstream.io](https://aisstream.io), z lastnim brezplačnim ključem
 
 Simulator je igra in ni namenjen pravemu letalskemu usposabljanju ali navigaciji.
