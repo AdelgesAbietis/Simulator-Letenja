@@ -2,7 +2,7 @@
 
 Letalski simulator nad pravim reliefom Slovenije in sosednjih držav, kot Android aplikacija.
 
-- Šest letal: Cessna 172, Pipistrel Virus SW 121, Pipistrel Velis Electro, jadralno letalo Elan DG-300, Pilatus PC-9M Hudournik in potniški Airbus A320neo
+- Sedem letal: Cessna 172, Pipistrel Virus SW 121, Pipistrel Velis Electro, jadralno letalo Elan DG-300, Pilatus PC-9M Hudournik, potniški Airbus A320neo in lovec Eurofighter Typhoon
 - Pravi relief Slovenije in sosednjih držav (Avstrija, Furlanija in Benetke, Istra in Kvarner, Zagreb, del Madžarske in Bosne), približno 400 × 320 km v celicah po 100 m
 - Gozdovi po lidarskem modelu krošenj in gozdnih sestojih: višina dreves ter iglavci in listavci, kot rastejo v resnici
 - **Prave ceste in železnice** iz OpenStreetMap, od avtocest do ulic; hiše stojijo ob ulicah in so obrnjene proti njim, drevesa ne rastejo na cestah
@@ -22,12 +22,13 @@ Letalski simulator nad pravim reliefom Slovenije in sosednjih držav, kot Androi
 - **Avtopilot**: sam leti za izbranim letalom (smer, višina in hitrost) ali po načrtu leta, sicer drži višino, smer in hitrost; premik palice ali plina ga izklopi
 - **Načrt leta**: na karti z gumbom *Načrt leta* po vrsti tapneš letališča, kraje, vrhove ali katere koli točke. Pot je narisana na veliki in mali karti, med letom vidiš razdaljo, smer in čas do naslednje točke in do cilja, oznaka na zaslonu kaže, kje je točka. *Leti po načrtu* vklopi avtopilot, ki sam preleti vse točke in se pred gorami vzpne na varno višino (če je treba, kroži in se vzpenja)
 - **Jadranje**: Elan DG-300 iz Begunj nima motorja. Višino mu dajejo vzgorniki pod kopastimi oblaki, ki jih nosi veter (najmočnejši so popoldne nad sončnimi pobočji, ni jih ponoči, pod oblačno odejo in v dežju), in veter, ki se dviga ob pobočjih. Variometer piska, ko se dviguješ; z zavorami na krilih skrajšaš prilet. Na stezi začneš 600 m nad letališčem, kot da te je vlečno letalo pravkar spustilo
+- **Eurofighter Typhoon** avstrijske vojske (7L-WA) z dvema motorjema EJ200 in dodatnim zgorevanjem: iz šob bruha plamen, ponoči za letalom sveti. Na višini leti do 2 Macha, pri tleh okoli 1,2 Macha, nadzvočno tudi brez dodatnega zgorevanja. Ko nizko nad tlemi prebiješ zvočni zid, se okoli letala za hip pokaže parni stožec. Elektronsko krmiljenje: palica ukazuje preobremenitev od −3 do +9 g, letalo ne gre čez največji napadni kot, valja se do 240° na sekundo, nagib pa ostane, kjer ga pustiš. Kanard, zakrilca in smerno krmilo se premikajo, zračna zavora se odpre na hrbtu. V kabini je pred tabo HUD (hitrost v vozlih, višina v čevljih, Mach, g, napadni kot, smer in lestvica naklona), pod njim pa trije zasloni: horizont, radar s prometom v živo ter motorja. Pri veliki preobremenitvi se vid zamegli. Začneš v Zeltwegu, bazi avstrijskih Eurofighterjev, ali *Nad Jadranom* na 11 000 m tik pod hitrostjo zvoka
 - **Naloge**: šest nalog, vsaka s svojim letalom, vremenom in časom dneva: pristanek v Portorožu ob močnem bočnem vetru, prelet Triglava z Lesc in nazaj, odpoved motorja nad Sorškim poljem (dojadraj do Brnika ali pristani na travniku), nočni prilet z Airbusom na Brnik, z Hudournikom iz Maribora v Pulj na čas in z jadralnim letalom z Lesc na Brnik. Med nalogo pod odčitki vidiš čas, cilj in razdaljo do njega
 - **Ocena pristanka**: vsak pristanek na stezi dobi do 100 točk: za hitrost spuščanja ob dotiku (40), oddaljenost od sredinske črte (25), mesto dotika na stezi (25) in to, kako naravnost nos kaže vzdolž steze (10). Odskok in izlet s steze odneseta točke, pristanek na travniku dobi največ 70. Oceno dobi tudi dotik z vzletom
 - **Rekordi**: najboljši pristanek na vsakem letališču in najboljši rezultat vsake naloge (točke ali čas) ostanejo shranjeni v telefonu
 - **Lučke PAPI** ob vsakem koncu asfaltne steze: dve beli in dve rdeči pomenita, da si na pravi poti za pristanek. Kot prileta je prilagojen terenu pred stezo, zato so v Portorožu (steza 33), v Lošinju (obe smeri) in v Pulju (steza 27) nastavljene na strmejši prilet. V Velenju (steza 15), na Grobniku (27) in v Zell am See (25) teren pred stezo strmo raste, zato tam lučk PAPI ni in se pristaja vizualno
 - **Igralni plošček** prek Bluetootha (Xbox, PlayStation in podobni)
-- Mehanika letenja: standardna atmosfera, indicirana hitrost in Mach, učinek tal, turbulenca (lahko jo izklopiš), počasno navijanje reaktivnih motorjev, zaščite letalnih omejitev pri Airbusu. Propeler v prostem teku ali brez motorja zavira, zato Cessna jadra približno 1 : 9 kot prava. Nosno kolo se dvigne šele, ko je hitrost dovolj velika, in se dviga postopoma. Zavore so slabše, dokler krila nosijo del teže, na travi, na mokri stezi in na snegu
+- Mehanika letenja: standardna atmosfera (nad 11 km stratosfera), indicirana hitrost in Mach, valovni upor blizu in nad hitrostjo zvoka, učinek tal, turbulenca (lahko jo izklopiš), počasno navijanje reaktivnih motorjev, zaščite letalnih omejitev pri Airbusu. Propeler v prostem teku ali brez motorja zavira, zato Cessna jadra približno 1 : 9 kot prava. Nosno kolo se dvigne šele, ko je hitrost dovolj velika, in se dviga postopoma. Zavore so slabše, dokler krila nosijo del teže, na travi, na mokri stezi in na snegu
 - **Letenje brez pomoči** (izklopi *Pomoč pri letenju*): letiš kot v pravem letalu. Propeler pri vzletu in vzpenjanju vleče nos v levo, bočni veter na tleh obrača nos v veter, krilca ob nagibu obrnejo nos v nasprotno smer, krila se nagnejo stran od bočnega zdrsa (zato zavije tudi samo smerno krmilo). Kroglica na vrhu umetnega horizonta v kabini kaže, ali letiš usklajeno. Pri izgubi vzgona pade notranje krilo; s polno povlečeno palico in polnim smernim krmilom letalo pade v **vrij** (izhod: smerno krmilo v nasprotno stran in palico naprej). Letalo je trimano za hitrost ob začetku leta, na stezi za vzpenjanje po vzletu, med letom pa se počasi pretrima tja, kjer držiš palico
 - **Upravljanje z nagibanjem telefona** (privzeto izklopljeno): telefon držiš kot volan; vklopiš ga v nastavitvah ali med letom v meniju *Pavza*
 - Igra deluje brez interneta; internet je potreben samo za promet, ladje in vreme v živo
@@ -46,7 +47,9 @@ Prenesi `CessnaSLO.apk` z [Releases](../../releases), ga odpri na telefonu in do
 
 Plin je drsnik desno (pri jadralnem letalu so to zavore na krilih), smerno krmilo spodaj. Vreme izbereš v glavnem meniju (*Vreme*) ali med letom v meniju *Pavza*; med nalogo sta vreme in čas dneva del naloge. Naloge so na vrhu glavnega menija: tapni nalogo, preberi navodila in pritisni *Začni*. Gumb **Sredina** ponastavi lego telefona za raven let.
 
-Airbus vzleti z zakrilci 10° pri približno 270 km/h. Po vzletu dvigni kolesa, na potovalni višini (10 000 m) leti s približno 830 km/h. Za sledenje vklopi *Promet v živo* v nastavitvah, pritisni **Sledi** (vsak naslednji pritisk izbere naslednje letalo) in nato **Za njim**.
+Airbus vzleti z zakrilci 10° pri približno 270 km/h. Po vzletu dvigni kolesa, na potovalni višini (10 000 m) leti s približno 830 km/h.
+
+Eurofighter vzleti z dodatnim zgorevanjem: plin potisni do konca, čez oranžno oznako pri 86 % se vžge dodatno zgorevanje. Pri 235 km/h povleci palico in takoj po vzletu dvigni kolesa. Brez pomoči pri letenju palica ukazuje preobremenitev: izpuščena drži smer leta, povlečena do konca da do 9 g, kolikor jih dopušča hitrost. S pomočjo pri letenju palica ukazuje hitrost vzpenjanja. Gumb *Zračna zavora* (namesto zakrilc) upočasni letalo. Na pristanek prileti s približno 275 km/h in z nosom 10° nad obzorjem; dotik do 3 m/s je za lovca še dober pristanek. Za sledenje vklopi *Promet v živo* v nastavitvah, pritisni **Sledi** (vsak naslednji pritisk izbere naslednje letalo) in nato **Za njim**.
 
 ### Igralni plošček
 
@@ -58,7 +61,7 @@ Airbus vzleti z zakrilci 10° pri približno 270 km/h. Po vzletu dvigni kolesa, 
 | LB / RB | smerno krmilo |
 | A | zavore (v menijih potrdi) |
 | B | kolesa |
-| X / Y | zakrilca dol / gor |
+| X / Y | zakrilca dol / gor (pri Eurofighterju zračna zavora) |
 | View | menjava pogleda |
 | Menu | pavza |
 | Smerni križ | gor avtopilot, desno *Sledi*, levo nehaj slediti, dol *Za njim* |
