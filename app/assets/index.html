@@ -190,7 +190,7 @@ body.coaching .coach{display:block}
 <div id="menu" class="hide">
   <div class="card">
     <h1>Cessna nad Slovenijo</h1>
-    <p class="sub">Letala nad pravim reliefom Slovenije in sosednjih držav, od Grossglocknerja do Kvarnerja. 35 letališč, mesta in gradovi, mostovi in viadukti, promet na cestah, progah in morju. Lovec Eurofighter z dodatnim zgorevanjem, letala in ladje v živo, načrt leta z avtopilotom, jadranje v vzgornikih in naloge z oceno pristanka.</p>
+    <p class="sub">Letala nad pravim reliefom Slovenije in sosednjih držav, od Grossglocknerja do Kvarnerja. 35 letališč, mesta in gradovi, mostovi in viadukti, promet na cestah, progah in morju. Lovca Eurofighter in Gripen z dodatnim zgorevanjem, letala in ladje v živo, načrt leta z avtopilotom, jadranje v vzgornikih in naloge z oceno pristanka.</p>
     <h2>Naloge</h2>
     <div class="starts" id="miss"></div>
     <h2>Letalo</h2>
@@ -275,8 +275,8 @@ body.coaching .coach{display:block}
     <div><b>Smerno krmilo</b><p>Povleci levo ali desno in nos se obrne brez nagiba. Na tleh pomaga zavijati.</p></div>
     <div><b>Zavore</b><p>Gumb se pokaže na tleh. Drži ga za močnejše zaviranje.</p></div>
     <div><b>Zakrilca</b><p>Več vzgona pri nizki hitrosti. Za vzlet prvi korak, za pristanek največ.</p></div>
-    <div id="ctlGear"><b>Kolesa</b><p>PC-9M, A320neo in Eurofighter: po vzletu jih dvigni, pred pristankom spusti, sicer pristaneš na trebuh.</p></div>
-    <div><b>Eurofighter</b><p>Plin čez oranžno oznako (86 %) vžge dodatno zgorevanje. Palica ukazuje preobremenitev do 9 g, elektronika ne pusti v prevelik napadni kot. Gumb Zračna zavora upočasni letalo. V kabini je pred tabo HUD: hitrost v vozlih, višina v čevljih, Mach in g.</p></div>
+    <div id="ctlGear"><b>Kolesa</b><p>PC-9M, A320neo, Eurofighter in Gripen: po vzletu jih dvigni, pred pristankom spusti, sicer pristaneš na trebuh.</p></div>
+    <div><b>Eurofighter in Gripen</b><p>Plin čez oranžno oznako (86 %) vžge dodatno zgorevanje. Palica ukazuje preobremenitev do 9 g, elektronika ne pusti v prevelik napadni kot. Gumb Zračna zavora upočasni letalo, gripen po pristanku zavira še s kanardoma. V kabini je pred tabo HUD: hitrost v vozlih, višina v čevljih, Mach in g.</p></div>
     <div><b>Pogled</b><p>Zunanji pogled, kabina z instrumenti in pogled ob poti. Povleci po sliki za razgled, z dvema prstoma približaj.</p></div>
     <div><b>Avtopilot</b><p>Na kartici sledenja. Sam leti za izbranim letalom, brez izbranega drži višino, smer in hitrost. Premik palice ali plina ga izklopi.</p></div>
     <div><b>Pristanek</b><p>Leti počasi, spusti zakrilca, malo plina in tik nad stezo nežno dvigni nos. Lučke ob stezi: dve beli in dve rdeči pomenita pravilen prilet.</p></div>
@@ -2638,7 +2638,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
   const DYN = glowPoints(4096);
   for (const k of ['position', 'color', 'gp']) DYN.g.attributes[k].setUsage(THREE.DynamicDrawUsage);
   // wing tip x, y, z (model), beacon y, z, tail z
-  const NAVP = { c172: [5.56, 1.06, -1.22, 1.99, 4.36, 4.7], virus: [5.39, 0.8, -0.42, 1.53, 3.55, 3.75], velis: [5.39, 0.8, -0.42, 1.53, 3.55, 3.75], pc9: [5.08, 0.1, 0, 2.11, 4.75, 5.15], a320: [17.45, 0.16, 4.3, 2.02, -1.0, 18.75], ef: [5.56, -0.45, 3.4, 3.2, 6.75, 7.45] };
+  const NAVP = { c172: [5.56, 1.06, -1.22, 1.99, 4.36, 4.7], virus: [5.39, 0.8, -0.42, 1.53, 3.55, 3.75], velis: [5.39, 0.8, -0.42, 1.53, 3.55, 3.75], pc9: [5.08, 0.1, 0, 2.11, 4.75, 5.15], a320: [17.45, 0.16, 4.3, 2.02, -1.0, 18.75], ef: [5.56, -0.45, 3.4, 3.2, 6.75, 7.45], gr: [3.92, -0.15, 2.84, 2.8, 4.6, 6.0] };
   const landL = new THREE.SpotLight(0xfff2dc, 0, 900, 0.3, 0.55, 2); landL.castShadow = false; scene.add(landL, landL.target);
   const _lq = new THREE.Quaternion(), _lv = V3();
   function navSet(pos, q, s, ls, tip, ty, tz, by, bz, tail, ph, land, lz, ground) {
@@ -2735,7 +2735,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
       const n = NAVP[AC.id] || NAVP.c172, nose = Math.max(...AC.pts.map((p) => p[2]));
       navSet(S.pos, S.q, 1, AC.jet && !AC.fighter ? 1.4 : 1, n[0], n[1], n[2], n[3], n[4], n[5], 0.37, landOn, nose, S.ground);
       // the glow of the reheat, by day and by night
-      if (AC.fighter && S.ab > 0.02) for (const x of [-0.5, 0.5]) { const v = _lv.set(x, -0.21, 7.75).applyQuaternion(S.q).add(S.pos); DYN.add(v.x, v.y, v.z, 1, 0.55, 0.28, 2.6 * S.ab, 9); }
+      if (AC.fighter && S.ab > 0.02) for (const [x, y, z, w] of AC.noz) { const v = _lv.set(x, y, z).applyQuaternion(S.q).add(S.pos); DYN.add(v.x, v.y, v.z, 1, 0.55, 0.28, 2.6 * w * S.ab, 9); }
     }
     landL.intensity = landOn ? (AC.jet ? 6000 : 2500) * TOD.night : 0;
     if (landOn) {
@@ -4419,8 +4419,8 @@ void main() {
     });
     petal.wrapS = THREE.RepeatWrapping;
     const petM = new THREE.MeshPhongMaterial({ color: 0xffffff, map: petal, specular: 0x666666, shininess: 45, side: THREE.DoubleSide });
-    const hotM = new THREE.MeshPhongMaterial({ color: 0x3a3634, emissive: 0x000000, side: THREE.BackSide });
-    const faceM = new THREE.MeshPhongMaterial({ color: 0x1c1c1e, emissive: 0x000000 });
+    const hotM = new THREE.MeshPhongMaterial({ color: 0x0c0b0b, emissive: 0x000000, side: THREE.BackSide });
+    const faceM = new THREE.MeshPhongMaterial({ color: 0xffffff, map: nozFaceTex(false), emissive: 0x000000, emissiveMap: nozFaceTex(true) });
     R.noz = []; R.flames = []; R.hot = [hotM, faceM];
     const fgO = new THREE.CylinderGeometry(0.05, 0.34, 1, 20, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.5);
     const fgI = new THREE.CylinderGeometry(0.03, 0.24, 1, 16, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.5);
@@ -4546,8 +4546,342 @@ void main() {
       R.flameM[0].uniforms.uA.value = ab; R.flameM[1].uniforms.uA.value = Math.min(1, ab * 1.4);
       R.flameM[0].uniforms.uT.value = R.flameM[1].uniforms.uT.value = t % 100;
       for (let i = 0; i < R.flames.length; i++) { const f = R.flames[i]; f.visible = on; f.scale.z = (i % 2 ? 1.1 : 2.2) + ab * (i % 2 ? 0.9 : 2.4); }
-      const glow = 0.08 + 0.9 * ab;
-      R.hot[0].emissive.setRGB(glow * 0.9, glow * 0.38, glow * 0.12); R.hot[1].emissive.setRGB(glow * 1.0, glow * 0.45, glow * 0.15);
+      const glow = 0.012 * (S.spool || 0) + 0.9 * ab;
+      R.hot[0].emissive.setRGB(0.005 + glow * 0.9, 0.0045 + glow * 0.38, 0.004 + glow * 0.12); R.hot[1].emissive.setRGB(glow * 1.0, glow * 0.45, glow * 0.15);
+      // vapour cone: transonic, damp low air, fading with height
+      const M = S.mach, va = S.crashed ? 0 : sstep(0.94, 0.985, M) * (1 - sstep(1.01, 1.06, M)) * (1 - sstep(3000, 9000, S.pos.y)) * (0.55 + 0.45 * (WX.c.rain || 0) + 0.3 * (WX.c.lyC || 0));
+      R.vapM.uniforms.uA.value = va; R.vapM.uniforms.uT.value = t % 100; R.vap.visible = va > 0.01;
+      if (R.vap.visible) R.vapM.uniforms.uL.value.copy(hemi.color).multiplyScalar(hemi.intensity * 0.55).add(_vc.copy(sun.color).multiplyScalar(sun.intensity * 0.16));
+    };
+    return R;
+  }
+  // ---------------------------------------------------------------- Saab JAS 39C Gripen of the Hungarian Air Force (33)
+  // Close-coupled canards on the side intakes, a cranked delta wing with a dogtooth, one RM12 with reheat. Model space as for the
+  // Typhoon: x right, y up, z aft; the radome tip at z -7.0, the nozzle ends at z 6.55, the wheels stand 1.75 m below the datum
+  const _gc1 = new THREE.Color(), _gc2 = new THREE.Color();
+  const mixHex = (a, b, t) => _gc1.setHex(a).lerp(_gc2.setHex(b), clamp(t, 0, 1)).getHex();
+  // the half width of a lofted body at height y, at station z
+  const skinX = (rows, z, y) => { const r = pchipAt(rows, [z])[0], cy = (r[2] + r[3]) / 2, rh = (r[2] - r[3]) / 2, k = clamp(Math.abs(y - cy) / rh, 0, 1); return r[1] * Math.pow(1 - k ** r[4], 1 / r[4]); };
+  // vertex colours from position and normal: fn(x, y, z, ny) gives the colour
+  function tintG(g, fn) {
+    const p = g.attributes.position, n = g.attributes.normal, col = new Float32Array(p.count * 3), c = new THREE.Color();
+    for (let i = 0; i < p.count; i++) { c.setHex(fn(p.getX(i), p.getY(i), p.getZ(i), n.getY(i))); col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3)); return g;
+  }
+  // a D-shaped duct lofted through rows [z, outer half width, top, bottom, exponent, inner half width] about the centre line xc:
+  // rounded on the outside, nearly flat where it faces the fuselage. Seam at the bottom, smoothed
+  function loftD(rows, seg, cfn, xc, zf = null) {
+    const pos = [], uv = [], col = [], idx = [], n = rows.length, c = new THREE.Color();
+    for (let i = 0; i < n; i++) {
+      const [z, hwO, top, bot, ex, hwI] = rows[i], cy = (top + bot) / 2, rh = Math.max((top - bot) / 2, 1e-4), p = 2 / ex, x0 = xc;
+      for (let j = 0; j <= seg; j++) {
+        const a = -Math.PI / 2 + (Math.PI * 2 * j) / seg, ca = Math.cos(a), sa = Math.sin(a);
+        const x = x0 + Math.sign(ca) * Math.abs(ca) ** p * (ca >= 0 ? hwO : hwI), y = cy + Math.sign(sa) * Math.abs(sa) ** p * rh;
+        pos.push(x, y, zf ? zf(x, y, z) : z); uv.push(z * 0.0625, j / seg);
+        if (cfn) { c.setHex(cfn(x, y, z)); col.push(c.r, c.g, c.b); }
+      }
+    }
+    for (let i = 0; i < n - 1; i++) for (let j = 0; j < seg; j++) { const a = i * (seg + 1) + j, b = a + seg + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    if (cfn) g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.setIndex(idx); g.computeVertexNormals();
+    const nm = g.attributes.normal;
+    for (let i = 0; i < n; i++) { const a = i * (seg + 1), b = a + seg, x = nm.getX(a) + nm.getX(b), y = nm.getY(a) + nm.getY(b), z = nm.getZ(a) + nm.getZ(b), l = Math.hypot(x, y, z) || 1; nm.setXYZ(a, x / l, y / l, z / l); nm.setXYZ(b, x / l, y / l, z / l); }
+    return g;
+  }
+  // a jet nozzle's face deep inside: the turbine cone, two flame-holder gutters and the spray bars; the glow shows the same pattern
+  const nozFaceTex = (hot) => canvasTex(128, 128, (g, w) => {
+    const c = w / 2, gr = g.createRadialGradient(c, c, 2, c, c, c);
+    if (hot) { gr.addColorStop(0, '#505050'); gr.addColorStop(0.3, '#ffffff'); gr.addColorStop(0.8, '#e6e6e6'); gr.addColorStop(1, '#808080'); }
+    else { gr.addColorStop(0, '#121212'); gr.addColorStop(0.3, '#2c2927'); gr.addColorStop(0.8, '#3a3531'); gr.addColorStop(1, '#1c1a19'); }
+    g.fillStyle = gr; g.fillRect(0, 0, w, w);
+    g.strokeStyle = hot ? 'rgba(36,36,36,.85)' : 'rgba(0,0,0,.8)'; g.lineWidth = 4;
+    for (const r of [0.36, 0.64]) { g.beginPath(); g.arc(c, c, r * c, 0, Math.PI * 2); g.stroke(); }
+    g.lineWidth = 2.5;
+    for (let i = 0; i < 12; i++) { const a = (i / 12) * Math.PI * 2; g.beginPath(); g.moveTo(c + Math.cos(a) * 0.22 * c, c + Math.sin(a) * 0.22 * c); g.lineTo(c + Math.cos(a) * 0.92 * c, c + Math.sin(a) * 0.92 * c); g.stroke(); }
+  });
+  function buildGripen() {
+    const R = newRig(), add = R.add, ext = R.ext;
+    // two greys: darker above, lighter below, the radome a shade darker still
+    const TOP = 0x939aa1, BOT = 0xb2b7bc, DOME = 0x878e95, COCK = 0x3b3f45;
+    const shade = (y, y0, y1) => mixHex(BOT, TOP, (y - y0) / (y1 - y0));
+    const pF = panelLines(11, 1024, 512, 24, 9), pW = panelLines(13, 512, 512, 7, 8);
+    const paintV = new THREE.MeshPhongMaterial({ vertexColors: true, map: pF, specular: 0x2a2e33, shininess: 26 });
+    const paintW = new THREE.MeshPhongMaterial({ vertexColors: true, map: pW, specular: 0x2a2e33, shininess: 26 });
+    const plain = new THREE.MeshPhongMaterial({ color: BOT, specular: 0x2a2e33, shininess: 26 });
+    const darkM = new THREE.MeshPhongMaterial({ color: 0x33373c, specular: 0x202020, shininess: 18 });
+    const metal = new THREE.MeshPhongMaterial({ color: 0xb8bcc0, specular: 0x9a9a9a, shininess: 60 });
+    const blackM = LM(0x111214);
+    const glassM = new THREE.MeshPhongMaterial({ color: 0x2c3a40, specular: 0xffffff, shininess: 120, transparent: true, opacity: 0.3, depthWrite: false });
+    glassM.onBeforeCompile = (sh) => {
+      sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `#include <opaque_fragment>
+  { float fr = 0.1 + 0.9 * pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 2.2);
+#if NUM_HEMI_LIGHTS > 0
+  vec3 sk = min(hemisphereLights[0].skyColor * 0.75, vec3(0.8));
+#else
+  vec3 sk = vec3(0.6, 0.67, 0.74);
+#endif
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, sk, fr * 0.55); gl_FragColor.a = mix(gl_FragColor.a, 0.88, fr); }`);
+    };
+    const piv = (parent, x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.order = 'ZYX'; parent.add(g); return g; };
+    // ---- fuselage: the long radome, the cockpit, the centre body between the intake ducts, the engine bay tapering to the nozzle
+    const FR = [[-7.0, 0.004, -0.06, -0.07, 2], [-6.9, 0.075, -0.0, -0.14, 2], [-6.6, 0.16, 0.06, -0.25, 2], [-6.1, 0.26, 0.13, -0.35, 2], [-5.5, 0.34, 0.2, -0.43, 2.05],
+      [-5.0, 0.4, 0.26, -0.49, 2.2], [-4.4, 0.45, 0.31, -0.53, 2.35], [-3.6, 0.49, 0.34, -0.56, 2.5], [-3.1, 0.52, 0.355, -0.575, 2.55], [-2.5, 0.66, 0.365, -0.59, 2.7],
+      [-1.8, 0.83, 0.37, -0.6, 2.9], [-1.0, 0.92, 0.375, -0.61, 3.0], [0.2, 0.95, 0.375, -0.61, 3.0], [1.4, 0.92, 0.37, -0.6, 3.0], [2.5, 0.8, 0.355, -0.57, 2.85],
+      [3.5, 0.65, 0.34, -0.54, 2.6], [4.3, 0.54, 0.33, -0.52, 2.4], [4.9, 0.5, 0.33, -0.51, 2.3], [5.6, 0.475, 0.36, -0.51, 2.1], [5.95, 0.47, 0.375, -0.52, 2.0]];
+    const fzs = zRange(-7.0, -6.4, 0.04).concat(zRange(-6.4, 5.95, 0.15).slice(1));
+    // the canopy: upper half of a superellipse on the sill. The skin under it is the cockpit's (dark) and left out of the view from the seat
+    const CAN = [[-4.95, 0.27, 0.3, -0.3, 2.2], [-4.7, 0.36, 0.63, -0.5, 2.2], [-4.35, 0.41, 0.86, -0.7, 2.2], [-4.0, 0.44, 0.95, -0.8, 2.2], [-3.4, 0.45, 0.99, -0.85, 2.2],
+      [-2.9, 0.44, 0.97, -0.83, 2.2], [-2.5, 0.41, 0.9, -0.76, 2.2], [-2.15, 0.36, 0.8, -0.66, 2.2], [-1.8, 0.29, 0.72, -0.58, 2.2]];
+    const inCan = (x, y, z, m = 0) => {
+      if (z < -4.95 || z > -1.8) return false;
+      const r = pchipAt(CAN, [z])[0], cy = (r[2] + r[3]) / 2, rh = (r[2] - r[3]) / 2;
+      return y > cy && (Math.abs(x) / (r[1] + m)) ** r[4] + ((y - cy) / rh) ** r[4] < 1;
+    };
+    const inCock = (x, y, z) => inCan(x, y, z, 0.01);
+    const fcol = (x, y, z) => (inCock(x, y, z) ? COCK : z < -5.35 ? mixHex(DOME, shade(y, -0.3, 0.05), (z + 5.45) / 0.1 + 1) : shade(y, -0.3, 0.05));
+    {
+      // the skin over the cockpit, seen through the canopy, is left out of the view from the seat
+      const fg = loftGeo(pchipAt(FR, fzs), 48, fcol), ix = fg.index.array, p = fg.attributes.position, A = [], B = [];
+      for (let k = 0; k < ix.length; k += 3) {
+        let cx = 0, cy = 0, cz = 0; for (let q = 0; q < 3; q++) { cx += p.getX(ix[k + q]) / 3; cy += p.getY(ix[k + q]) / 3; cz += p.getZ(ix[k + q]) / 3; }
+        (inCan(cx, cy, cz, -0.01) ? B : A).push(ix[k], ix[k + 1], ix[k + 2]);
+      }
+      fg.setIndex(A.concat(B)); fg.addGroup(0, A.length, 0); fg.addGroup(A.length, B.length, 1);
+      const cockM = new THREE.MeshPhongMaterial({ color: COCK, specular: 0x111111, shininess: 10 }); R.hideM = [cockM];
+      add(new THREE.Mesh(fg, [paintV, cockM]));
+    }
+    // dorsal spine from the canopy to the nozzle, under the fin
+    const SP = [[-2.6, 0.04, 0.6, 0.5, 2.2], [-2.05, 0.3, 0.7, 0.1, 2.2], [-1.4, 0.31, 0.66, 0.12, 2.2], [-0.4, 0.31, 0.61, 0.14, 2.2], [1.0, 0.3, 0.57, 0.14, 2.2], [2.5, 0.28, 0.54, 0.14, 2.2],
+      [3.8, 0.25, 0.49, 0.12, 2.2], [5.0, 0.2, 0.44, 0.12, 2.2], [5.75, 0.13, 0.41, 0.16, 2.2], [6.15, 0.05, 0.39, 0.24, 2.2]];
+    add(new THREE.Mesh(loftGeo(pchipAt(SP, zRange(-2.6, 6.15, 0.18)), 24, () => TOP), paintV));
+    // the bubble canopy, the windscreen frame and the canopy's rear frame
+    add(new THREE.Mesh(loftGeo(pchipAt(CAN, zRange(-4.95, -1.8, 0.08)), 32, null, 0, Math.PI), glassM), ext, false);
+    {
+      // where the glass comes out of the skin, at station z: the frames start there, the rail runs along it
+      const canPt = (r, a) => { const p = 2 / r[4], ca = Math.cos(a), sa = Math.sin(a), cy = (r[2] + r[3]) / 2, rh = (r[2] - r[3]) / 2; return [Math.sign(ca) * Math.abs(ca) ** p * r[1], cy + Math.sign(sa) * Math.abs(sa) ** p * rh]; };
+      const emerge = (z) => { const r = pchipAt(CAN, [z])[0]; for (let a = 0; a < 1.55; a += 0.004) { const [x, y] = canPt(r, a); if (x > skinX(FR, z, y)) return a; } return 1.55; };
+      const fm = new THREE.MeshPhongMaterial({ color: 0x2c3034, specular: 0x333333, shininess: 30, side: THREE.DoubleSide });
+      for (const [z0, z1] of [[-4.12, -4.06], [-2.2, -2.14]]) {
+        const a0 = emerge((z0 + z1) / 2) - 0.01, ring = pchipAt(CAN, [z0, z1]).map((r) => [r[0], r[1] + 0.014, r[2] + 0.014, r[3] - 0.014, r[4]]);
+        add(new THREE.Mesh(loftGeo(ring, 24, null, a0, Math.PI - a0), fm), ext, false);
+      }
+      const pos = [], idx = [], zs = zRange(-4.92, -2.0, 0.06);
+      for (const sx of [-1, 1]) for (const z of zs) {
+        const r = pchipAt(CAN, [z])[0], a = emerge(z), [x0, y0] = canPt(r, a), [x1, y1] = canPt(r, a + 0.07), o = pos.length / 3;
+        pos.push(sx * (x0 + 0.009), y0 - 0.006, z, sx * (x1 + 0.009), y1 + 0.004, z);
+        if (z > zs[0]) idx.push(o - 2, o - 1, o, o - 1, o + 1, o);
+      }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+      add(new THREE.Mesh(g, fm), ext, false);
+    }
+    // ---- side intakes: D-shaped ducts that stand off the fuselage at the mouth and merge into the wide centre body behind the canards
+    const IN = [[-3.45, 0.37, 0.24, -0.52, 2.6, 0.05], [-3.0, 0.38, 0.26, -0.54, 2.6, 0.05], [-2.2, 0.39, 0.28, -0.57, 2.6, 0.05], [-1.2, 0.38, 0.28, -0.59, 2.6, 0.05],
+      [0.0, 0.35, 0.26, -0.6, 2.6, 0.05], [0.9, 0.3, 0.2, -0.56, 2.6, 0.05], [1.7, 0.2, 0.08, -0.46, 2.6, 0.05], [2.4, 0.08, -0.05, -0.32, 2.6, 0.04]];
+    const XC = 0.605;
+    // the mouth is raked: the upper lip reaches further forward
+    const rake = (x, y, z) => z - 0.16 * clamp((y + 0.52) / 0.76, 0, 1) * clamp((-2.6 - z) / 0.85, 0, 1);
+    const inR = pchipAt(IN, zRange(-3.45, 2.4, 0.15)), thr = pchipAt(IN, zRange(-3.45, -1.8, 0.25)).map((r) => [r[0], r[1] - 0.035, r[2] - 0.035, r[3] + 0.035, r[4], r[5] - 0.03]);
+    const duct = (H) => {
+      add(new THREE.Mesh(loftD(inR, 40, (x, y) => shade(y, -0.38, 0.0), XC, rake), paintV), H);
+      add(new THREE.Mesh(loftD(thr, 40, null, XC, rake), new THREE.MeshLambertMaterial({ color: 0x15171a, side: THREE.BackSide })), H, false);
+      // the lip joins the outer and the inner ring at the mouth
+      const o = loftD([inR[0], inR[0]], 40, null, XC, rake).attributes.position, i = loftD([thr[0], thr[0]], 40, null, XC, rake).attributes.position, pos = [], idx = [];
+      for (let j = 0; j <= 40; j++) pos.push(o.getX(j), o.getY(j), o.getZ(j) - 0.01, i.getX(j), i.getY(j), i.getZ(j) + 0.03);
+      for (let j = 0; j < 40; j++) { const a = j * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+      add(new THREE.Mesh(g, new THREE.MeshPhongMaterial({ color: mixHex(BOT, TOP, 0.6), specular: 0x2a2e33, shininess: 26, side: THREE.DoubleSide })), H, false);
+      const t = thr[thr.length - 1], cap = new THREE.Mesh(new THREE.CircleGeometry(1, 28), blackM);
+      cap.scale.set((t[1] + t[5]) / 2, (t[2] - t[3]) / 2, 1); cap.position.set(XC + (t[1] - t[5]) / 2, (t[2] + t[3]) / 2, t[0]); cap.rotation.y = Math.PI; add(cap, H, false);
+      // the splitter plate is the duct's inner wall standing off the fuselage; the diverter channel behind it
+      add(box(0.02, 0.74, 0.2, darkM, XC - 0.05, -0.14, -3.52), H, false);
+      add(box(0.06, 0.62, 0.55, LM(0x2a2d31), 0.52, -0.15, -3.05), H, false);
+    };
+    // ---- nozzle: petals outside, the hot cone inside, the flame holder, the flame
+    const petal = canvasTex(256, 64, (g, w, h) => {
+      const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#5d6064'); gr.addColorStop(0.7, '#4c4e52'); gr.addColorStop(1, '#3a393b'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 14; i++) { const x = (i / 14) * w; g.fillStyle = 'rgba(20,20,22,.55)'; g.fillRect(x, 0, 2, h); g.fillStyle = 'rgba(255,255,255,.07)'; g.fillRect(x + 3, 0, 5, h); }
+      g.fillStyle = 'rgba(130,95,70,.2)'; g.fillRect(0, h * 0.6, w, h * 0.4);
+    });
+    petal.wrapS = THREE.RepeatWrapping;
+    const petM = new THREE.MeshPhongMaterial({ color: 0xffffff, map: petal, specular: 0x666666, shininess: 45, side: THREE.DoubleSide });
+    // the inner wall: the sun would light it through the fuselage, so it is nearly black and its tint and glow are emissive
+    const hotM = new THREE.MeshPhongMaterial({ color: 0x0c0b0b, emissive: 0x000000, side: THREE.BackSide });
+    const faceM = new THREE.MeshPhongMaterial({ color: 0xffffff, map: nozFaceTex(false), emissive: 0x000000, emissiveMap: nozFaceTex(true) });
+    R.noz = []; R.flames = []; R.hot = [hotM, faceM];
+    {
+      const n = new THREE.Group(); n.position.set(0, -0.075, 5.75); ext.add(n);
+      // the shroud ring where the fuselage ends, then the petals
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.455, 0.47, 0.2, 28, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.1), LM(0x55595e)), n, false);
+      const pet = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.45, 0.82, 28, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.41), petM); pet.position.z = 0.0; add(pet, n);
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.37, 0.3, 0.7, 22, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.45), hotM), n, false);
+      const face = new THREE.Mesh(new THREE.CircleGeometry(0.31, 22), faceM); face.position.z = 0.1; n.add(face);
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.05, 0.3, 12).rotateX(Math.PI / 2).translate(0, 0, 0.24), LM(0x2a2a2c)), n, false);
+      const fmO = flameMat(false), fmI = flameMat(true);
+      const fo = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.36, 1, 20, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.5), fmO);
+      const fi = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.26, 1, 16, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.5), fmI);
+      fo.position.z = fi.position.z = 0.78; fo.renderOrder = fi.renderOrder = 6; fo.visible = fi.visible = false;
+      n.add(fo, fi); R.noz.push(pet); R.flames.push(fo, fi); R.flameM = [fmO, fmI];
+    }
+    // ---- one half: wing with the dogtooth and two elevons, canard, wingtip rail with a Sidewinder, AMRAAM, main gear. The left half
+    // is its mirror image
+    const LEi = (x) => -0.6 + (x - 0.8) * 1.127, LEo = (x) => 1.25 + (x - 2.55) * 1.127, TE = (x) => 4.4 + (x - 0.8) * 0.016;
+    const WY = () => -0.15, WT = (x) => 0.22 - (x - 0.8) * 0.0476;
+    const wsec = (x, le, cf = 0) => ({ s: x, o: WY(x), le: le(x), te: TE(x), t: WT(x), cut: cf ? 1 - cf / (TE(x) - le(x)) : 1 });
+    const putW = (v, s, o, z) => v.set(s, o, z);
+    const pfFlap = (u) => 0.5 * (1 - u) * Math.sqrt(Math.min(1, 0.03 + u / 0.06));
+    const wcol = (x, y, z, ny) => (ny > 0.05 ? TOP : ny < -0.05 ? BOT : mixHex(BOT, TOP, (ny + 0.05) / 0.1));
+    const wingTop = (x, z, side) => { const le = x < 2.55 ? LEi(x) : LEo(x), u = clamp((z - le) / (TE(x) - le), 0, 1); return WY(x) + side * WT(x) * nacaT(u); };
+    // the Hungarian triangle in low-visibility greys: a dark outline, a light band, the dark core
+    const triTex = canvasTex(128, 128, (g, w) => {
+      const tri = (s, c) => { const cx = 64, cy = 70, r = 56 * s; g.fillStyle = c; g.beginPath(); g.moveTo(cx, cy - r); g.lineTo(cx + r * 0.866, cy + r * 0.5); g.lineTo(cx - r * 0.866, cy + r * 0.5); g.closePath(); g.fill(); };
+      tri(1, 'rgba(58,63,69,0.92)'); tri(0.84, 'rgba(150,156,162,0.9)'); tri(0.66, 'rgba(58,63,69,0.92)'); tri(0.5, 'rgba(112,118,125,0.9)');
+    });
+    const missile = (len, r, bands, nose) => {
+      const z0 = 0, rows = [[z0, 0.004, 0.004, -0.004, 2], [z0 + r * 0.6, r * 0.55, r * 0.55, -r * 0.55, 2], [z0 + r * 1.6, r * 0.92, r * 0.92, -r * 0.92, 2], [z0 + r * 2.6, r, r, -r, 2], [len - 0.06, r, r, -r, 2], [len, r * 0.8, r * 0.8, -r * 0.8, 2]];
+      return loftGeo(pchipAt(rows, zRange(0, len, 0.05)), 14, (x, y, z) => { if (z < r * 2.2) return nose; for (const [a, b, c] of bands) if (z > a && z < b) return c; return 0xc5c9cc; });
+    };
+    const misM = new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x555555, shininess: 50 }), finM = LM(0xbfc3c7);
+    const fins = (z, span, chord, r, k0 = Math.PI / 4) => { const out = []; for (let k = 0; k < 4; k++) out.push(new THREE.BoxGeometry(0.006, span, chord).translate(0, r + span / 2, z).rotateZ(k0 + (k * Math.PI) / 2)); return out; };
+    R.elv = []; R.cans = []; R.mainG = []; R.abk = [];
+    for (const sx of [-1, 1]) {
+      const H = new THREE.Group(); H.scale.x = sx; ext.add(H);
+      const wg = [foilGeo([wsec(0.45, LEi), wsec(0.97, LEi)], putW, 14), foilGeo([wsec(0.97, LEi, 0.72), wsec(2.43, LEi, 0.72)], putW, 14), foilGeo([wsec(2.43, LEi), wsec(2.55, LEi)], putW, 14),
+        foilGeo([wsec(2.55, LEo), wsec(2.58, LEo)], putW, 14), foilGeo([wsec(2.58, LEo, 0.58), wsec(3.86, LEo, 0.58)], putW, 14), foilGeo([wsec(3.86, LEo), wsec(3.95, LEo)], putW, 14)];
+      add(new THREE.Mesh(mergeG(wg.map((g) => tintG(g, wcol))), paintW), H);
+      // elevons: the hinge line in front of the trailing edge, turned about the span axis
+      for (const [x0, x1, cf, le] of [[0.99, 2.41, 0.72, LEi], [2.6, 3.84, 0.58, LEo]]) {
+        const xm = (x0 + x1) / 2, p = piv(H, xm, WY(xm), TE(xm) - cf), sec = (x) => ({ s: x - xm, o: 0, le: TE(x) - cf - p.position.z, te: TE(x) - p.position.z, t: (WT(x) * nacaT(1 - cf / (TE(x) - le(x)))) / 0.47 });
+        add(new THREE.Mesh(tintG(foilGeo([sec(x0), sec(x1)], putW, 8, pfFlap), wcol), paintW), p); R.elv.push({ p, sx, out: x0 > 2 });
+      }
+      duct(H);
+      // canard on the intake duct: all-moving, turning about a pivot at half its root chord
+      const cp = piv(H, 0.86, 0.19, -1.9); R.cans.push(cp);
+      add(new THREE.Mesh(tintG(foilGeo([{ s: -0.03, o: 0, le: -0.98, te: 0.95, t: 0.08 }, { s: 1.75, o: 0, le: 0.9, te: 1.45, t: 0.026 }], putW, 12), wcol), paintW), cp);
+      // wingtip launch rail with an AIM-9 Sidewinder: dark seeker, canard fins at the front, tail fins with rollerons
+      add(box(0.06, 0.09, 2.0, plain, 3.99, WY() - 0.01, 3.4), H);
+      const s9 = new THREE.Mesh(missile(2.87, 0.0635, [[0.62, 0.67, 0xd9b326], [1.02, 1.07, 0x7a5a32]], 0x283039), misM); s9.position.set(4.06, WY() - 0.1, 1.85); add(s9, H);
+      add(new THREE.Mesh(mergeG([...fins(0.3, 0.095, 0.17, 0.06), ...fins(2.6, 0.2, 0.3, 0.06)]), finM), H).position.set(4.06, WY() - 0.1, 1.85);
+      // AMRAAM under the outer wing on its pylon and launcher
+      const lowW = (x, z) => wingTop(x, z, -1);
+      add(box(0.06, 0.2, 1.6, plain, 3.0, lowW(3.0, 3.2) - 0.08, 3.25), H);
+      add(box(0.09, 0.06, 2.2, darkM, 3.0, lowW(3.0, 3.2) - 0.2, 3.1), H);
+      const a120 = new THREE.Mesh(missile(3.65, 0.089, [[0.95, 1.0, 0xd9b326], [1.9, 1.95, 0x7a5a32]], 0xd8dadc), misM); a120.position.set(3.0, lowW(3.0, 3.2) - 0.32, 1.25); add(a120, H);
+      add(new THREE.Mesh(mergeG([...fins(1.7, 0.15, 0.45, 0.085), ...fins(3.35, 0.16, 0.26, 0.085)]), finM), H).position.set(3.0, lowW(3.0, 3.2) - 0.32, 1.25);
+      // main gear: folds forward into the intake duct; its door rides on the leg
+      const gp = piv(H, 0.95, -0.28, 1.25);
+      add(box(0.12, 1.2, 0.12, darkM, 0, -0.6, 0), gp); add(box(0.08, 0.3, 0.08, metal, 0, -1.1, 0), gp); add(box(0.05, 0.75, 0.05, darkM, 0, -0.75, 0.22), gp);
+      add(wheel(0.29, 0.19, 0.12, -1.18, 0), gp); add(new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.2, 14).rotateZ(Math.PI / 2).translate(0.12, -1.18, 0), LM(0x8d9196)), gp);
+      add(box(0.025, 0.8, 0.62, plain, -0.09, -0.6, -0.02), gp);
+      R.mainG.push(gp);
+      // side airbrake on the rear fuselage, hinged at its front edge
+      const ab = piv(H, 0.47, -0.08, 4.65); R.abk.push(ab);
+      {
+        const g = loftGeo(pchipAt(FR, zRange(4.65, 5.5, 0.1)).map((r) => [r[0], r[1] + 0.012, r[2] + 0.012, r[3] - 0.012, r[4]]), 10, null, -0.55, 0.5);
+        tintG(g, (x, y) => shade(y, -0.38, 0.0)); g.translate(-0.47, 0.08, -4.65); add(new THREE.Mesh(g, paintV), ab);
+      }
+      // the triangles on the wings, above and below, and on the intake ducts
+      for (const side of [1, -1]) add(decalMesh((v, u, w) => { const x = 3.05 + u * 0.75, z = 2.95 - w * 0.75; v.set(x, wingTop(x, z, side) + side * 0.006, z); }, triTex, V3(0, side, 0)), H, false);
+      add(decalMesh((v, u, w) => {
+        const z = -1.25 - w * 0.5, y = -0.17 + u * 0.5, r = pchipAt(IN, [z])[0], rh = (r[2] - r[3]) / 2, cy = (r[2] + r[3]) / 2, k = clamp(Math.abs(y - cy) / rh, 0, 1);
+        v.set(XC + r[1] * Math.pow(1 - k ** r[4], 1 / r[4]) + 0.006, y, z);
+      }, triTex, V3(1, 0, 0)), H, false);
+    }
+    // ---- fin with the rudder, the dielectric cap, the ram-air intake at its root
+    const FLE = (y) => 1.6 + (y - 0.4) * 1.021, FTE = (y) => 5.3 - (y - 0.4) * 0.021, FTH = (y) => 0.2 - (y - 0.4) * 0.06;
+    const fsec = (y, cf = 0) => ({ s: y, o: 0, le: FLE(y), te: FTE(y), t: FTH(y), cut: cf ? 1 - cf / (FTE(y) - FLE(y)) : 1 });
+    const putF = (v, s, o, z) => v.set(o, s, z);
+    add(new THREE.Mesh(mergeG([foilGeo([fsec(0.2), fsec(0.78)], putF, 14), foilGeo([fsec(0.78, 0.58), fsec(2.42, 0.58)], putF, 14), foilGeo([fsec(2.42), fsec(2.72)], putF, 14)].map((g) => tintG(g, () => TOP))), paintW));
+    R.rud = new THREE.Group(); R.rud.position.set(0, 1.6, FTE(1.6) - 0.58); R.rud.rotation.order = 'XYZ'; ext.add(R.rud);
+    { const rs = (y) => ({ s: y - 1.6, o: 0, le: FTE(y) - 0.58 - R.rud.position.z, te: FTE(y) - R.rud.position.z, t: (FTH(y) * nacaT(1 - 0.58 / (FTE(y) - FLE(y)))) / 0.47 }); add(new THREE.Mesh(tintG(foilGeo([rs(0.8), rs(2.4)], putF, 8, pfFlap), () => TOP), paintW), R.rud); }
+    add(new THREE.Mesh(loftGeo(pchipAt([[3.98, 0.004, 2.75, 2.73, 2], [4.12, 0.03, 2.77, 2.71, 2], [4.4, 0.04, 2.78, 2.7, 2], [5.2, 0.035, 2.78, 2.71, 2], [5.32, 0.012, 2.76, 2.73, 2]], zRange(3.98, 5.32, 0.06)), 12, () => 0x5d636a), paintV));
+    {
+      const ram = loftGeo(pchipAt([[1.5, 0.08, 0.7, 0.5, 2.4], [1.75, 0.1, 0.72, 0.48, 2.4], [2.3, 0.08, 0.7, 0.48, 2.4], [2.8, 0.03, 0.66, 0.5, 2.4]], zRange(1.5, 2.8, 0.1)), 16, () => TOP);
+      add(new THREE.Mesh(ram, paintV));
+      const c = new THREE.Mesh(new THREE.CircleGeometry(1, 20), blackM); c.scale.set(0.065, 0.075, 1); c.position.set(0, 0.6, 1.505); c.rotation.y = Math.PI; add(c, ext, false);
+    }
+    // the Hungarian triangle on the fin under the crest of the base at Kecskemét, the number 33 under the cockpit
+    const finSide = (y, z) => { const u = clamp((z - FLE(y)) / (FTE(y) - FLE(y)), 0, 1); return FTH(y) * nacaT(u); };
+    const crest = canvasTex(96, 112, (g) => {
+      g.fillStyle = 'rgba(60,65,71,0.9)'; g.beginPath(); g.moveTo(8, 6); g.lineTo(88, 6); g.lineTo(88, 58); g.quadraticCurveTo(88, 96, 48, 108); g.quadraticCurveTo(8, 96, 8, 58); g.closePath(); g.fill();
+      g.fillStyle = 'rgba(150,156,162,0.95)'; g.beginPath(); g.moveTo(16, 14); g.lineTo(80, 14); g.lineTo(80, 58); g.quadraticCurveTo(80, 89, 48, 99); g.quadraticCurveTo(16, 89, 16, 58); g.closePath(); g.fill();
+      // the puma's head, in outline
+      g.fillStyle = 'rgba(60,65,71,0.9)'; g.beginPath(); g.ellipse(48, 56, 20, 24, 0, 0, 7); g.fill(); g.beginPath(); g.moveTo(31, 42); g.lineTo(29, 22); g.lineTo(42, 35); g.fill(); g.beginPath(); g.moveTo(65, 42); g.lineTo(67, 22); g.lineTo(54, 35); g.fill();
+      g.fillStyle = 'rgba(150,156,162,0.95)'; g.beginPath(); g.ellipse(40, 52, 4, 2.6, 0.3, 0, 7); g.ellipse(56, 52, 4, 2.6, -0.3, 0, 7); g.fill();
+    });
+    for (const sx of [-1, 1]) {
+      add(decalMesh((v, u, w) => { const y = 1.4 + u * 0.56, z = 4.05 - w * 0.56; v.set(sx * (finSide(y, z) + 0.006), y, z); }, triTex, V3(sx, 0, 0)), ext, false);
+      add(decalMesh((v, u, w) => { const y = 1.95 + w * 0.48, z = 4.3 - u * sx * 0.41; v.set(sx * (finSide(y, z) + 0.006), y, z); }, crest, V3(sx, 0, 0)), ext, false);
+    }
+    { const z = -4.85, y = -0.18, sl = (skinX(FR, z + 0.1, y) - skinX(FR, z - 0.1, y)) / 0.2; addReg(R, '33', '#3c4147', skinX(FR, z, y) + 0.008, y, z, 1.9, -Math.atan(sl)); }
+    // small things: pitot, AoA vanes, blade antennas, the formation lights
+    add(rod(P(0, -0.065, -6.99), P(0, -0.065, -7.6), [0.02, 0.02], metal), ext, false);
+    for (const sx of [-1, 1]) add(box(0.01, 0.06, 0.12, darkM, sx * (skinX(FR, -6.0, -0.05) + 0.02), -0.05, -6.0), ext, false);
+    for (const [y, z, h] of [[0.6, -0.6, 0.15], [0.57, 0.7, 0.12], [-0.6, -1.4, -0.14], [-0.58, 2.2, -0.12]]) add(box(0.012, Math.abs(h), 0.13, darkM, 0, y + h / 2, z), ext, false);
+    {
+      const fl = new THREE.MeshLambertMaterial({ color: 0xa6b496, emissive: 0x24301c });
+      for (const sx of [-1, 1]) for (const [z, y, l] of [[-4.55, 0.0, 0.42], [4.4, 0.05, 0.36]]) {
+        const sl = (skinX(FR, z + 0.1, y) - skinX(FR, z - 0.1, y)) / 0.2, m = add(box(0.012, 0.05, l, fl, sx * (skinX(FR, z, y) + 0.006), y, z), ext, false); m.rotation.y = sx * Math.atan(sl);
+      }
+    }
+    // nose gear: twin wheels, folding forward under the cockpit
+    R.gear = { main: [], nose: piv(ext, 0, -0.36, -4.15), nd: -1 };
+    {
+      const n = R.gear.nose;
+      add(box(0.1, 1.0, 0.1, darkM, 0, -0.5, 0), n); add(box(0.07, 0.3, 0.07, metal, 0, -0.95, 0), n); add(box(0.05, 0.6, 0.05, darkM, 0, -0.72, 0.18), n);
+      for (const x of [-0.13, 0.13]) add(wheel(0.23, 0.13, x, -1.16, 0), n);
+      add(box(0.3, 0.05, 0.08, darkM, 0, -1.16, 0), n);
+      n.add(box(0.08, 0.05, 0.05, lightM(0xfff4dc), 0, -0.62, -0.08));
+      // the doors of the nose well, open while the gear is down
+      R.ndoor = [];
+      for (const sx of [-1, 1]) { const d = piv(ext, sx * 0.17, -0.49, -4.3); add(box(0.17, 0.02, 0.9, plain, -sx * 0.085, 0, 0), d); d.userData.sx = sx; R.ndoor.push(d); }
+    }
+    // lights: navigation lights on the wingtip rails, the beacon on the fin
+    addLights(R, 3.92, WY(), 2.84, 0, 2.8, 4.6);
+    // pilot and ejection seat (seen from outside only)
+    {
+      const suit = LM(0x58623f), hel = new THREE.MeshPhongMaterial({ color: 0xdcdfe2, specular: 0x666666, shininess: 50 });
+      const body = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), suit); body.scale.set(0.21, 0.27, 0.15); body.position.set(0, 0.4, -3.38);
+      const parts = [box(0.4, 0.62, 0.14, darkM, 0, 0.52, -3.12), box(0.3, 0.2, 0.1, LM(0x3c4148), 0, 0.74, -3.17), body, new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 12), hel),
+        new THREE.Mesh(new THREE.SphereGeometry(0.137, 16, 10, Math.PI * 1.12, Math.PI * 0.76, Math.PI * 0.3, Math.PI * 0.26), new THREE.MeshPhongMaterial({ color: 0x14191f, specular: 0xffffff, shininess: 110 })),
+        box(0.07, 0.08, 0.09, LM(0x30352c), 0, 0.63, -3.55), box(0.06, 0.05, 0.035, LM(0xe0b020), 0, 0.86, -3.14)];
+      parts[3].position.set(0, 0.72, -3.4); parts[4].position.set(0, 0.72, -3.4);
+      for (const m of parts) { add(m, ext, false); R.hide.push(m); }
+    }
+    // vapour cone around the middle of the aircraft
+    { const g = new THREE.CylinderGeometry(2.3, 0.8, 1, 32, 6, true).rotateX(Math.PI / 2).translate(0, 0, 0.5); R.vapM = vaporMat(); R.vap = new THREE.Mesh(g, R.vapM); R.vap.position.set(0, 0, -1.6); R.vap.scale.z = 3.1; R.vap.visible = false; R.vap.renderOrder = 7; ext.add(R.vap); }
+    // ---- cockpit: tub, three displays, the HUD with its glass, glare shield, consoles and stick
+    add(box(0.9, 0.92, 2.7, new THREE.MeshLambertMaterial({ color: 0x50555c, side: THREE.BackSide }), 0, -0.15, -3.75), R.cockpit, false);
+    addPanel(R, 0.56, 0.165, 0.44, -4.14);
+    { const gs = add(box(0.62, 0.03, 0.4, LM(0x2e3237), 0, 0.55, -4.38), R.cockpit, false); gs.rotation.x = 0.1; }
+    add(box(0.24, 0.06, 0.2, LM(0x2a2d31), 0, 0.59, -4.27), R.cockpit, false);
+    { const gl = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.24), new THREE.MeshBasicMaterial({ color: 0x9be8c0, transparent: true, opacity: 0.07, depthWrite: false, side: THREE.DoubleSide })); gl.position.set(0, 0.725, -4.14); gl.rotation.x = -0.12; R.cockpit.add(gl); }
+    for (const sx of [-1, 1]) { add(box(0.008, 0.25, 0.02, LM(0x3d4249), sx * 0.186, 0.72, -4.14), R.cockpit, false); add(box(0.2, 0.09, 1.1, M.panel, sx * 0.36, 0.26, -3.52), R.cockpit, false); }
+    add(rod(P(0, -0.04, -3.79), P(0, 0.24, -3.85), [0.03, 0.03], M.dark), R.cockpit, false); add(box(0.05, 0.12, 0.06, M.dark, 0, 0.3, -3.86), R.cockpit, false);
+    add(box(0.05, 0.11, 0.09, M.dark, -0.33, 0.36, -3.62), R.cockpit, false);
+    // moving parts, flames, vapour
+    R.anim = (dt) => {
+      const pc = clamp(inp.pitch, -1, 1), rl = clamp(inp.roll, -1, 1), k = 1 - Math.exp(-dt * 10);
+      // canards follow the airflow and the stick; rolling out after the landing they turn hard nose-down and brake (S.cb, from step)
+      const cb = S.cb || 0, ca = cb * -1.05 + (1 - cb) * clamp(-S.alpha * 0.6 + pc * 0.3, -0.6, 0.35);
+      for (const c of R.cans) c.rotation.x += (ca - c.rotation.x) * k;
+      for (const f of R.elv) { const tg = clamp(-pc * 0.3 + (f.sx < 0 ? rl : -rl) * (f.out ? 0.32 : 0.22), -0.5, 0.5); f.p.rotation.x += (tg - f.p.rotation.x) * k; }
+      R.rud.rotation.y = clamp(inp.yaw, -1, 1) * 0.4;
+      for (const a of R.abk) a.rotation.y = S.flap * 0.95;
+      // the gear: the nose leg folds forward (in updatePlane), the main legs here; folded away they are hidden
+      const up = (1 - S.gearPos) * (Math.PI / 2), vis = S.gearPos > 0.02;
+      for (const g of R.mainG) { g.rotation.x = up; g.visible = vis; }
+      R.gear.nose.visible = vis;
+      for (const d of R.ndoor) { d.rotation.z = d.userData.sx * S.gearPos * 1.45; d.visible = vis; }
+      const ab = S.crashed ? 0 : S.ab || 0, t = performance.now() / 1000, on = ab > 0.01;
+      for (const n of R.noz) n.scale.set(1 + 0.08 * ab, 1 + 0.08 * ab, 1);
+      R.flameM[0].uniforms.uA.value = ab; R.flameM[1].uniforms.uA.value = Math.min(1, ab * 1.4);
+      R.flameM[0].uniforms.uT.value = R.flameM[1].uniforms.uT.value = t % 100;
+      for (let i = 0; i < R.flames.length; i++) { const f = R.flames[i]; f.visible = on; f.scale.z = (i % 2 ? 1.2 : 2.4) + ab * (i % 2 ? 1.0 : 2.6); }
+      // a faint warm glow deep inside at dry power, bright with the reheat
+      const glow = 0.012 * (S.spool || 0) + 0.9 * ab;
+      R.hot[0].emissive.setRGB(0.005 + glow * 0.9, 0.0045 + glow * 0.38, 0.004 + glow * 0.12); R.hot[1].emissive.setRGB(glow * 1.0, glow * 0.45, glow * 0.15);
       // vapour cone: transonic, damp low air, fading with height
       const M = S.mach, va = S.crashed ? 0 : sstep(0.94, 0.985, M) * (1 - sstep(1.01, 1.06, M)) * (1 - sstep(3000, 9000, S.pos.y)) * (0.55 + 0.45 * (WX.c.rain || 0) + 0.3 * (WX.c.lyC || 0));
       R.vapM.uniforms.uA.value = va; R.vapM.uniforms.uT.value = t % 100; R.vap.visible = va > 0.01;
@@ -4602,9 +4936,21 @@ void main() {
       m: 15500, S: 51.2, span: 10.95, cl0: 0.05, cla: 3.8, clmax: 1.35, cd0: 0.019, gearCd: 0.02, k: 0.17, cda: 0.4, tst: 120000, tab: 180000, abT: 0.86, pw: 0, gear: 2.05, belly: 1.25,
       flaps: [0, 1], fcl: [0, 0], fcm: [0, 0], fcd: [0, 0.04], toFlap: 0, appFlap: 0, flapRate: 0.8, gearRate: 0.2,
       roll: 4.2, pitch: 0.6, yaw: 0.25, bank: 1.22, vsUp: 150, vsDn: 150, gmax: 0.8, vne: 390, mmo: 2.0, cam: 22, eye: [0, 0.72, -3.85], cpitch: -0.12, snd: 'fighter', resp: [7, 4, 10],
-      rotMax: 0.19, tdVs: 4.0, tdBank: 0.17, apIas: 160, apVs: 40,
+      rotMax: 0.19, tdVs: 4.0, tdBank: 0.17, apIas: 160, apVs: 40, eng: 2, noz: [[-0.5, -0.21, 7.75, 1], [0.5, -0.21, 7.75, 1]],
       pts: [[-5.45, -0.45, -4.6], [5.45, -0.45, -4.6], [0, -0.12, 8.05], [-0.5, -0.5, -7.3], [0.5, -0.5, -7.3], [0, 3.15, -6.5], [-2.15, 0, 3.2], [2.15, 0, 3.2]],
       ptw: ['Krilo je zadelo tla.', 'Krilo je zadelo tla.', 'Nos letala je zadel tla.', 'Šobi motorjev sta udarili ob tla. Pri vzletu in pristanku ne dvigni nosu previsoko.', 'Šobi motorjev sta udarili ob tla. Pri vzletu in pristanku ne dvigni nosu previsoko.', 'Smerni rep je zadel oviro.', 'Kanard je zadel tla.', 'Kanard je zadel tla.'],
+      asi: 800, arcs: [], g6: { lab: 'NH %', max: 110, arcs: [], v: 'n1' } },
+    // Saab JAS 39C Gripen: 8.5 t (half fuel, two Sidewinders, two AMRAAM), one RM12 of 54 kN dry and 80.5 kN with reheat. The gate at
+    // 86 % is full dry power, past it the reheat; the 'flap' is the pair of airbrakes beside the nozzle. A slimmer body than the
+    // Eurofighter's (wd scales its wave drag) and an engine whose dry thrust falls off sooner with ram temperature (trD): no
+    // supercruise to speak of, but Mach 2 high up with the reheat
+    { id: 'gr', name: 'Saab JAS 39 Gripen', note: 'Lovec madžarske vojske, ki varuje tudi slovensko nebo. En motor z dodatnim zgorevanjem, kanard in delta krilo, HUD v kabini.', stat: 'do 2 Macha', build: buildGripen, retract: true, jet: true, fighter: true,
+      m: 8500, S: 30, span: 8.4, cl0: 0.05, cla: 4.3, clmax: 1.45, cd0: 0.0145, gearCd: 0.022, k: 0.17, cda: 0.4, tst: 54000, tab: 80500, abT: 0.86, pw: 0, gear: 1.75, belly: 0.62, wd: 0.75, trD: 0.92,
+      flaps: [0, 1], fcl: [0, 0], fcm: [0, 0], fcd: [0, 0.05], toFlap: 0, appFlap: 0, flapRate: 0.8, gearRate: 0.22,
+      roll: 4.6, pitch: 0.6, yaw: 0.25, bank: 1.22, vsUp: 150, vsDn: 150, gmax: 0.8, vne: 390, mmo: 2.0, cam: 19, eye: [0, 0.74, -3.52], cpitch: -0.12, snd: 'fighter', resp: [7.5, 4.3, 10.5],
+      rotMax: 0.21, tdVs: 4.6, tdOk: 3.6, tdBank: 0.17, apIas: 160, apVs: 40, eng: 1, noz: [[0, -0.075, 6.85, 1.4]], cbrk: 0.07,
+      pts: [[-4.12, -0.31, -3.0], [4.12, -0.31, -3.0], [0, -0.07, 7.0], [0, -0.24, -6.3], [0, 2.8, -4.6], [-2.65, 0.19, 0.7], [2.65, 0.19, 0.7]],
+      ptw: ['Krilo je zadelo tla.', 'Krilo je zadelo tla.', 'Nos letala je zadel tla.', 'Šoba motorja je udarila ob tla. Pri vzletu in pristanku ne dvigni nosu previsoko.', 'Smerni rep je zadel oviro.', 'Kanard je zadel tla.', 'Kanard je zadel tla.'],
       asi: 800, arcs: [], g6: { lab: 'NH %', max: 110, arcs: [], v: 'n1' } },
   ];
   for (const p of PLANES) {
@@ -4625,6 +4971,7 @@ void main() {
     pc9: { pdrag: 0.016, dih: 0.8, adv: 0.05, pyaw: 0.35, pgy: 0.05, wv: 0.3, spinR: 3.0, spinP: -0.95, rot0: 0.5, rotR: 0.12 },
     a320: { pdrag: 0, dih: 0, adv: 0, pyaw: 0, pgy: 0, wv: 0, spinR: 0, spinP: 0, rot0: 0.25, rot1: 0.6, rotR: 0.055 },
     ef: { pdrag: 0, dih: 0, adv: 0, pyaw: 0, pgy: 0, wv: 0, spinR: 0, spinP: 0, rot0: 0.3, rot1: 0.7, rotR: 0.12 },
+    gr: { pdrag: 0, dih: 0, adv: 0, pyaw: 0, pgy: 0, wv: 0, spinR: 0, spinP: 0, rot0: 0.3, rot1: 0.7, rotR: 0.13 },
   };
   for (const p of PLANES) Object.assign(p, MECH[p.id]);
   let AC = PLANES[0], rig = null;
@@ -4637,7 +4984,7 @@ void main() {
     if (a > as) return Math.max(clmax - (a - as) * 4, 0.95 * Math.sin(2 * aa));
     return Math.min(-clmax * 0.75 + (an - a) * 4, 0.95 * Math.sin(2 * aa));
   }
-  const S = { pos: V3(), vel: V3(), q: new THREE.Quaternion(), w: V3(), pv: V3(0, 0, -1), thr: 0, flap: 0, flapT: 0, ground: true, crashed: false, alpha: 0, rpm: 700, prpm: 700, td: false, landed: false, engOut: false, agl: 0, stall: 0, rwy: null, surf: { h: 0, water: false }, gearDown: true, gearPos: 1, bat: 0, batOut: false, spool: 0, ab: 0, abLit: false, nz: 1, gl: 0, sonic: false, n1: 0.21, ias: 0, mach: 0, sig: 1, stalled: false, te: 0, eLast: null, T: 0, lw: 1, ball: 0, spin: 0, spinA: 0, spinT: 0, trim: null };
+  const S = { pos: V3(), vel: V3(), q: new THREE.Quaternion(), w: V3(), pv: V3(0, 0, -1), thr: 0, flap: 0, flapT: 0, ground: true, crashed: false, alpha: 0, rpm: 700, prpm: 700, td: false, landed: false, engOut: false, agl: 0, stall: 0, rwy: null, surf: { h: 0, water: false }, gearDown: true, gearPos: 1, bat: 0, batOut: false, spool: 0, ab: 0, abLit: false, nz: 1, gl: 0, sonic: false, n1: 0.21, ias: 0, mach: 0, sig: 1, stalled: false, te: 0, eLast: null, T: 0, lw: 1, ball: 0, spin: 0, spinA: 0, spinT: 0, trim: null, cb: 0 };
   const inp = { pitch: 0, roll: 0, yaw: 0, brake: false };
   const _f = V3(), _u = V3(), _r = V3(), _vb = V3(), _qi = new THREE.Quaternion(), _F = V3(), _vd = V3(), _ld = V3(), _dq = new THREE.Quaternion(), _ax = V3(), _t = V3(), _e = new THREE.Euler(0, 0, 0, 'YXZ');
   const gearH = () => (AC.retract ? lerp(AC.belly, AC.gear, S.gearPos) : AC.gear);
@@ -4663,14 +5010,14 @@ void main() {
   const sosAt = (y) => 340.3 * Math.sqrt(thAt(y));
   // wave drag: the airliner's grows from Mach 0.74; the fighter's rises through the sound barrier to a peak at Mach 1.1 and eases
   // beyond it. Past Mach 1 lift costs more drag too (kAt)
-  const waveCd = (M) => (AC.fighter ? (M < 0.85 ? 0 : M < 1.1 ? 0.024 * ((M - 0.85) / 0.25) ** 2 : Math.max(0.01, 0.024 - 0.011 * (M - 1.1))) : M > 0.74 ? 2.5 * (M - 0.74) ** 2 : 0);
+  const waveCd = (M) => (AC.fighter ? (AC.wd || 1) * (M < 0.85 ? 0 : M < 1.1 ? 0.024 * ((M - 0.85) / 0.25) ** 2 : Math.max(0.01, 0.024 - 0.011 * (M - 1.1))) : M > 0.74 ? 2.5 * (M - 0.74) ** 2 : 0);
   const kAt = (M) => AC.k * (AC.fighter && M > 1 ? 1 + 0.7 * (M - 1) : 1);
   const jetT = (spool, sg, M) => AC.tst * (0.035 + 0.965 * spool) * Math.pow(sg, 0.75) * (1 - 0.35 * Math.min(M, 1));
   // the fighter's engines: dry thrust (spool 0..1) and the reheat on top (ab 0..1). Ram pressure adds thrust with speed until the
   // engine reaches its temperature limit (a low-bypass turbofan's lapse after Mattingly)
   function fgtT(spool, ab, y, M) {
     const k = 1 + 0.2 * M * M, t0 = thAt(y) * k, d0 = dltAt(y) * Math.pow(k, 3.5);
-    const mil = AC.tst * d0 * (t0 > 1.07 ? 1 - (3.8 * (t0 - 1.07)) / t0 : 1), wet = AC.tab * d0 * (t0 > 1.1 ? 1 - (3.5 * (t0 - 1.1)) / t0 : 1);
+    const tb = AC.trD || 1.07, mil = AC.tst * d0 * (t0 > tb ? 1 - (3.8 * (t0 - tb)) / t0 : 1), wet = AC.tab * d0 * (t0 > 1.1 ? 1 - (3.5 * (t0 - 1.1)) / t0 : 1);
     return Math.max(0, mil * (0.035 + 0.965 * spool) + Math.max(0, wet - mil) * ab);
   }
   // throttle that holds level flight at true airspeed V and height y
@@ -4836,7 +5183,9 @@ void main() {
     const hge = (S.ground ? 0 : Math.max(S.agl, 0)) + AC.gear * 0.5, rr = (16 * hge) / (AC.span || 11), phi = (rr * rr) / (1 + rr * rr);
     const CL = clC(alpha, cl0, clmax) * (1 + 0.1 * (1 - phi)) * (AC.glider ? 1 - 0.16 * S.thr : 1);
     const sa = Math.sin(alpha), sb = Math.sin(beta);
-    const CD = AC.cd0 + fInt(AC.fcd, f) + (AC.retract ? AC.gearCd * S.gearPos : 0) + kAt(M) * CL * CL * phi + (AC.cda ?? 1.1) * sa * sa + 0.5 * sb * sb + waveCd(M) + (AC.glider ? 0.085 * S.thr : 0);
+    // the gripen's canards tip nose-down after touchdown with the throttle back and brake like airbrakes (the model turns them the same way)
+    if (AC.cbrk) S.cb += ((S.ground && S.td && !S.crashed && S.thr < 0.3 && V > 8 ? 1 : 0) - S.cb) * (1 - Math.exp(-dt * 4));
+    const CD = AC.cd0 + fInt(AC.fcd, f) + (AC.cbrk ? AC.cbrk * S.cb : 0) + (AC.retract ? AC.gearCd * S.gearPos : 0) + kAt(M) * CL * CL * phi + (AC.cda ?? 1.1) * sa * sa + 0.5 * sb * sb + waveCd(M) + (AC.glider ? 0.085 * S.thr : 0);
     const on = !S.crashed && !S.engOut && !(AC.electric && S.bat <= 0);
     let T;
     if (AC.fighter) {
@@ -5048,7 +5397,7 @@ void main() {
     if (why) return crash(why);
     S.ground = true; S.td = true; S.landed = false; S.rwy = rw;
     S.pos.y = sf.h + AC.gear; S.vel.y = 0; S.w.set(0, 0, 0);
-    const q = -vs < (AC.fighter ? 1.5 : 1.2) ? 'mehak' : -vs < (AC.fighter ? 3.1 : 2.5) ? 'dober' : 'trd';
+    const q = -vs < (AC.fighter ? 1.5 : 1.2) ? 'mehak' : -vs < (AC.tdOk || (AC.fighter ? 3.1 : 2.5)) ? 'dober' : 'trd';
     toast(`Dotik tal: ${q} pristanek (${fmt(vs, 1)} m/s)${rw ? '' : ', izven steze'}`);
     sfx.thump(-vs);
     ldTouch(rw, vs);
@@ -5105,16 +5454,19 @@ void main() {
   rwyStart('LDZA', '23', 'Zagreb');
   rwyStart('LDRI', '32', 'Reka – Krk');
   rwyStart('LDPL', '27', 'Pulj');
+  rwyStart('LHSM', '34', 'Hévíz–Balaton');
   STARTS.push({ key: 'GROSS', name: 'Visoke Ture', desc: 'Proti Grossglocknerju · 4000 m', kind: 'air', x: -169000, z: -86000, alt: 4000, hdg: 303, spd: 56, flaps: 0, thr: 0.9, jet: false });
   // the fighter only: high over the northern Adriatic, along the coast of Istria, just below the speed of sound
   STARTS.push({ key: 'SUPER', name: 'Nad Jadranom', desc: 'Nadzvočni let ob Istri · 11 000 m', kind: 'air', x: -128600, z: 91800, alt: 11000, hdg: 160, spd: 290, flaps: 0, thr: null, fighter: true });
+  // the fighters only: on air-policing duty high over Prekmurje, heading for the west of the country
+  STARTS.push({ key: 'QRA', name: 'Zračna policija', desc: 'Nad Prekmurjem · 6000 m', kind: 'air', x: 98100, z: -69600, alt: 6000, hdg: 245, spd: 240, flaps: 0, thr: null, fighter: true });
   STARTS.push({ key: 'KVAR', name: 'Kvarner', desc: 'V zraku nad Opatijo · 900 m', kind: 'air', x: -44000, z: 92000, alt: 900, hdg: 169, spd: 52, flaps: 0, thr: 0.68, jet: false });
   for (const s of STARTS) if (s.key === 'LJCE:27') s.desc += ' · baza Hudournikov'; else if (s.key === 'LJAJ:26') s.desc += ' · dom Pipistrela'; else if (s.key === 'LOXZ:26L') s.desc += ' · baza Eurofighterjev';
   // the airliner needs a long paved runway; the small planes skip the cruise start
   const startOk = (s) => (s.fighter ? !!AC.fighter : s.jet != null ? s.jet === !!AC.jet : !(AC.jet && s.kind === 'rwy' && s.r.len < 1800));
   function headingQuat(hdgRad, pitch = 0) { return new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, -hdgRad, 0, 'YXZ')); }
   const trimA = (V, y) => clamp(((AC.m * G) / (0.5 * 1.225 * sigAt(y) * V * V * AC.S) - AC.cl0) / AC.cla, -0.05, 0.3);
-  function resetFlight() { S.w.set(0, 0, 0); S.crashed = false; S.td = false; S.landed = false; S.flap = S.flapT; rig.root.visible = true; inp.pitch = inp.roll = inp.yaw = 0; S.bat = AC.bat || 0; S.batOut = false; S.stalled = false; S.te = 0; S.eLast = null; S.engOut = false; S.spin = S.spinA = S.spinT = 0; S.ball = 0; S.lw = 1; S.trim = null; S.ab = 0; S.abLit = false; S.nz = 1; S.gl = 0; S.sonic = false; LND = null; if (boom) { scene.remove(boom.g); boom = null; } }
+  function resetFlight() { S.w.set(0, 0, 0); S.crashed = false; S.td = false; S.cb = 0; S.landed = false; S.flap = S.flapT; rig.root.visible = true; inp.pitch = inp.roll = inp.yaw = 0; S.bat = AC.bat || 0; S.batOut = false; S.stalled = false; S.te = 0; S.eLast = null; S.engOut = false; S.spin = S.spinA = S.spinT = 0; S.ball = 0; S.lw = 1; S.trim = null; S.ab = 0; S.abLit = false; S.nz = 1; S.gl = 0; S.sonic = false; LND = null; if (boom) { scene.remove(boom.g); boom = null; } }
   function placeStart(st) {
     resetFlight();
     if (AC.glider && st.kind === 'rwy') {
@@ -5960,14 +6312,14 @@ void main() {
       g.restore(); font(16); txt('RADAR 20 NM', x + 8, Y0 + 16, '#9fe8b0', 'left'); txt(String(Math.round(hd) % 360).padStart(3, '0') + '°', x + Wd - 10, Y0 + 16, '#e8f0f4', 'right');
     }
     {
-      // 3: both engines (NH %, reheat), thrust, g, Mach, gear and airbrake
+      // 3: the engines (NH %, reheat), thrust, g, Mach, gear and airbrake
       const x = XS[2], nh = S.crashed ? 0 : 60 + 42 * S.spool; font(16);
-      for (let e = 0; e < 2; e++) {
-        const bx0 = x + 34 + e * 62, by0 = Y0 + 50, bh = 150, f = clamp((nh - 50) / 55, 0, 1);
+      for (let e = 0, ne = AC.eng || 2; e < ne; e++) {
+        const bx0 = x + (ne > 1 ? 34 + e * 62 : 65), by0 = Y0 + 50, bh = 150, f = clamp((nh - 50) / 55, 0, 1);
         g.strokeStyle = '#8b9299'; g.lineWidth = 2; g.strokeRect(bx0, by0, 30, bh);
         g.fillStyle = nh > 103 ? '#e33' : '#3cc45a'; g.fillRect(bx0 + 3, by0 + bh - f * (bh - 3), 24, f * (bh - 3));
         if (S.ab > 0.01) { g.fillStyle = '#ff8a2a'; g.fillRect(bx0, by0 - 22, 30, 14); }
-        txt(e ? 'D' : 'L', bx0 + 15, by0 - 36, '#9fd8ff'); txt(String(Math.round(nh)), bx0 + 15, by0 + bh + 16);
+        txt(ne > 1 ? (e ? 'D' : 'L') : 'RM12', bx0 + 15, by0 - 36, '#9fd8ff'); txt(String(Math.round(nh)), bx0 + 15, by0 + bh + 16);
       }
       txt('NH %', x + 80, Y0 + Hd - 24, '#9fd8ff');
       const rows = [['POTISK', `${Math.round(Math.max(S.T, 0) / 1000)} kN`], ['MACH', fmt(S.mach, 2)], ['G', fmt(S.nz || 1, 1)], ['DZ', S.ab > 0.01 ? `${Math.round(S.ab * 100)} %` : 'IZKL']];

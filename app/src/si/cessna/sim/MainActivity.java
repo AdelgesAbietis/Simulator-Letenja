@@ -92,7 +92,7 @@ public class MainActivity extends Activity {
             try {
                 c = (HttpURLConnection) new URL(String.format(FEEDS[f], lat, lon, r)).openConnection();
                 c.setConnectTimeout(6000); c.setReadTimeout(8000);
-                c.setRequestProperty("User-Agent", "CessnaSLO/2.7 (flight sim)");
+                c.setRequestProperty("User-Agent", "CessnaSLO/2.8 (flight sim)");
                 c.setRequestProperty("Accept", "application/json");
                 if (c.getResponseCode() != 200) continue;
                 InputStream in = c.getInputStream();
@@ -115,7 +115,7 @@ public class MainActivity extends Activity {
 
     // live ships: the page asks every few seconds; AisLink keeps one WebSocket to aisstream.io open while it does
     static final AisLink AIS = new AisLink();
-    static { AIS.agent = "CessnaSLO/2.7 (flight sim)"; }
+    static { AIS.agent = "CessnaSLO/2.8 (flight sim)"; }
 
     static double dnum(String v, double def) {
         try { double d = Double.parseDouble(v); return Double.isNaN(d) || Double.isInfinite(d) ? def : d; } catch (Exception e) { return def; }
