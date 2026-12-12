@@ -93,7 +93,7 @@ for g, h, nm in churches:
         bq = bells[j]; bq[5] = True
         off = (bq[0] - c.x) * ux + (bq[1] - c.y) * uz; tw = bq[2]; th = bq[4] or (h if h and h > 15 else 22 + (zlib.crc32(nm.encode()) % 13))
     else:
-        off = -(L / 2 - 3) if (ux < 0) else (L / 2 - 3)                   # towards the west
+        off = (L / 2 - 3) if (ux < 0) else -(L / 2 - 3)                   # towards the west (the game puts the tower at x + ux*off)
         off = off if ux != 0 else L / 2 - 3
         tw = min(max(Wd * 0.45, 2.5), 8); th = (h if h and h > 15 else (Wd * 0.9 + 5 if small else 24 + (zlib.crc32(nm.encode()) % 13)))
         if small: tw = min(tw, 3)
@@ -105,6 +105,7 @@ print('records', len(recs), {k: sum(1 for r in recs if r[2] == k) for k in range
 # binary: tiles of 4096 m; coordinates in 1/8 m from the tile corner
 tiles = [[] for _ in range(NX * NZ)]
 for x, z, k, p in recs:
+    if k == 0: x, z = p[0].min(axis=0)   # footprint: the tile of its north-west corner, so no vertex is west or north of the tile corner (u16)
     i, j = int((x - X0) // TS), int((z - Z0) // TS)
     if 0 <= i < NX and 0 <= j < NZ: tiles[j * NX + i].append((x, z, k, p))
 U = lambda v: int(np.clip(round(v), 0, 65535))

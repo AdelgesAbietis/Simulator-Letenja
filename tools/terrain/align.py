@@ -7,7 +7,7 @@ srcs=[rasterio.open(f) for f in sorted(glob.glob('../dl/cop90/*.tif'))]
 mos, mt = merge(srcs); mos=mos[0].astype(np.float32)
 np.save('cop_mos.npy', mos); open('cop_mos_t.txt','w').write(repr(tuple(mt)[:6]))
 print('mosaic', mos.shape, time.time()-t0)
-old=np.load('old_h.npy')
+from old import load_old; old=load_old('old_teren.json')[1]   # the old relief (200 m cells), README step 2
 E0,N0=4704381.4,2573657.5
 X0,Z0=-138100.0,-101600.0
 # 25 m grid over a central 120x100 km block of the old grid (old cells 300..900 x 200..700)

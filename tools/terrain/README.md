@@ -8,7 +8,7 @@ Mreža: ETRS89-LAEA (EPSG:3035), celice 100 m, 4040 × 3260 celic (`grid.py`). K
    - `cop90/`: ploščice Copernicus DEM GLO-90 N44–N47, E012–E017 (`copernicus-dem-90m.s3.amazonaws.com`)
    - `ne/`: Natural Earth `ne_10m_admin_0_countries`, `ne_10m_admin_0_boundary_lines_land`
    - `oa/`: OurAirports `airports.csv`, `runways.csv`
-2. `old_teren.json` je `teren.json` iz različice 1.6 (`git show 527fae7:app/assets/teren.json`); iz njega so slovenska letališča, kraji, vrhovi in meja Slovenije.
+2. `old_teren.json` je `teren.json` iz različice 1.6 (`git show 527fae7:app/assets/teren.json`); iz njega so slovenska letališča, kraji, vrhovi in meja Slovenije, z njegovim reliefom pa `align.py` in `align3.py` preverita poravnavo.
 3. Zaženi po vrsti:
    - `align.py` (mozaik DEM) in `align3.py` (preverjanje poravnave s starim reliefom)
    - `wc.py`: ESA WorldCover 2021, pregledni nivo 20 m, neposredno iz COG

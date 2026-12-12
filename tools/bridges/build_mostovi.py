@@ -33,11 +33,20 @@ for i in range(len(B)):
     fl = max([SPECIAL.get(j, 0) for j in members])
     chains.append((cls, fl, a, members))
 print('pieces', len(B), 'bridges', len(chains), 'joined', sum(1 for q in chains if len(q[3]) > 1))
+# final_roads.py leaves out service roads and parking aisles (8, 9) outside settlements and minor roads (5, 6, 7, 10, 11) outside
+# settlements more than 10 km from Slovenia; a bridge of such a road would stand alone, so it is skipped when that holds within
+# 200 m of its ends and its middle (masks.py's rasters, 100 m cells)
+dsi = np.load('../roads/dsi.npy'); um = np.load('../roads/um.npy')
+def gone(c, p, r=2):   # final_roads.py keeps no road of class c within r cells of p
+    i, j = min(max(int((p[0] - X0) // 100), 0), um.shape[1] - 1), min(max(int((p[1] - Z0) // 100), 0), um.shape[0] - 1)
+    s = np.s_[max(j - r, 0):j + r + 1, max(i - r, 0):i + r + 1]
+    return (c in (8, 9) and um[s].max() < 0.15) or (c in (5, 6, 7, 10, 11) and dsi[s].min() > 10000 and um[s].max() < 0.15)
 tiles = [[] for _ in range(NX * NZ)]; st = Counter(); npt = 0; skipped = 0
 for cls, fl, a, members in chains:
     L = plen(a)
     if L < 22: skipped += 1; continue
     m = a[len(a) // 2] if len(a) > 2 else (a[0] + a[-1]) / 2
+    if all(gone(cls, p) for p in (a[0], m, a[-1])): skipped += 1; continue
     i, j = int((m[0] - X0) // TS), int((m[1] - Z0) // TS)
     if not (0 <= i < NX and 0 <= j < NZ): skipped += 1; continue
     q = np.round((a - (X0 + i * TS, Z0 + j * TS)) * 2).astype(np.int64)

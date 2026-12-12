@@ -20,7 +20,7 @@ mix([0.9,0.2,0.9],flat)
 col=col*sh[...,None]
 mix([0.12,0.35,0.55],(wat>0.5)*1.0)
 im=Image.fromarray((np.clip(col,0,1)*255).astype(np.uint8)[::s,::s])
-j=json.load(open(f'{D}/teren.json'))
+j=json.load(open(f'{D}/teren.json', encoding='utf-8'))
 from PIL import ImageDraw
 d=ImageDraw.Draw(im)
 for ln in j['borders']:

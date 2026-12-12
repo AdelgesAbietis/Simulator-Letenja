@@ -2,7 +2,7 @@ import numpy as np, ast
 from rasterio.warp import reproject, Resampling
 from rasterio.transform import from_origin, Affine
 mos=np.load('cop_mos.npy'); mt=Affine(*ast.literal_eval(open('cop_mos_t.txt').read()))
-old=np.load('old_h.npy'); oc=np.load('old_c.npy')
+from old import load_old; _,old,oc=load_old('old_teren.json')   # the old relief and land classes (200 m cells), README step 2
 E0,N0=4704381.4,2573657.5; X0,Z0=-138100.0,-101600.0
 R=25; i0,i1,j0,j1=150,1250,150,900
 left=E0+X0+i0*200-600; top=N0-(Z0+j0*200)+600

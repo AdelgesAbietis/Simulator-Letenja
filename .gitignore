@@ -3,3 +3,4 @@ build/
 *.jks
 *.keystore
 *.idsig
+__pycache__/

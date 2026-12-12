@@ -32,7 +32,7 @@ CC = {'SVN': 1, 'AUT': 2, 'ITA': 3, 'HRV': 4, 'HUN': 5, 'BIH': 6}
 CNAME = ['', 'Slovenija', 'Avstrija', 'Italija', 'Hrvaška', 'Madžarska', 'Bosna in Hercegovina']
 ext = box(X0 - 5000, Z0 - 5000, X0 + W * CELL + 5000, Z0 + H * CELL + 5000)
 polys = []
-for f in json.load(open('../dl/ne/ne_10m_admin_0_countries.geojson'))['features']:
+for f in json.load(open('../dl/ne/ne_10m_admin_0_countries.geojson', encoding='utf-8'))['features']:
     a3 = f['properties']['ADM0_A3']
     if a3 in CC:
         g = stransform(wxy, shape(f['geometry'])).intersection(ext)
@@ -162,7 +162,7 @@ print('places', len(places), 'peaks', len(peaks), round(time.time() - t0), flush
 
 # ---------------- borders (land boundaries between our countries)
 lines = []
-for f in json.load(open('../dl/ne/ne_10m_admin_0_boundary_lines_land.geojson'))['features']:
+for f in json.load(open('../dl/ne/ne_10m_admin_0_boundary_lines_land.geojson', encoding='utf-8'))['features']:
     p = f['properties']
     if p['ADM0_A3_L'] in CC and p['ADM0_A3_R'] in CC:
         g = stransform(wxy, shape(f['geometry'])).intersection(ext).simplify(120)
@@ -194,6 +194,6 @@ with open(f'{OUT}/teren.bin', 'wb') as fo:
 meta = {'w': W, 'h': H, 'cell': CELL, 'x0': X0, 'z0': Z0, 'e0': E0, 'n0': N0, 'cw': CW, 'ch': CH, 'cc': 10 * CELL,
         'sections': [s[0] for s in sec], 'countries': CNAME, 'runways': runways, 'places': places, 'peaks': peaks,
         'starts': D['starts'], 'landmarks': D['landmarks'], 'borders': lines}
-json.dump(meta, open(f'{OUT}/teren.json', 'w'), ensure_ascii=False, separators=(',', ':'))
+json.dump(meta, open(f'{OUT}/teren.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
 np.save(f'{OUT}/h_final.npy', h); np.save(f'{OUT}/ctry.npy', ctry_f)
 print('done', os.path.getsize(f'{OUT}/teren.bin') / 1e6, 'MB bin,', os.path.getsize(f'{OUT}/teren.json') / 1e3, 'kB json', round(time.time() - t0))

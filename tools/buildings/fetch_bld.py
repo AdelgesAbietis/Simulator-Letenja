@@ -15,7 +15,7 @@ def job(a):
     inb = pc.and_(pc.and_(pc.greater_equal(pc.struct_field(bb, 'xmax'), W), pc.less_equal(pc.struct_field(bb, 'xmin'), E)),
                   pc.and_(pc.greater_equal(pc.struct_field(bb, 'ymax'), S_), pc.less_equal(pc.struct_field(bb, 'ymin'), N)))
     h = pc.fill_null(pc.cast(t.column('height'), pa.float64()), 0); fl = pc.fill_null(pc.cast(t.column('num_floors'), pa.float64()), 0)
-    tall = pc.or_(pc.greater_equal(h, 20), pc.greater_equal(fl, 7))
+    tall = pc.or_(pc.greater_equal(h, 18), pc.greater_equal(fl, 7))   # as build_tall.py and the README
     cls = pc.is_in(t.column('class'), value_set=pa.array(['chimney', 'church', 'cathedral', 'bell_tower', 'tower', 'water_tower', 'silo', 'transformer_tower']))
     m = pc.and_(inb, pc.or_(tall, pc.fill_null(cls, False)))
     idx = pc.indices_nonzero(m)

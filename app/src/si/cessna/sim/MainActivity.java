@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.DialogInterface;
 import android.graphics.Color;
+import android.hardware.input.InputManager;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.SystemClock;
@@ -13,6 +14,7 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -23,6 +25,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -67,6 +70,7 @@ public class MainActivity extends Activity {
             }
         });
         web.addJavascriptInterface(pad, "AndroidPad");
+        ((InputManager) getSystemService(INPUT_SERVICE)).registerInputDeviceListener(padGone, null);
         setContentView(web);
         hideBars();
         if (b != null) web.restoreState(b);
@@ -156,7 +160,7 @@ public class MainActivity extends Activity {
     @Override protected void onSaveInstanceState(Bundle o) { super.onSaveInstanceState(o); web.saveState(o); }
     @Override protected void onPause() { web.onPause(); web.pauseTimers(); super.onPause(); }
     @Override protected void onResume() { super.onResume(); web.onResume(); web.resumeTimers(); hideBars(); }
-    @Override protected void onDestroy() { AIS.stop(); web.destroy(); super.onDestroy(); }
+    @Override protected void onDestroy() { ((InputManager) getSystemService(INPUT_SERVICE)).unregisterInputDeviceListener(padGone); AIS.stop(); web.destroy(); super.onDestroy(); }
 
     // ---- game controller: Android does not pass controllers to the WebView, so the page polls this state
     static class Pad {
@@ -172,6 +176,12 @@ public class MainActivity extends Activity {
         }
     }
     final Pad pad = new Pad();
+    // a pad that goes away (flat battery, out of Bluetooth range) does not always report its stick and buttons let go
+    final InputManager.InputDeviceListener padGone = new InputManager.InputDeviceListener() {
+        public void onInputDeviceAdded(int id) { }
+        public void onInputDeviceChanged(int id) { }
+        public void onInputDeviceRemoved(int id) { synchronized (pad) { Arrays.fill(pad.ax, 0); pad.down = 0; } }
+    };
 
     static boolean isPad(InputDevice d) {
         if (d == null) return false;
@@ -190,11 +200,17 @@ public class MainActivity extends Activity {
     void padOn() {
         if (pad.told) return;
         pad.told = true;
-        web.post(new Runnable() { public void run() { web.evaluateJavascript("window.__padOn&&window.__padOn()", null); } });
+        // the page sets window.__padOn only when it has loaded: until it answers 1, the next pad event tells it again
+        web.post(new Runnable() { public void run() {
+            web.evaluateJavascript("window.__padOn?(window.__padOn(),1):0", new ValueCallback<String>() {
+                public void onReceiveValue(String v) { if (!"1".equals(v)) pad.told = false; } });
+        } });
     }
 
     @Override public boolean dispatchGenericMotionEvent(MotionEvent e) {
         InputDevice d = e.getDevice();
+        // the stick no longer reports here (the pad went away, or another window took the focus): it counts as let go
+        if ((e.getSource() & InputDevice.SOURCE_CLASS_JOYSTICK) != 0 && e.getActionMasked() == MotionEvent.ACTION_CANCEL) synchronized (pad) { Arrays.fill(pad.ax, 0); }
         if ((e.getSource() & InputDevice.SOURCE_CLASS_JOYSTICK) != 0 && e.getAction() == MotionEvent.ACTION_MOVE && isPad(d)) {
             synchronized (pad) {
                 pad.ax[0] = first(axis(e, d, MotionEvent.AXIS_X), Float.NaN);
@@ -236,6 +252,8 @@ public class MainActivity extends Activity {
 
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
         int b = bit(e.getKeyCode());
+        // a pad that goes away lets go of its buttons with canceled ups, which may come when it is no longer known as a pad
+        if (b >= 0 && e.getAction() == KeyEvent.ACTION_UP && e.isCanceled()) synchronized (pad) { pad.down &= ~(1 << b); }
         if (b >= 0 && isPad(e.getDevice())) {
             synchronized (pad) {
                 if (e.getAction() == KeyEvent.ACTION_DOWN) { if (e.getRepeatCount() == 0) pad.pressed |= 1 << b; pad.down |= 1 << b; }
@@ -248,6 +266,7 @@ public class MainActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
+        web.evaluateJavascript("window.__pause&&window.__pause()", null);   // a dialog does not pause the activity: the page pauses the flight
         new AlertDialog.Builder(this).setMessage("Zapustim simulator?")
             .setPositiveButton("Zapusti", new DialogInterface.OnClickListener() {
                 public void onClick(DialogInterface d, int w) { finish(); } })

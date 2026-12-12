@@ -105,22 +105,25 @@ final class AisLink implements Runnable {
         while (true) {
             String k;
             double a0, b0, a1, b1;
+            long n0;
             synchronized (this) {
                 if (System.currentTimeMillis() - lastPoll > IDLE_MS || key.isEmpty() || key.equals(badKey)) { th = null; sock = null; if (!"key".equals(state)) state = "idle"; return; }
-                k = key; a0 = la0; b0 = lo0; a1 = la1; b1 = lo1; redo = false;
+                k = key; a0 = la0; b0 = lo0; a1 = la1; b1 = lo1; redo = false; n0 = total;
             }
             boolean again = false;
             try {
                 session(k, a0, b0, a1, b1);
                 fails = 0;
             } catch (Exception e) {
+                boolean got;
                 synchronized (this) {
-                    again = redo;
+                    again = redo; got = total > n0;
                     if (!again && !"key".equals(state)) { state = "err"; err = String.valueOf(e.getMessage()); }
                 }
+                if (got) fails = 0;   // a connection that brought ships worked: the pauses start again from the shortest
                 if (!again) fails++;
             }
-            synchronized (this) { sock = null; if (redo) again = true; }
+            synchronized (this) { closeQuietly(sock); sock = null; if (redo) again = true; }   // also a socket open() could not hand over
             if (!again) {
                 long pause = Math.min(60000, 1500L << Math.min(fails, 5));
                 try { Thread.sleep(pause); } catch (InterruptedException e) { }
@@ -131,6 +134,8 @@ final class AisLink implements Runnable {
     private Socket open() throws IOException {
         Socket s = new Socket();
         s.connect(new InetSocketAddress(host, port), 10000);
+        s.setSoTimeout(20000);              // the TLS handshake waits at most this long too (0 would be forever)
+        synchronized (this) { sock = s; }   // from now on stop() and a new area can close it, also during the handshake
         if (!tls) return s;
         SSLSocket ss = (SSLSocket) ((SSLSocketFactory) SSLSocketFactory.getDefault()).createSocket(s, host, port, true);
         // the certificate must be for this host: the endpoint check where the platform has it (Java 7, Android 7 and
@@ -238,6 +243,7 @@ final class AisLink implements Runnable {
         if (type == null || id == null) return;
         synchronized (this) {
             String slot = id + ':' + type;
+            if ("StaticDataReport".equals(type)) { int a = after(m, "PartNumber"); slot += a >= 0 && m.startsWith("true", a) ? ":B" : ":A"; }   // part A has the name, part B type and size
             fresh.remove(slot);
             fresh.put(slot, m);
             if (fresh.size() > MAX_NEW) { Iterator<String> it = fresh.keySet().iterator(); it.next(); it.remove(); }

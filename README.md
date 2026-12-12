@@ -92,6 +92,29 @@ sudo apt-get install android-sdk-platform-23 aapt apksigner zipalign dalvik-exch
 
 Prva gradnja ustvari ključ za podpis `release.jks`. Shrani ga, ker telefon posodobitev sprejme le, če je podpisana z istim ključem. Geslo nastaviš z `KEYSTORE_PASS`.
 
+## Testi
+
+Testi preverjajo kodo simulatorja brez telefona in brskalnika. Potrebuješ Node.js 22 ali novejši, dodatnih paketov ni:
+
+```bash
+npm test
+```
+
+Ves simulator je v eni datoteki `app/assets/index.html`, zato testi kode ne uvažajo: `tests/harness.mjs` prebere skripto iz strani in testu naloži prave funkcije simulatorja (na primer `ldScore` ali `airStep`), vse drugo, kar te funkcije potrebujejo, pa test nadomesti s preprostimi nastavki. Testi tako vedno preverjajo kodo, ki teče v igri.
+
+Testi orodij v `tools/` so v Pythonu (potrebujejo numpy):
+
+```bash
+python -m unittest discover -s tests -p "test_*.py"
+```
+
+Test povezave z aisstream.io (`AisLink.java`) je v navadni Javi in potrebuje JDK 8 ali novejši. Traja okoli 8 s, `npm run test:java` naredi isto:
+
+```bash
+javac -source 8 -target 8 -d build/aistest app/src/si/cessna/sim/AisLink.java tests/java/AisLinkTest.java
+java -cp build/aistest si.cessna.sim.AisLinkTest
+```
+
 ## Zgradba
 
 - `app/assets/index.html`: celoten simulator (three.js, WebGL)
@@ -107,6 +130,7 @@ Prva gradnja ustvari ključ za podpis `release.jks`. Shrani ga, ker telefon poso
 - `tools/bridges/`: skripta, ki iz mostov v OpenStreetMap naredi `mostovi.bin`
 - `app/src/si/cessna/sim/MainActivity.java`: WebView, ki igro streže iz paketa, in posrednik za promet v živo
 - `app/src/si/cessna/sim/AisLink.java`: povezava WebSocket z aisstream.io za ladje v živo (navadna Java, preizkusiš jo lahko tudi na računalniku)
+- `tests/`: testi (glej *Testi*); `tests/harness.mjs` testom naloži funkcije iz `index.html`, `tests/java/` je test za `AisLink.java`
 
 ## Viri in licence
 
