@@ -2,7 +2,7 @@
 
 Letalski simulator nad pravim reliefom Slovenije in sosednjih držav, kot Android aplikacija.
 
-- Osem letal: Cessna 172, Pipistrel Virus SW 121, Pipistrel Velis Electro, jadralno letalo Elan DG-300, Pilatus PC-9M Hudournik, potniški Airbus A320neo ter lovca Eurofighter Typhoon in Saab JAS 39 Gripen
+- Osem letal in helikopter: Cessna 172, Pipistrel Virus SW 121, Pipistrel Velis Electro, jadralno letalo Elan DG-300, Pilatus PC-9M Hudournik, potniški Airbus A320neo, lovca Eurofighter Typhoon in Saab JAS 39 Gripen ter helikopter Sikorsky UH-60M Black Hawk
 - Pravi relief Slovenije in sosednjih držav (Avstrija, Furlanija in Benetke, Istra in Kvarner, Zagreb, del Madžarske in Bosne), približno 400 × 320 km v celicah po 100 m
 - Gozdovi po lidarskem modelu krošenj in gozdnih sestojih: višina dreves ter iglavci in listavci, kot rastejo v resnici
 - **Prave ceste in železnice** iz OpenStreetMap, od avtocest do ulic; hiše stojijo ob ulicah in so obrnjene proti njim, drevesa ne rastejo na cestah
@@ -24,8 +24,9 @@ Letalski simulator nad pravim reliefom Slovenije in sosednjih držav, kot Androi
 - **Jadranje**: Elan DG-300 iz Begunj nima motorja. Višino mu dajejo vzgorniki pod kopastimi oblaki, ki jih nosi veter (najmočnejši so popoldne nad sončnimi pobočji, ni jih ponoči, pod oblačno odejo in v dežju), in veter, ki se dviga ob pobočjih. Variometer piska, ko se dviguješ; z zavorami na krilih skrajšaš prilet. Na stezi začneš 600 m nad letališčem, kot da te je vlečno letalo pravkar spustilo
 - **Eurofighter Typhoon** avstrijske vojske (7L-WA) z dvema motorjema EJ200 in dodatnim zgorevanjem: iz šob bruha plamen, ponoči za letalom sveti. Na višini leti do 2 Macha, pri tleh okoli 1,2 Macha, nadzvočno tudi brez dodatnega zgorevanja. Ko nizko nad tlemi prebiješ zvočni zid, se okoli letala za hip pokaže parni stožec. Elektronsko krmiljenje: palica ukazuje preobremenitev od −3 do +9 g, letalo ne gre čez največji napadni kot, valja se do 240° na sekundo, nagib pa ostane, kjer ga pustiš. Kanard, zakrilca in smerno krmilo se premikajo, zračna zavora se odpre na hrbtu. V kabini je pred tabo HUD (hitrost v vozlih, višina v čevljih, Mach, g, napadni kot, smer in lestvica naklona), pod njim pa trije zasloni: horizont, radar s prometom v živo ter motorja. Pri veliki preobremenitvi se vid zamegli. Začneš v Zeltwegu, bazi avstrijskih Eurofighterjev, ali *Nad Jadranom* na 11 000 m tik pod hitrostjo zvoka
 - **Saab JAS 39 Gripen** madžarske vojske (številka 33) v sivi barvi z nizko vidnimi madžarskimi trikotniki. Madžarski gripeni od leta 2014 varujejo tudi slovensko nebo. En motor RM12 z dodatnim zgorevanjem, kanard in delta krilo, na koncih kril in pod njimi rakete. Na višini leti do 2 Macha, pri tleh okoli 1,2 Macha. Krmiljenje je elektronsko kot pri Eurofighterju; kanarda se sučeta z napadnim kotom, zračni zavori se odpreta ob straneh repa. Gripen je zgrajen za pristajanje na cestah: dotik je lahko trd, brez izravnave, po dotiku se kanarda nagneta navzdol in zavirata, zato se ustavi na približno 500 m. V kabini je HUD, pod njim trije zasloni, na tretjem je en motor. Začneš lahko v *Zračni policiji* nad Prekmurjem na 6000 m ali na letališču Hévíz–Balaton (Sármellék) ob Blatnem jezeru
-- **Naloge**: šest nalog, vsaka s svojim letalom, vremenom in časom dneva: pristanek v Portorožu ob močnem bočnem vetru, prelet Triglava z Lesc in nazaj, odpoved motorja nad Sorškim poljem (dojadraj do Brnika ali pristani na travniku), nočni prilet z Airbusom na Brnik, z Hudournikom iz Maribora v Pulj na čas in z jadralnim letalom z Lesc na Brnik. Med nalogo pod odčitki vidiš čas, cilj in razdaljo do njega
-- **Ocena pristanka**: vsak pristanek na stezi dobi do 100 točk: za hitrost spuščanja ob dotiku (40), oddaljenost od sredinske črte (25), mesto dotika na stezi (25) in to, kako naravnost nos kaže vzdolž steze (10). Odskok in izlet s steze odneseta točke, pristanek na travniku dobi največ 70. Oceno dobi tudi dotik z vzletom
+- **Sikorsky UH-60M Black Hawk** hrvaške vojske (številka 230) z vojaškega letališča Lučko pri Zagrebu, v olivno zeleni barvi; oznake so poenostavljene. Glavni rotor s štirimi kraki je izračunan po teoriji elementov kraka: vzgon je odvisen od kolektiva, obratov rotorja, gostote zraka in pretoka zraka skozi disk. Blizu tal rotor nosi bolje (učinek tal), z naraščajočo hitrostjo potrebuje manj moči (prehodni vzgon), pri počasnem navpičnem spuščanju pa lahko zajame lasten vrtinec (vrtinčni obroč) in helikopter začne padati; rešiš se tako, da pospešiš naprej. Dva motorja T700 držita obrate rotorja na 100 %, kolikor zmoreta: v redkem zraku na Kredarici (2515 m) imata manj moči kot ob morju, pri prevelikem kolektivu pa obrati padejo. Če motorja odpovesta, rotor poganja zrak (avtorotacija), če kolektiv takoj spustiš. Lebdi pri približno dveh tretjinah navora, leti do okoli 290 km/h. V kabini so štirje zasloni: dva horizonta s hitrostjo in višino, karta ter motorja z obrati rotorja, navorom, temperaturo in kazalnikom lebdenja. Začneš lahko na heliportih Lučko, Brnik (vojaški del letališča) in Kredarica ob Triglavskem domu
+- **Naloge**: sedem nalog, vsaka s svojim letalom, vremenom in časom dneva: pristanek v Portorožu ob močnem bočnem vetru, prelet Triglava z Lesc in nazaj, odpoved motorja nad Sorškim poljem (dojadraj do Brnika ali pristani na travniku), nočni prilet z Airbusom na Brnik, z Hudournikom iz Maribora v Pulj na čas, z jadralnim letalom z Lesc na Brnik in z Black Hawkom z Brnika na heliport na Kredarici na čas (*Reševanje na Kredarici*). Med nalogo pod odčitki vidiš čas, cilj in razdaljo do njega
+- **Ocena pristanka**: vsak pristanek na stezi dobi do 100 točk: za hitrost spuščanja ob dotiku (40), oddaljenost od sredinske črte (25), mesto dotika na stezi (25) in to, kako naravnost nos kaže vzdolž steze (10). Odskok in izlet s steze odneseta točke, pristanek na travniku dobi največ 70. Oceno dobi tudi dotik z vzletom. Pristanek helikopterja na heliportu ali letališču dobi točke za hitrost spuščanja (40), oddaljenost od sredine heliporta ali od sredinske črte (30), drsenje ob dotiku (20) in nagib (10)
 - **Rekordi**: najboljši pristanek na vsakem letališču in najboljši rezultat vsake naloge (točke ali čas) ostanejo shranjeni v telefonu
 - **Lučke PAPI** ob vsakem koncu asfaltne steze: dve beli in dve rdeči pomenita, da si na pravi poti za pristanek. Kot prileta je prilagojen terenu pred stezo, zato so v Portorožu (steza 33), v Lošinju (obe smeri) in v Pulju (steza 27) nastavljene na strmejši prilet. V Velenju (steza 15), na Grobniku (27) in v Zell am See (25) teren pred stezo strmo raste, zato tam lučk PAPI ni in se pristaja vizualno
 - **Igralni plošček** prek Bluetootha (Xbox, PlayStation in podobni)
@@ -46,7 +47,7 @@ Prenesi `CessnaSLO.apk` z [Releases](../../releases), ga odpri na telefonu in do
 | Vzpon | povleci proti sebi | zgornji rob proti sebi |
 | Spust | potisni stran | zgornji rob stran od sebe |
 
-Plin je drsnik desno (pri jadralnem letalu so to zavore na krilih), smerno krmilo spodaj. Vreme izbereš v glavnem meniju (*Vreme*) ali med letom v meniju *Pavza*; med nalogo sta vreme in čas dneva del naloge. Naloge so na vrhu glavnega menija: tapni nalogo, preberi navodila in pritisni *Začni*. Gumb **Sredina** ponastavi lego telefona za raven let.
+Plin je drsnik desno (pri jadralnem letalu so to zavore na krilih, pri helikopterju kolektiv), smerno krmilo spodaj (pri helikopterju pedala). Vreme izbereš v glavnem meniju (*Vreme*) ali med letom v meniju *Pavza*; med nalogo sta vreme in čas dneva del naloge. Naloge so na vrhu glavnega menija: tapni nalogo, preberi navodila in pritisni *Začni*. Gumb **Sredina** ponastavi lego telefona za raven let.
 
 Airbus vzleti z zakrilci 10° pri približno 270 km/h. Po vzletu dvigni kolesa, na potovalni višini (10 000 m) leti s približno 830 km/h.
 
@@ -54,14 +55,16 @@ Eurofighter vzleti z dodatnim zgorevanjem: plin potisni do konca, čez oranžno 
 
 Gripen vzleti enako, le palico povleci že pri 220 km/h. Na pristanek prileti s približno 255 km/h in z nosom 10° nad obzorjem. Dotik do 3,6 m/s je zanj še dober pristanek. Takoj po dotiku povleci plin nazaj, da kanarda zavirata.
 
+Black Hawk s *Pomočjo pri letenju*: kolektiv (drsnik desno) določa navpično hitrost. Na sredini helikopter drži višino, višje se dviga, nižje spušča; tik nad tlemi se pred dotikom sam upočasni. Za vzlet potisni kolektiv navzgor, za pristanek ga spusti pod sredino. Palica naprej ali nazaj spremeni hitrost, ki jo helikopter drži tudi, ko palico spustiš. Pri hitrosti palica levo ali desno zavije, v lebdenju pa helikopter premakne vstran; spuščena ga drži na mestu. Pedala obračajo nos. Brez pomoči je drsnik pravi kolektiv, palica pa nagiba disk rotorja, zato lebdenje zahteva stalne popravke kot v pravem helikopterju. Navpično se ne spuščaj hitreje od 2 do 3 m/s, sicer rotor zajame lasten vrtinec; takrat pospeši naprej. Opozorila v kabini: *Nizki obrati rotorja* (spusti kolektiv), *Prevelik navor*, *Vrtinčni obroč* in *Preblizu tal*.
+
 ### Igralni plošček
 
 | Tipka | Ukaz |
 |---|---|
 | Levi ročaj | palica (nagib in višina) |
 | Desni ročaj | pogled naokoli, pritisk nanj ga poravna |
-| RT / LT | plin gor / dol |
-| LB / RB | smerno krmilo |
+| RT / LT | plin gor / dol (pri helikopterju kolektiv) |
+| LB / RB | smerno krmilo (pri helikopterju pedala) |
 | A | zavore (v menijih potrdi) |
 | B | kolesa |
 | X / Y | zakrilca dol / gor (pri Eurofighterju in Gripenu zračna zavora) |

@@ -11,7 +11,7 @@ import { load, three } from './harness.mjs';
 const RWY = { name: 'Test', icao: 'TEST', ax: 0, az: 0, bx: 2000, bz: 0, ux: 1, uz: 0, len: 2000, w: 30, ends: [{ id: '09' }, { id: '27' }] };
 function landing() {
   const toasts = [];
-  const sim = load(['LND', 'ldTouch', 'ldLift', 'ldStop', 'ldScore', 'ldLine', 'rwNear', 'grade', 'nTock', 'fmt', 'clamp', 'wrapPi', 'contact', 'gearH', 'PTW'], {
+  const sim = load(['LND', 'ldTouch', 'ldLift', 'ldStop', 'ldScore', 'ldLine', 'ldWhere', 'ldFor', 'rwNear', 'grade', 'nTock', 'fmt', 'clamp', 'wrapPi', 'contact', 'gearH', 'PTW'], {
     turb: { t: 100 }, S: { pos: { x: 300, y: 1.2, z: 0 }, vel: { x: 30, y: 0, z: 0 }, ground: true },
     AC: { id: 'c172', tdVs: 4.2, gear: 1.2, pts: [] }, RW: [RWY], MIS: { on: null }, REC: { L: {}, M: {} }, recSave: () => {}, misLand: () => {},
     basis: () => {}, _f: { x: 1, y: 0, z: 0 }, _u: { x: 0, y: 1, z: 0 }, _r: { x: 0, y: 0, z: 1 }, surface: () => ({ h: 0 }),

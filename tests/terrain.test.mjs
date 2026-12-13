@@ -82,7 +82,7 @@ test('trees grow only inside the map, and none can be hit beyond its edges', () 
   // forest everywhere, as beyond the edges of the real map, where the land cover is clamped to the edge cells
   const sim = load(['clamp', 'sstep', 'hash2', 'TREE_CH', 'treeCell', 'tcCache', 'treeHit'], {
     isTouch: false, X0, Z0, XM, ZM, CELL, treeAt: () => 1, conAt: () => 0.5, chAt: () => 20, watAt: () => 0, flatAt: () => 0,
-    urbAt: () => 0, roadAt: () => 0, groundH: () => 300, zgOcc: () => false,
+    urbAt: () => 0, roadAt: () => 0, groundH: () => 300, zgOcc: () => false, padAt: () => null,
   });
   const TS = sim.TS, trees = [];
   for (let gj = Z0 / TS - 40; gj <= ZM / TS + 40; gj++) for (let gi = X0 / TS - 40; gi <= XM / TS + 40; gi++) {

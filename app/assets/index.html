@@ -190,7 +190,7 @@ body.coaching .coach{display:block}
 <div id="menu" class="hide">
   <div class="card">
     <h1>Cessna nad Slovenijo</h1>
-    <p class="sub">Letala nad pravim reliefom Slovenije in sosednjih držav, od Grossglocknerja do Kvarnerja. 35 letališč, mesta in gradovi, mostovi in viadukti, promet na cestah, progah in morju. Lovca Eurofighter in Gripen z dodatnim zgorevanjem, letala in ladje v živo, načrt leta z avtopilotom, jadranje v vzgornikih in naloge z oceno pristanka.</p>
+    <p class="sub">Letala nad pravim reliefom Slovenije in sosednjih držav, od Grossglocknerja do Kvarnerja. 35 letališč, mesta in gradovi, mostovi in viadukti, promet na cestah, progah in morju. Lovca Eurofighter in Gripen z dodatnim zgorevanjem, helikopter Black Hawk s heliporti Lučko, Brnik in Kredarica, letala in ladje v živo, načrt leta z avtopilotom, jadranje v vzgornikih in naloge z oceno pristanka.</p>
     <h2>Naloge</h2>
     <div class="starts" id="miss"></div>
     <h2>Letalo</h2>
@@ -277,11 +277,12 @@ body.coaching .coach{display:block}
     <div><b>Zakrilca</b><p>Več vzgona pri nizki hitrosti. Za vzlet prvi korak, za pristanek največ.</p></div>
     <div id="ctlGear"><b>Kolesa</b><p>PC-9M, A320neo, Eurofighter in Gripen: po vzletu jih dvigni, pred pristankom spusti, sicer pristaneš na trebuh.</p></div>
     <div><b>Eurofighter in Gripen</b><p>Plin čez oranžno oznako (86 %) vžge dodatno zgorevanje. Palica ukazuje preobremenitev do 9 g, elektronika ne pusti v prevelik napadni kot. Gumb Zračna zavora upočasni letalo, gripen po pristanku zavira še s kanardoma. V kabini je pred tabo HUD: hitrost v vozlih, višina v čevljih, Mach in g.</p></div>
+    <div><b>Black Hawk</b><p>S pomočjo pri letenju ročica kolektiva določa navpično hitrost: na sredini drži višino, višje se helikopter dviga, nižje spušča. Palica naprej ali nazaj spremeni hitrost, ki ostane, ko palico spustiš; v lebdenju z njo premakneš helikopter levo ali desno, spuščena pa ga drži na mestu. Brez pomoči je ročica pravi kolektiv, palica pa nagiba disk rotorja. Pedala obračajo nos. Navpično se ne spuščaj hitreje od 2 do 3 m/s: rotor zajame lasten vrtinec (vrtinčni obroč) in helikopter pada. Takrat pospeši naprej.</p></div>
     <div><b>Pogled</b><p>Zunanji pogled, kabina z instrumenti in pogled ob poti. Povleci po sliki za razgled, z dvema prstoma približaj.</p></div>
     <div><b>Avtopilot</b><p>Na kartici sledenja. Sam leti za izbranim letalom, brez izbranega drži višino, smer in hitrost. Premik palice ali plina ga izklopi.</p></div>
     <div><b>Pristanek</b><p>Leti počasi, spusti zakrilca, malo plina in tik nad stezo nežno dvigni nos. Lučke ob stezi: dve beli in dve rdeči pomenita pravilen prilet.</p></div>
   </div>
-  <p class="keys">Tipkovnica: puščice ali WASD palica, Q/E smerno krmilo, R/F plin, Z/X zakrilca, G kolesa, B zavore, C pogled, [ in ] razdalja kamere, M karta, P pavza.</p>
+  <p class="keys">Tipkovnica: puščice ali WASD palica, Q/E smerno krmilo (pedala), R/F plin (kolektiv), Z/X zakrilca, G kolesa, B zavore, C pogled, [ in ] razdalja kamere, M karta, P pavza.</p>
   <p class="keys">Igralni plošček: levi ročaj palica, desni ročaj pogled (pritisk nanj ga poravna), RT in LT plin gor in dol, LB in RB smerno krmilo, A zavore, B kolesa, X zakrilca dol, Y zakrilca gor, gumb View pogled, Menu pavza. Smerni križ: gor avtopilot, desno Sledi, levo nehaj slediti, dol Za njim. V menijih A potrdi.</p>
   <div class="row"><button class="pri" id="ctlOk">V redu</button></div>
 </div></div>
@@ -499,9 +500,10 @@ float csSh = 1.0;
     const hd = leafH(xa + LS, za + LS);
     return hd + (hc - hd) * (1 - tx) + (hb - hd) * (1 - tz);
   }
-  let rwList = [];
+  let rwList = [], padList = [];
   const N8 = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]];
   function surface(x, z) {
+    for (const p of padList) if ((x - p.x) ** 2 + (z - p.z) ** 2 < p.r * p.r) return { h: p.h, water: false, pad: p };
     let g = groundH(x, z);
     const fx = (x - X0) / CELL - 0.5, fz = (z - Z0) / CELL - 0.5;
     if (flatAt(fx, fz) > 0.5) for (const r of rwList) {
@@ -1133,6 +1135,43 @@ float rdM = 0.0; vec3 nEmis = vec3(0.0); vec2 bumpW = vec2(0.0); float aoT = 1.0
     return { ...r, ax: a.x, az: a.z, bx: b.x, bz: b.z, ux: dx / len, uz: dz / len, len };
   });
   rwList = RW;
+  // ---------------------------------------------------------------- heliports
+  // The Croatian Air Force's helicopter base at Lučko by Zagreb, the military apron on the north side of Brnik and the pad below the
+  // Triglav lodge on Kredarica (2515 m). Each is a concrete platform of radius r, its top h a little over the highest ground under it
+  // (lo the lowest), and surface() gives that top within its edge; hdg is the heading a helicopter starts facing. The fields a runway
+  // has too (icao, name, w, len) let the landing score and the records take a pad for one
+  function padTop(p) {
+    let hi = -1e9, lo = 1e9;
+    for (let k = 0; k < 33; k++) {
+      const a = (k * Math.PI) / 8, rr = k === 0 ? 0 : k <= 16 ? p.r : p.r * 0.55, h = groundH(p.x + Math.cos(a) * rr, p.z + Math.sin(a) * rr);
+      hi = Math.max(hi, h); lo = Math.min(lo, h);
+    }
+    return { h: hi + 0.25, lo };
+  }
+  const PADS = [
+    { icao: 'H:LUCKO', name: 'Lučko', x: 71704.1, z: 38767.4, r: 15, hdg: 290 },
+    { icao: 'H:BRNIK', name: 'Brnik', x: -38660, z: -4177, r: 15, hdg: 303 },
+    { icao: 'H:KRED', name: 'Kredarica', x: -87076.8, z: -18991.6, r: 11, hdg: 135 },
+  ].map((p) => Object.assign(p, { pad: true, w: 2 * p.r, len: 2 * p.r }, padTop(p)));
+  padList = PADS;
+  const padAt = (x, z, m = 0) => PADS.find((p) => (x - p.x) ** 2 + (z - p.z) ** 2 < (p.r + m) ** 2) || null;
+  {
+    // the platform down to the lowest ground under it; on top the edge, the yellow touchdown circle and the H; green lights round it
+    const cv = document.createElement('canvas'); cv.width = cv.height = 512;
+    const g = cv.getContext('2d');
+    g.fillStyle = '#76787a'; g.fillRect(0, 0, 512, 512);
+    for (let i = 0; i < 1400; i++) { const v = (96 + ((i * 53) % 47)) | 0; g.fillStyle = `rgba(${v},${v},${v - 3},0.3)`; g.fillRect((i * 197) % 509, (i * 311) % 503, 3 + (i % 4), 3 + (i % 3)); }
+    g.strokeStyle = '#ecece6'; g.lineWidth = 12; g.beginPath(); g.arc(256, 256, 238, 0, 7); g.stroke();
+    g.strokeStyle = '#f0c030'; g.lineWidth = 16; g.beginPath(); g.arc(256, 256, 156, 0, 7); g.stroke();
+    g.fillStyle = '#ecece6'; g.fillRect(190, 156, 38, 200); g.fillRect(284, 156, 38, 200); g.fillRect(228, 238, 56, 36);
+    const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    const top = new THREE.MeshLambertMaterial({ map: tex }), side = new THREE.MeshLambertMaterial({ color: 0x8e8c85 }), lamp = new THREE.MeshBasicMaterial({ color: 0x6dff86 });
+    for (const p of PADS) {
+      const ht = p.h - p.lo + 1.5, m = new THREE.Mesh(new THREE.CylinderGeometry(p.r, p.r + 0.5, ht, 56, 1), [side, top, side]);
+      m.position.set(p.x, p.h - ht / 2, p.z); m.rotation.y = -THREE.MathUtils.degToRad(p.hdg); m.receiveShadow = true; scene.add(m);
+      for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2, l = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.18, 0.3), lamp); l.position.set(p.x + Math.cos(a) * (p.r - 0.45), p.h + 0.09, p.z + Math.sin(a) * (p.r - 0.45)); scene.add(l); }
+    }
+  }
   // the runway at (x, z): on it, within 20 m of its ends or 4 m of its sides, and m more
   function runwayAt(x, z, m = 0) {
     for (const r of RW) {
@@ -1291,7 +1330,7 @@ float hh3(vec3 p) { p = fract(p * vec3(0.1031, 0.103, 0.0973)); p += dot(p, p.yz
     const place = (x, z, ux, uz, w, d, hh, big, col) => {
       if (x < ox || x >= ox + BL_CH || z < oz || z >= oz + BL_CH) return false;
       const fx = (x - X0) / CELL - 0.5, fz = (z - Z0) / CELL - 0.5;
-      if (watAt(fx, fz) > 0.25 || flatAt(fx, fz) > 0.03) return false;
+      if (watAt(fx, fz) > 0.25 || flatAt(fx, fz) > 0.03 || padAt(x, z, 30)) return false;
       const k0 = cell(x, z); if (k0 < 0 || occ[k0] || roadAt(x, z) > 30 || zgOcc(x, z)) return false;
       if (!foot(x, z, ux, uz, w / 2 + 1, d / 2 + 1, false)) return false;
       const h0 = leafH(x, z), hx = leafH(x + ux * w * 0.5, z + uz * w * 0.5), hz = leafH(x - uz * d * 0.5, z + ux * d * 0.5);
@@ -1391,7 +1430,7 @@ float hh3(vec3 p) { p = fract(p * vec3(0.1031, 0.103, 0.0973)); p += dot(p, p.yz
       if (x < ox || x >= ox + BL_CH || z < oz || z >= oz + BL_CH) continue;
       const fx = (x - X0) / CELL - 0.5, fz = (z - Z0) / CELL - 0.5, ub = urbAt(fx, fz);
       if (ub < 0.04 || hash2(gi - 31, gj + 17) > sstep(0.04, 0.75, ub) * 0.92) continue;
-      if (watAt(fx, fz) > 0.25 || flatAt(fx, fz) > 0.03) continue;
+      if (watAt(fx, fz) > 0.25 || flatAt(fx, fz) > 0.03 || padAt(x, z, 30)) continue;
       const h0 = leafH(x, z);
       if (Math.abs(leafH(x + 12, z) - h0) > 5 || Math.abs(leafH(x, z + 12) - h0) > 5) continue;
       const r = hash2(gi * 3 + 1, gj * 7 - 2), cty = ub > 0.5 ? cityAt(x, z) : 0, big = cty > 0 && r < cty * (ub - 0.4) * 1.2;
@@ -1831,7 +1870,7 @@ float zh3(vec3 p) { p = fract(p * vec3(0.1031, 0.103, 0.0973)); p += dot(p, p.yz
     if (S.crashed || state === 'menu') return;
     obT -= dt;
     if (obT <= 0) { obT = 0.2; obCollect(S.pos); }
-    const trees = S.agl < 75 && S.vel.length() > 3 && treeChunks.size > 0;
+    const trees = S.agl < 75 && S.vel.length() > (AC.heli ? 0.3 : 3) && treeChunks.size > 0;
     if (!obNear.length && !obHouse.length && !obAir.length && !obBr.length && !lifeN() && !trees && !(obStatic && obStatic.length)) return;
     basis();
     // the wing from tip to tip (P[0] to P[1]) in nw parts of under 2 m: a lattice mast is 2.4 m thick
@@ -1877,6 +1916,7 @@ float zh3(vec3 p) { p = fract(p * vec3(0.1031, 0.103, 0.0973)); p += dot(p, p.yz
   for (const p of D.places) addLabel(p.name, p.t <= 1 ? 'big' : 'town', p.x, leafH(p.x, p.z) + 70, p.z, LD[p.t], LPX[p.t]).userData.pri = p.t;
   for (const k of D.peaks) addLabel(`${k.name} ${k.h} m`, 'peak', k.x, Math.max(k.h, leafH(k.x, k.z)) + 35, k.z, k.h > 2000 ? 38000 : 20000, 16).userData.pri = k.h > 2600 ? 1.5 : k.h > 2000 ? 2.6 : 3.6;
   for (const r of RW) addLabel(`${r.name} · ${r.icao}`, 'apt', (r.ax + r.bx) / 2, r.elev + 60, (r.az + r.bz) / 2, 26000, 16).userData.pri = 2.4;
+  for (const p of PADS) addLabel(`Heliport ${p.name}`, 'apt', p.x, p.h + 40, p.z, 9000, 15).userData.pri = 2.6;
   function sizeLabels() { const k = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) / innerHeight; for (const s of labels) { const h = s.userData.px * 1.62 * k; s.scale.set(h * s.userData.ar, h, 1); } }
 
   // ---------------------------------------------------------------- trees near the camera
@@ -1950,7 +1990,7 @@ float zh3(vec3 p) { p = fract(p * vec3(0.1031, 0.103, 0.0973)); p += dot(p, p.yz
     if (x < X0 || z < Z0 || x >= XM || z >= ZM) return null;   // nothing grows beyond the map (no terrain is drawn west and north of it)
     const fx = (x - X0) / CELL - 0.5, fz = (z - Z0) / CELL - 0.5, tr = treeAt(fx, fz);
     if (tr < 0.03 || hash2(gi + 911, gj - 77) > sstep(0.03, 0.85, tr) * 0.96) return null;
-    if (watAt(fx, fz) > 0.3 || flatAt(fx, fz) > 0.02 || urbAt(fx, fz) > 0.5 || roadAt(x, z) > 30) return null;
+    if (watAt(fx, fz) > 0.3 || flatAt(fx, fz) > 0.02 || urbAt(fx, fz) > 0.5 || roadAt(x, z) > 30 || padAt(x, z, 30)) return null;
     const y = groundH(x, z);
     if (Math.abs(groundH(x + 8, z) - y) > 9 || zgOcc(x, z)) return null;
     const hh = Math.max(6, chAt(fx, fz) * 1.45) * (0.7 + hash2(gi, gj + 5) * 0.5), v = hash2(gi - 9, gj);
@@ -2682,16 +2722,16 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
   const DYN = glowPoints(4096);
   for (const k of ['position', 'color', 'gp']) DYN.g.attributes[k].setUsage(THREE.DynamicDrawUsage);
   // wing tip x, y, z (model), beacon y, z, tail z
-  const NAVP = { c172: [5.56, 1.06, -1.22, 1.99, 4.36, 4.7], virus: [5.39, 0.8, -0.42, 1.53, 3.55, 3.75], velis: [5.39, 0.8, -0.42, 1.53, 3.55, 3.75], glider: [7.52, 0.64, -0.06, 1.29, 3.62, 4.12], pc9: [5.08, 0.1, 0, 2.11, 4.75, 5.15], a320: [17.45, 0.16, 4.3, 2.02, -1.0, 18.75], ef: [5.56, -0.45, 3.4, 3.2, 6.75, 7.45], gr: [3.92, -0.15, 2.84, 2.8, 4.6, 6.0] };
+  const NAVP = { c172: [5.56, 1.06, -1.22, 1.99, 4.36, 4.7], virus: [5.39, 0.8, -0.42, 1.53, 3.55, 3.75], velis: [5.39, 0.8, -0.42, 1.53, 3.55, 3.75], glider: [7.52, 0.64, -0.06, 1.29, 3.62, 4.12], pc9: [5.08, 0.1, 0, 2.11, 4.75, 5.15], a320: [17.45, 0.16, 4.3, 2.02, -1.0, 18.75], ef: [5.56, -0.45, 3.4, 3.2, 6.75, 7.45], gr: [3.92, -0.15, 2.84, 2.8, 4.6, 6.0], uh60: [0.42, 0.6, -1.6, 2.43, 9.85, 9.45] };
   const landL = new THREE.SpotLight(0xfff2dc, 0, 900, 0.3, 0.55, 2); landL.castShadow = false; scene.add(landL, landL.target);
   const _lq = new THREE.Quaternion(), _lv = V3();
-  function navSet(pos, q, s, ls, tip, ty, tz, by, bz, tail, ph, land, lz, ground) {
+  function navSet(pos, q, s, ls, tip, ty, tz, by, bz, tail, ph, land, lz, ground, ly) {
     const P = (x, y, z) => _lv.set(x * s, y * s, z * s).applyQuaternion(q).add(pos);
     let v = P(-tip, ty, tz); DYN.add(v.x, v.y, v.z, 1, 0.1, 0.06, 1.6 * ls, 4); if (!ground) DYN.add(v.x, v.y, v.z, 1, 1, 1, 2.6 * ls, 5, ph);
     v = P(tip, ty, tz); DYN.add(v.x, v.y, v.z, 0.1, 1, 0.3, 1.6 * ls, 4); if (!ground) DYN.add(v.x, v.y, v.z, 1, 1, 1, 2.6 * ls, 5, ph);
     v = P(0, by, bz); DYN.add(v.x, v.y, v.z, 1, 0.1, 0.05, 1.8 * ls, 6, ph * 3);
     v = P(0, by * 0.2, tail); DYN.add(v.x, v.y, v.z, 1, 1, 0.95, 1.2 * ls, 4);
-    if (land) { v = P(0, -by * 0.15, -lz); DYN.add(v.x, v.y, v.z, 1, 0.97, 0.88, 3.2 * ls, 7); }
+    if (land) { v = P(0, ly ?? -by * 0.15, -lz); DYN.add(v.x, v.y, v.z, 1, 0.97, 0.88, 3.2 * ls, 7); }
   }
   let landOn = false;
   // ---- street lights along the real streets of towns and villages (OpenStreetMap roads where the land is built up), in 8 km squares
@@ -2774,18 +2814,24 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
     // aircraft lights
     DYN.n = 0;
     const show = rig && rig.root.visible && !S.crashed;
-    landOn = show && TOD.night > 0.2 && (S.ground ? S.thr > 0.02 || S.vel.length() > 2 : S.agl < 450 || (AC.retract ? S.gearDown : S.flap > 0));
+    landOn = show && TOD.night > 0.2 && (S.ground ? S.thr > 0.02 || S.vel.length() > 2 || (AC.heli && S.col > 0.1) : S.agl < 450 || (AC.retract ? S.gearDown : S.flap > 0));
     if (show) {
-      const n = NAVP[AC.id] || NAVP.c172, nose = Math.max(...AC.pts.map((p) => p[2]));
-      navSet(S.pos, S.q, 1, AC.jet && !AC.fighter ? 1.4 : 1, n[0], n[1], n[2], n[3], n[4], n[5], 0.37, landOn, nose, S.ground);
+      const n = NAVP[AC.id] || NAVP.c172, nose = AC.lz ?? Math.max(...AC.pts.map((p) => p[2]));
+      navSet(S.pos, S.q, 1, AC.jet && !AC.fighter ? 1.4 : 1, n[0], n[1], n[2], n[3], n[4], n[5], 0.37, landOn, nose, S.ground, AC.ly);
       // the glow of the reheat, by day and by night
       if (AC.fighter && S.ab > 0.02) for (const [x, y, z, w] of AC.noz) { const v = _lv.set(x, y, z).applyQuaternion(S.q).add(S.pos); DYN.add(v.x, v.y, v.z, 1, 0.55, 0.28, 2.6 * w * S.ab, 9); }
     }
     landL.intensity = landOn ? (AC.jet ? 6000 : 2500) * TOD.night : 0;
     if (landOn) {
       basis();
-      landL.position.copy(S.pos).addScaledVector(_f, 2).addScaledVector(_u, -0.4);
-      landL.target.position.copy(landL.position).addScaledVector(_f, 100).addScaledVector(_u, S.ground ? -6 : -14); landL.target.updateMatrixWorld();
+      if (AC.heli) {
+        landL.position.copy(S.pos).addScaledVector(_f, AC.lz).addScaledVector(_u, AC.ly - 0.2);
+        landL.target.position.copy(landL.position).addScaledVector(_f, S.ground ? 60 : 40).addScaledVector(_u, S.ground ? -8 : -28);
+      } else {
+        landL.position.copy(S.pos).addScaledVector(_f, 2).addScaledVector(_u, -0.4);
+        landL.target.position.copy(landL.position).addScaledVector(_f, 100).addScaledVector(_u, S.ground ? -6 : -14);
+      }
+      landL.target.updateMatrixWorld();
     }
     if (settings.traffic) for (const tr of LIVE.values()) {
       if (!tr.obj.visible || DYN.n > DYN.max - 8) continue;
@@ -4936,6 +4982,438 @@ void main() {
     };
     return R;
   }
+  // ---------------------------------------------------------------- Sikorsky UH-60M Black Hawk of the Croatian Air Force (230)
+  // Model space as for the jets: x right, y up, z aft. The origin is on the main rotor's mast; the wheels stand at y -1.6, the rotor
+  // turns at y 2.0. The nose is at z -4.75, the tail rotor's hub at z 9.92 on the right of the pylon, canted 20 degrees
+  // fuselage stations [z, greatest half width, its height (the chine), top, bottom, upper exponent, lower exponent, roof taper]: below
+  // the chine a superellipse quadrant, above it one that narrows toward the roof (the cabin's tumblehome)
+  const BH_FUS = [
+    [-4.75, 0.001, -0.48, -0.479, -0.481, 2, 2, 1], [-4.74, 0.075, -0.48, -0.41, -0.55, 2, 2, 1], [-4.72, 0.13, -0.485, -0.36, -0.61, 2.05, 2.05, 0.98],
+    [-4.68, 0.2, -0.49, -0.3, -0.68, 2.1, 2.1, 0.96], [-4.62, 0.27, -0.5, -0.25, -0.74, 2.15, 2.15, 0.95], [-4.54, 0.33, -0.51, -0.2, -0.8, 2.2, 2.2, 0.93],
+    [-4.3, 0.48, -0.52, -0.12, -0.9, 2.3, 2.4, 0.9], [-3.95, 0.64, -0.52, -0.05, -0.98, 2.4, 2.6, 0.88], [-3.55, 0.83, -0.5, 0.0, -1.03, 2.5, 2.8, 0.86],
+    [-3.25, 0.92, -0.48, 0.22, -1.05, 2.6, 3.0, 0.8], [-2.95, 0.99, -0.45, 0.44, -1.07, 2.8, 3.3, 0.74], [-2.7, 1.04, -0.4, 0.585, -1.08, 3.0, 3.6, 0.7],
+    [-2.4, 1.07, -0.36, 0.625, -1.08, 3.2, 3.8, 0.68], [-1.8, 1.1, -0.32, 0.635, -1.08, 3.4, 4.0, 0.66], [1.5, 1.1, -0.32, 0.64, -1.08, 3.4, 4.0, 0.66],
+    [2.0, 1.04, -0.3, 0.635, -1.03, 3.2, 3.6, 0.68], [2.6, 0.9, -0.22, 0.625, -0.85, 2.9, 3.0, 0.72], [3.4, 0.72, -0.1, 0.6, -0.6, 2.6, 2.6, 0.78],
+    [4.5, 0.54, 0.05, 0.56, -0.34, 2.4, 2.4, 0.82], [6.0, 0.4, 0.18, 0.51, -0.13, 2.3, 2.3, 0.85], [7.5, 0.32, 0.24, 0.47, 0.0, 2.3, 2.3, 0.86],
+    [8.6, 0.27, 0.28, 0.46, 0.08, 2.3, 2.3, 0.86], [9.3, 0.2, 0.31, 0.44, 0.17, 2.3, 2.3, 0.86], [9.42, 0.1, 0.32, 0.41, 0.23, 2.2, 2.2, 0.9], [9.46, 0.001, 0.32, 0.321, 0.319, 2, 2, 1]];
+  // the point of a section at angle a (-pi/2 the bottom, 0 the right side, pi/2 the top)
+  const bhSec = (r, a) => {
+    const [, hw, yc, yt, yb, et, eb, tk] = r, ca = Math.cos(a), sa = Math.sin(a);
+    if (sa < 0) { const e = 2 / eb; return [Math.sign(ca) * Math.abs(ca) ** e * hw, yc - Math.abs(sa) ** e * (yc - yb)]; }
+    const e = 2 / et, s = sa ** e; return [Math.sign(ca) * Math.abs(ca) ** e * hw * (1 - (1 - tk) * s), yc + s * (yt - yc)];
+  };
+  // arc-length tables of the sections: an even mesh, and windows and markings placed by (z, s), s being the distance along the skin
+  // from the top centre line, positive down the right side
+  function bhSurf(rows) {
+    const N = 512, cache = new Map();
+    const tab = (z) => {
+      const key = Math.round(z * 2e4); let t = cache.get(key); if (t) return t;
+      const r = pchipAt(rows, [z])[0], X = new Float64Array(N + 1), Y = new Float64Array(N + 1), L = new Float64Array(N + 1);
+      for (let k = 0; k <= N; k++) { const p = bhSec(r, -Math.PI / 2 + (2 * Math.PI * k) / N); X[k] = p[0]; Y[k] = p[1]; if (k) L[k] = L[k - 1] + Math.hypot(X[k] - X[k - 1], Y[k] - Y[k - 1]); }
+      t = { r, X, Y, L, top: L[N / 2], P: L[N] }; cache.set(key, t); return t;
+    };
+    const atL = (t, l, out) => {
+      l = clamp(l, 0, t.P); let a = 0, b = N;
+      while (b - a > 1) { const m = (a + b) >> 1; if (t.L[m] < l) a = m; else b = m; }
+      const f = (l - t.L[a]) / Math.max(t.L[b] - t.L[a], 1e-12); return out.set(t.X[a] + (t.X[b] - t.X[a]) * f, t.Y[a] + (t.Y[b] - t.Y[a]) * f, 0);
+    };
+    const at = (z, s, out) => { const t = tab(z); atL(t, t.top - s, out); out.z = z; return out; };
+    // the outward normal there, from the neighbouring points
+    const _a = V3(), _b = V3(), _c = V3();
+    const nrm = (z, s, out) => {
+      at(z, s, _a); at(z + 0.01, s, _b).sub(_a); at(z, s + 0.01, _c).sub(_a); out.crossVectors(_b, _c).normalize();
+      const r = tab(z).r; if (out.x * _a.x + out.y * (_a.y - r[2]) < 0) out.negate(); return out;
+    };
+    // s of the right side's point at height y, and of the upper surface's point at half width x
+    const sSide = (z, y) => {
+      const t = tab(z); let a = 0, b = N / 2;
+      while (b - a > 1) { const m = (a + b) >> 1; if (t.Y[m] < y) a = m; else b = m; }
+      const f = clamp((y - t.Y[a]) / Math.max(t.Y[b] - t.Y[a], 1e-12), 0, 1); return t.top - (t.L[a] + (t.L[b] - t.L[a]) * f);
+    };
+    const sTop = (z, x) => {
+      const t = tab(z); let k = N / 2; while (k > 1 && t.X[k - 1] < x) k--;
+      const a = k - 1, b = k, f = clamp((x - t.X[b]) / Math.max(t.X[a] - t.X[b], 1e-12), 0, 1); return t.top - (t.L[b] + (t.L[a] - t.L[b]) * f);
+    };
+    return { tab, atL, at, nrm, sSide, sTop };
+  }
+  // a shape drawn in side view (z, y) or in plan (x, z), its edges cut into short pieces, carried onto the skin as (z, s)
+  const bhDense = (pts, d = 0.025) => { const o = []; for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / d)); for (let k = 0; k < n; k++) o.push([a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]); } return o; };
+  const bhRound = (z0, z1, y0, y1, r) => { const o = []; for (const [cz, cy, a0] of [[z1 - r, y1 - r, 0], [z0 + r, y1 - r, Math.PI / 2], [z0 + r, y0 + r, Math.PI], [z1 - r, y0 + r, Math.PI * 1.5]]) for (let k = 0; k <= 6; k++) { const a = a0 + (k / 6) * (Math.PI / 2); o.push([cz + Math.cos(a) * r, cy + Math.sin(a) * r]); } return o; };
+  function buildBlackHawk() {
+    const R = newRig(), add = R.add, ext = R.ext, SF = bhSurf(BH_FUS);
+    const G = 0x3d4335, GD = 0x30352b, GL = 0x4a5141;
+    const paint = new THREE.MeshPhongMaterial({ vertexColors: true, map: panelLines(29, 1024, 512, 24, 10), specular: 0x1a1d17, shininess: 12 });
+    const paintM = (c) => new THREE.MeshPhongMaterial({ color: c, map: panelLines(31, 512, 256, 8, 4), specular: 0x1a1d17, shininess: 12 });
+    const greenM = paintM(G), darkG = LM(GD);
+    const steel = new THREE.MeshPhongMaterial({ color: 0x5d6266, specular: 0x777777, shininess: 50 }), steelL = new THREE.MeshPhongMaterial({ color: 0x9a9fa3, specular: 0x999999, shininess: 70 });
+    const blackM = LM(0x151615), rubber = LM(0x1b1c1b);
+    const sideIn = (r, y) => { const [, hw, yc, yt, yb, et, eb, tk] = r; if (y < yc) { const k = clamp((yc - y) / (yc - yb), 0, 1); return hw * Math.pow(1 - k ** eb, 1 / eb); } const s = clamp((y - yc) / (yt - yc), 0, 1); return hw * Math.pow(1 - s ** et, 1 / et) * (1 - (1 - tk) * s); };
+    const hwAt = (z, y) => sideIn(pchipAt(BH_FUS, [z])[0], y), topAt = (z) => pchipAt(BH_FUS, [z])[0][3], botAt = (z) => pchipAt(BH_FUS, [z])[0][4];
+    // ---- windows in (z, s): the windshield panes drawn in plan, the others in side view. The cockpit's are holes in the skin with
+    // clear glass over them; the cabin's are dark glass on the skin
+    const toZS = (pts, plan) => bhDense(pts).map(([a, b]) => (plan ? [b, SF.sTop(b, a)] : [a, SF.sSide(a, b)]));
+    const WIN = [
+      { p: toZS([[0.045, -3.5], [0.3, -3.48], [0.55, -3.42], [0.7, -3.33], [0.75, -3.22], [0.75, -2.76], [0.045, -2.76]], true), clear: true },
+      { p: toZS([[-3.2, -0.4], [-3.3, -0.2], [-3.26, -0.06], [-2.82, 0.44], [-2.22, 0.46], [-2.2, -0.3]]), clear: true },
+      { p: toZS(bhRound(-1.98, -1.52, -0.14, 0.42, 0.07)), clear: false },
+      { p: toZS(bhRound(-1.0, -0.06, -0.02, 0.44, 0.08)), clear: false },
+    ];
+    for (const w of WIN) { w.z = w.p.map((q) => q[0]); w.s = w.p.map((q) => q[1]); }
+    const inWin = (z, s) => { const a = Math.abs(s); for (const w of WIN) if (w.clear && inPoly(w.z, w.s, z, a)) return true; return false; };
+    // ---- the skin: stations close together at the nose and the cockpit, points spaced evenly around each section
+    const zs = [...zRange(-4.75, -4.54, 0.01), ...zRange(-4.54, -1.7, 0.045).slice(1), ...zRange(-1.7, 9.2, 0.12).slice(1), ...zRange(9.2, 9.46, 0.02).slice(1)];
+    const seg = 128, pos = [], uv = [], col = [], ZS = [], idx = [], v = V3(), c = new THREE.Color();
+    // the paint: a little lighter low down where dust and sun bleach it, a darker walkway along the roof, soot behind the exhausts
+    const fcol = (x, y, z, s) => {
+      let k = clamp((-y - 0.2) / 0.9, 0, 1) * 0.14 + 0.05 * Math.sin(z * 1.7 + s * 2.3) * Math.sin(z * 0.6 - s * 1.1);
+      let h = k > 0 ? mixHex(G, GL, k) : mixHex(G, GD, -k * 3);
+      if (z > 2.4 && z < 6.5 && y > 0.3) h = mixHex(h, 0x262a22, 0.45 * sstep(2.4, 3.2, z) * (1 - sstep(4.5, 6.5, z)) * sstep(0.3, 0.55, y));
+      return h;
+    };
+    for (const z of zs) {
+      const t = SF.tab(z);
+      for (let j = 0; j <= seg; j++) {
+        const l = (t.P * j) / seg, s = t.top - l; SF.atL(t, l, v);
+        pos.push(v.x, v.y, z); uv.push(z / 16, s / 6 + 0.5); ZS.push(z, s); c.setHex(fcol(v.x, v.y, z, s)); col.push(c.r, c.g, c.b);
+      }
+    }
+    for (let i = 0; i < zs.length - 1; i++) for (let j = 0; j < seg; j++) { const a = i * (seg + 1) + j, b = a + seg + 1; idx.push(a, a + 1, b, a + 1, b + 1, b); }
+    const skin = new THREE.BufferGeometry();
+    skin.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); skin.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); skin.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    skin.setIndex(idx); skin.computeVertexNormals();
+    const nm = skin.attributes.normal;
+    for (let i = 0; i < zs.length; i++) { const a = i * (seg + 1), b = a + seg, x = nm.getX(a) + nm.getX(b), y = nm.getY(a) + nm.getY(b), z = nm.getZ(a) + nm.getZ(b), l = Math.hypot(x, y, z) || 1; nm.setXYZ(a, x / l, y / l, z / l); nm.setXYZ(b, x / l, y / l, z / l); }
+    // which triangles: the outer skin leaves the cockpit's windows open, the lining inside the cockpit and the cabin too
+    const cen = (k) => [(ZS[idx[k] * 2] + ZS[idx[k + 1] * 2] + ZS[idx[k + 2] * 2]) / 3, (ZS[idx[k] * 2 + 1] + ZS[idx[k + 1] * 2 + 1] + ZS[idx[k + 2] * 2 + 1]) / 3];
+    const outI = [], inI = [];
+    for (let k = 0; k < idx.length; k += 3) {
+      const [z, s] = cen(k), w = inWin(z, s);
+      if (!w) outI.push(idx[k], idx[k + 1], idx[k + 2]);
+      if (!w && z > -3.62 && z < 1.95) inI.push(idx[k], idx[k + 1], idx[k + 2]);
+    }
+    {
+      const g = skin.clone(); g.setIndex(outI); add(new THREE.Mesh(g, paint));
+      // the lining: the skin moved 45 mm inwards, seen from inside; it takes the shadows the skin throws through the windows
+      const p = skin.attributes.position.array.slice(), n = nm.array;
+      for (let i = 0; i < p.length; i++) p[i] -= n[i] * 0.045;
+      const gi = new THREE.BufferGeometry(); gi.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); gi.setAttribute('normal', new THREE.Float32BufferAttribute(n.slice(), 3)); gi.setIndex(inI);
+      const lin = add(new THREE.Mesh(gi, new THREE.MeshLambertMaterial({ color: 0x3b3f41, side: THREE.BackSide })), ext, false); lin.receiveShadow = true;
+    }
+    // bulkheads closing the lining: in front of the pedals, behind the cabin; the cockpit and cabin floor
+    const secShape = (z, inset) => { const t = SF.tab(z), sh = new THREE.Shape(), q = V3(); for (let k = 0; k <= 48; k++) { SF.atL(t, (t.P * k) / 48, q); const f = 1 - inset / Math.max(t.r[1], 0.2); if (k) sh.lineTo(q.x * f, t.r[2] + (q.y - t.r[2]) * f); else sh.moveTo(q.x * f, t.r[2] + (q.y - t.r[2]) * f); } return sh; };
+    const inner = new THREE.MeshLambertMaterial({ color: 0x2f3335 });
+    { const m = add(new THREE.Mesh(new THREE.ShapeGeometry(secShape(-3.6, 0.03)), inner), ext, false); m.position.z = -3.6; m.receiveShadow = true; }
+    { const m = add(new THREE.Mesh(new THREE.ShapeGeometry(secShape(1.92, 0.05)), inner), ext, false); m.position.z = 1.92; m.rotation.y = Math.PI; }
+    { const f = add(new THREE.Mesh(new THREE.PlaneGeometry(2.04, 5.5), LM(0x2b2e2f)), ext, false); f.rotation.x = -Math.PI / 2; f.position.set(0, -0.84, -0.85); f.receiveShadow = true; }
+    // ---- glass: clear over the cockpit, dark over the cabin; a fresnel sheen, the seal around it opaque. The texture's alpha marks
+    // glass (0.5) and seal (1)
+    const glassMat = (map, a) => {
+      const m = new THREE.MeshPhongMaterial({ map, color: 0xffffff, specular: 0xb0b0b0, shininess: 320, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+      m.onBeforeCompile = (sh) => {
+        sh.uniforms.uBaseA = { value: a };
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uBaseA;').replace('#include <opaque_fragment>', `float ma = texture2D(map, vMapUv).a, g = 1.0 - abs(ma - 0.5) * 2.0;
+  outgoingLight -= reflectedLight.directSpecular * (1.0 - g);
+#include <opaque_fragment>
+  { float fr = 0.06 + 0.94 * pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 2.4);
+#if NUM_HEMI_LIGHTS > 0
+    vec3 sk = min(hemisphereLights[0].skyColor * 0.7, vec3(0.8));
+#else
+    vec3 sk = vec3(0.6, 0.67, 0.74);
+#endif
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, sk, fr * 0.55 * g);
+    gl_FragColor.a = mix(ma, mix(uBaseA, 0.94, fr), g); }`);
+      };
+      return m;
+    };
+    // a patch of skin over z0..z1, s0..s1, lifted off it; uvf(z, s) gives its texture coordinates
+    const patch = (z0, z1, s0, s1, uvf, mat, lift = 0.006) => {
+      const nz = Math.max(2, Math.ceil((z1 - z0) / 0.04)), ns = Math.max(2, Math.ceil(Math.abs(s1 - s0) / 0.04)), p = [], u = [], ix = [], q = V3(), n = V3();
+      for (let j = 0; j <= ns; j++) for (let i = 0; i <= nz; i++) {
+        const z = z0 + ((z1 - z0) * i) / nz, s = s0 + ((s1 - s0) * j) / ns;
+        SF.at(z, s, q); SF.nrm(z, s, n); p.push(q.x + n.x * lift, q.y + n.y * lift, q.z + n.z * lift); u.push(...uvf(z, s));
+      }
+      for (let j = 0; j < ns; j++) for (let i = 0; i < nz; i++) { const a = j * (nz + 1) + i, b = a + 1, c2 = a + nz + 1, d = c2 + 1; ix.push(a, b, c2, b, d, c2); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setIndex(ix); g.computeVertexNormals();
+      // face outwards
+      SF.nrm((z0 + z1) / 2, (s0 + s1) / 2, n); const a0 = g.attributes.normal; if (a0.getX(0) * n.x + a0.getY(0) * n.y + a0.getZ(0) * n.z < 0) { for (let k = 0; k < ix.length; k += 3) { const t = ix[k + 1]; ix[k + 1] = ix[k + 2]; ix[k + 2] = t; } g.setIndex(ix); g.computeVertexNormals(); }
+      const m = new THREE.Mesh(g, mat); m.renderOrder = 2; return m;
+    };
+    for (const w of WIN) {
+      const z0 = Math.min(...w.z) - 0.06, z1 = Math.max(...w.z) + 0.06, s0 = Math.min(...w.s) - 0.06, s1 = Math.max(...w.s) + 0.06, ppm = 220;
+      const tex = canvasTex(Math.ceil((z1 - z0) * ppm), Math.ceil((s1 - s0) * ppm), (g, W, H) => {
+        g.beginPath(); w.p.forEach(([z, s], i) => { const X = ((z - z0) / (z1 - z0)) * W, Y = ((s - s0) / (s1 - s0)) * H; if (i) g.lineTo(X, Y); else g.moveTo(X, Y); }); g.closePath();
+        g.fillStyle = w.clear ? 'rgba(78,96,104,0.5)' : 'rgba(26,32,36,0.5)'; g.fill();
+        g.lineJoin = 'round'; g.lineWidth = 0.1 * ppm; g.strokeStyle = 'rgba(24,26,24,1)'; g.stroke();
+      });
+      const mat = glassMat(tex, w.clear ? 0.16 : 0.93);
+      add(patch(z0, z1, s0, s1, (z, s) => [(z - z0) / (z1 - z0), 1 - (s - s0) / (s1 - s0)], mat), ext, false);
+      add(patch(z0, z1, -s0, -s1, (z, s) => [(z - z0) / (z1 - z0), 1 - (-s - s0) / (s1 - s0)], mat), ext, false);
+    }
+    // ---- doors, handles, steps and stencils drawn on each side from the windshield to the cabin's rear (side view, then onto the skin)
+    {
+      const z0 = -3.45, z1 = 1.7, sA = SF.sSide(-1, 0.62), sB = SF.sSide(-1, -1.02), ppm = 160;
+      // each side its own: X runs toward the nose on the right, toward the tail on the left
+      const tex = (side) => canvasTex(Math.ceil((z1 - z0) * ppm), Math.ceil((sB - sA) * ppm), (g, W, H) => {
+        const X = (z) => (side > 0 ? (z1 - z) / (z1 - z0) : (z - z0) / (z1 - z0)) * W, Y = (z, y) => ((SF.sSide(z, y) - sA) / (sB - sA)) * H;
+        const path = (pts) => { g.beginPath(); bhDense(pts, 0.03).forEach(([z, y], i) => (i ? g.lineTo(X(z), Y(z, y)) : g.moveTo(X(z), Y(z, y)))); g.closePath(); };
+        g.lineJoin = 'round'; g.strokeStyle = 'rgba(18,20,16,0.85)'; g.lineWidth = 2.2;
+        // cockpit door, the gunner's window frame, the sliding cabin door and its rails
+        path([[-3.3, -0.86], [-3.36, -0.2], [-2.86, 0.53], [-2.12, 0.55], [-2.12, -0.86]]); g.stroke();
+        path(bhRound(-2.04, -1.46, -0.22, 0.5, 0.05)); g.stroke();
+        path(bhRound(-1.34, 0.48, -0.9, 0.54, 0.06)); g.stroke();
+        g.lineWidth = 3.2; for (const y of [0.58, -0.95]) { g.beginPath(); g.moveTo(X(-1.3), Y(0, y)); g.lineTo(X(1.62), Y(0, y)); g.stroke(); }
+        // handles, the cabin door's window frame lines, rescue arrows and stencils
+        g.fillStyle = 'rgba(20,22,18,0.9)';
+        for (const [z, y] of [[-2.3, -0.1], [-1.22, -0.2]]) g.fillRect(X(z) - 8, Y(z, y) - 3, 16, 6);
+        g.fillStyle = 'rgba(214,180,60,0.9)';
+        for (const [z, y] of [[-2.5, -0.62], [-1.0, -0.62]]) { const x = X(z), yy = Y(z, y); g.beginPath(); g.moveTo(x - 10, yy - 8); g.lineTo(x + 10, yy - 8); g.lineTo(x, yy + 8); g.closePath(); g.fill(); }
+        g.fillStyle = 'rgba(200,196,170,0.75)'; g.font = '600 13px "Barlow Semi Condensed", sans-serif'; g.textAlign = 'center';
+        g.fillText('RESCUE', X(-2.5), Y(-2.5, -0.5)); g.fillText('RESCUE', X(-1.0), Y(-1.0, -0.5));
+        g.font = '600 11px "Barlow Semi Condensed", sans-serif'; g.fillText('NO STEP', X(0.9), Y(0.9, 0.42));
+      });
+      const mat = (side) => new THREE.MeshLambertMaterial({ map: tex(side), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+      add(patch(z0, z1, sA, sB, (z, s) => [(z1 - z) / (z1 - z0), 1 - (s - sA) / (sB - sA)], mat(1), 0.004), ext, false);
+      add(patch(z0, z1, -sA, -sB, (z, s) => [(z - z0) / (z1 - z0), 1 - (-s - sA) / (sB - sA)], mat(-1), 0.004), ext, false);
+      // the sliding doors' rails stand off the skin
+      for (const sx of [-1, 1]) for (const y of [0.58, -0.95]) { const zm = 0.16, x = hwAt(zm, y) + 0.02; add(box(0.04, 0.05, 2.9, darkG, sx * x, y, zm), ext, false); }
+    }
+    // ---- markings: the Croatian roundel (simplified: the chequered square on a blue disc) on the tail cone, 230 ahead of the pylon
+    {
+      const rnd = canvasTex(128, 128, (g) => {
+        g.fillStyle = '#f2f2ee'; g.beginPath(); g.arc(64, 64, 62, 0, Math.PI * 2); g.fill();
+        g.fillStyle = '#1f3f8f'; g.beginPath(); g.arc(64, 64, 57, 0, Math.PI * 2); g.fill();
+        const a = 35; g.fillStyle = '#f2f2ee'; g.fillRect(64 - a, 64 - a, 2 * a, 2 * a);
+        g.fillStyle = '#c8102e'; g.fillRect(64 - a, 64 - a, a, a); g.fillRect(64, 64, a, a);
+      });
+      const rm = new THREE.MeshLambertMaterial({ map: rnd, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+      const zc = 3.55, sc = SF.sSide(zc, 0.12), d = 0.6;
+      add(patch(zc - d / 2, zc + d / 2, sc - d / 2, sc + d / 2, (z, s) => [(zc - z) / d + 0.5, 0.5 - (s - sc) / d], rm), ext, false);
+      add(patch(zc - d / 2, zc + d / 2, -sc + d / 2, -sc - d / 2, (z, s) => [(z - zc) / d + 0.5, 0.5 - (-s - sc) / d], rm), ext, false);
+      const num = canvasTex(256, 96, (g) => { g.font = '700 84px "Barlow Semi Condensed", sans-serif'; g.fillStyle = 'rgba(232,230,214,0.92)'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('230', 128, 52); });
+      const tm = new THREE.MeshLambertMaterial({ map: num, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+      const zn = 6.5, sn = SF.sSide(zn, 0.2), w = 0.9, h = 0.34;
+      add(patch(zn - w / 2, zn + w / 2, sn - h / 2, sn + h / 2, (z, s) => [(zn - z) / w + 0.5, 0.5 - (s - sn) / h], tm), ext, false);
+      add(patch(zn - w / 2, zn + w / 2, -sn + h / 2, -sn - h / 2, (z, s) => [(z - zn) / w + 0.5, 0.5 - (-s - sn) / h], tm), ext, false);
+      // the small number on the nose doors
+      const zs2 = -3.9, ss = SF.sSide(zs2, -0.52), w2 = 0.36, h2 = 0.14;
+      add(patch(zs2 - w2 / 2, zs2 + w2 / 2, ss - h2 / 2, ss + h2 / 2, (z, s) => [(zs2 - z) / w2 + 0.5, 0.5 - (s - ss) / h2], tm), ext, false);
+      add(patch(zs2 - w2 / 2, zs2 + w2 / 2, -ss + h2 / 2, -ss - h2 / 2, (z, s) => [(z - zs2) / w2 + 0.5, 0.5 - (-s - ss) / h2], tm), ext, false);
+    }
+    // ---- the upper deck: the main gearbox's fairing between the two engines, the APU behind, sloping into the tail cone
+    const tint = (g, h) => tintG(g, (x, y, z) => mixHex(h, 0x262a22, 0.35 * sstep(2.2, 3.4, z) * sstep(0.7, 1.0, y)));
+    add(new THREE.Mesh(tint(loftGeo(pchipAt([[-1.32, 0.02, 0.645, 0.55, 2.2], [-1.2, 0.3, 0.8, 0.5, 2.4], [-1.0, 0.44, 0.99, 0.5, 2.6], [-0.6, 0.52, 1.18, 0.5, 2.8], [0.0, 0.55, 1.28, 0.5, 3.0],
+      [0.8, 0.56, 1.28, 0.5, 3.0], [1.6, 0.52, 1.19, 0.5, 2.8], [2.4, 0.42, 1.0, 0.5, 2.6], [3.2, 0.3, 0.8, 0.5, 2.4], [4.0, 0.15, 0.645, 0.48, 2.2], [4.4, 0.02, 0.575, 0.48, 2.0]], zRange(-1.32, 4.4, 0.08)), 40), G), paint));
+    // the engines (GE T700-701D) in their nacelles, the round intakes in front, the infrared suppressors behind
+    R.intake = [];
+    for (const sx of [-1, 1]) {
+      const g = tint(loftGeo(pchipAt([[-0.56, 0.2, 1.1, 0.72, 2.3], [-0.45, 0.25, 1.15, 0.66, 2.5], [0.0, 0.28, 1.19, 0.62, 2.8], [1.0, 0.28, 1.18, 0.62, 2.8], [1.8, 0.25, 1.12, 0.64, 2.6],
+        [2.25, 0.2, 1.05, 0.68, 2.4]], zRange(-0.56, 2.25, 0.07)), 32), G);
+      g.translate(sx * 0.66, 0, 0); add(new THREE.Mesh(g, paint));
+      const lip = add(new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.035, 8, 24), steel), ext, false); lip.position.set(sx * 0.66, 0.91, -0.56);
+      const duct = add(new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.4, 20, 1, true).rotateX(Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x1a1b1a, side: THREE.BackSide })), ext, false); duct.position.set(sx * 0.66, 0.91, -0.36);
+      const face = add(new THREE.Mesh(new THREE.CircleGeometry(0.17, 20), LM(0x2a2c2b)), ext, false); face.position.set(sx * 0.66, 0.91, -0.2); face.rotation.y = Math.PI;
+      add(new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.12, 14).rotateX(-Math.PI / 2), steel), ext, false).position.set(sx * 0.66, 0.91, -0.27);
+      // HIRSS: a long box turned out and aft, its mouth black with soot
+      const h = new THREE.Group(); h.position.set(sx * 0.78, 0.9, 1.75); h.rotation.y = sx * 0.24; ext.add(h);
+      add(new THREE.Mesh(tint(loftGeo(pchipAt([[0, 0.17, 0.2, -0.2, 3.5], [0.3, 0.22, 0.24, -0.24, 4], [1.25, 0.24, 0.26, -0.24, 4], [1.45, 0.24, 0.26, -0.24, 4]], zRange(0, 1.45, 0.1)), 28), G), paint), h);
+      const mouth = add(new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.48), LM(0x0f0f0f)), h, false); mouth.position.z = 1.452;
+      for (let k = 0; k < 4; k++) add(box(0.47, 0.012, 0.05, LM(0x232423), 0, -0.18 + k * 0.12, 1.43), h, false);
+    }
+    // the tail rotor drive shaft's cover along the top of the tail cone
+    add(new THREE.Mesh(loftGeo(zRange(3.9, 8.4, 0.15).map((z) => [z, z < 4.1 ? 0.02 + (z - 3.9) * 0.5 : 0.12, topAt(z) + 0.11, topAt(z) - 0.08, 2.6]), 16, (x, y, z) => fcol(x, y, z, 0)), paint));
+    // ---- the tail pylon carrying the tail rotor's gearbox; it sweeps up and back from the end of the tail cone
+    const FY = [[0.25, 7.95, 9.42, 0.34], [0.5, 8.22, 9.5, 0.33], [1.0, 8.62, 9.75, 0.31], [1.6, 9.06, 10.0, 0.3], [2.2, 9.46, 10.3, 0.3], [2.4, 9.62, 10.3, 0.24]];
+    const putF = (q, s, o, z) => q.set(o, s, z);
+    add(new THREE.Mesh(tintG(foilGeo(FY.map(([y, le, te, t]) => ({ s: y, o: 0, le, te, t })), putF, 14), () => G), paint));
+    add(new THREE.Mesh(loftGeo(pchipAt([[9.55, 0.05, 2.06, 1.84, 2], [9.7, 0.17, 2.14, 1.76, 2.2], [10.1, 0.18, 2.14, 1.76, 2.2], [10.3, 0.07, 2.06, 1.86, 2]], zRange(9.55, 10.3, 0.05)), 18, () => G), paint)).position.x = 0.12;
+    // the stabilator: all-moving, 4.38 m span, set by the flight computer (trailing edge down in the hover)
+    R.stab = R.pivot(0, 0.36, 9.15);
+    add(new THREE.Mesh(tintG(foilGeo([{ s: -2.19, o: 0, le: -0.27, te: 0.55, t: 0.075 }, { s: 0, o: 0, le: -0.35, te: 0.66, t: 0.1 }, { s: 2.19, o: 0, le: -0.27, te: 0.55, t: 0.075 }], (q, s, o, z) => q.set(s, o, z), 12), () => G), paint), R.stab);
+    // ---- landing gear: the main wheels on trailing arms from a drag beam, oleo struts to the fuselage; the tail wheel under the pylon
+    for (const sx of [-1, 1]) {
+      add(wheel(0.33, 0.22, sx * 1.35, -1.27, -1.55));
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.235, 16).rotateZ(Math.PI / 2), steel), ext, false).position.set(sx * 1.35, -1.27, -1.55);
+      add(rod(P(sx * 0.62, -0.98, -1.95), P(sx * 1.22, -1.14, -1.82), [0.13, 0.13], greenM));
+      add(rod(P(sx * 1.22, -1.14, -1.82), P(sx * 1.24, -1.27, -1.55), [0.1, 0.1], greenM));
+      add(rod(P(sx * 1.2, -1.2, -1.52), P(sx * 1.03, -0.62, -1.38), [0.13, 0.13], greenM));
+      add(rod(P(sx * 1.03, -0.62, -1.38), P(sx * 0.97, -0.32, -1.32), [0.09, 0.09], steelL));
+      add(box(0.06, 0.16, 0.16, greenM, sx * (hwAt(-1.33, -0.3) + 0.03), -0.3, -1.33), ext, false);
+    }
+    add(rod(P(0, 0.02, 7.02), P(0, -1.12, 7.3), [0.11, 0.11], greenM)); add(rod(P(0, -1.1, 7.29), P(0, -1.36, 7.36), [0.08, 0.08], steelL));
+    for (const sx of [-1, 1]) add(box(0.03, 0.26, 0.08, greenM, sx * 0.1, -1.36, 7.37), ext, false);
+    add(wheel(0.19, 0.13, 0, -1.41, 7.37));
+    // ---- small things: wire cutters above and below the cockpit, the pitot tubes, steps, antennas, the searchlight, the cargo hook
+    const cutM = new THREE.MeshLambertMaterial({ color: 0x4b4f4c, side: THREE.DoubleSide });
+    const tri = (a, b, c2) => { const g = new THREE.BufferGeometry().setFromPoints([a, b, c2]); g.computeVertexNormals(); return add(new THREE.Mesh(g, cutM), ext, false); };
+    tri(P(0, 0.62, -2.52), P(0, 0.62, -2.2), P(0, 0.97, -2.3)); tri(P(0, -0.88, -4.32), P(0, -0.95, -4.0), P(0, -1.17, -3.95));
+    add(rod(P(0, 0.07, -3.5), P(0, 0.6, -2.76), [0.03, 0.05], steel), ext, false);
+    for (const sx of [-1, 1]) {
+      add(rod(P(sx * 0.3, topAt(-2.62) + 0.04, -2.62), P(sx * 0.3, topAt(-2.62) + 0.04, -3.0), [0.022, 0.022], steelL), ext, false);
+      add(rod(P(sx * 0.3, topAt(-2.62) - 0.01, -2.55), P(sx * 0.3, topAt(-2.62) + 0.05, -2.66), [0.03, 0.05], steel), ext, false);
+      add(box(0.18, 0.03, 0.22, steel, sx * (hwAt(-2.6, -0.95) + 0.06), -0.96, -2.6), ext, false);
+    }
+    for (const [y, z, hgt] of [[1.27, 0.9, 0.2], [topAt(5.4) + 0.1, 5.4, 0.16], [-1.08, -0.6, -0.18], [botAt(4.2), 4.2, -0.14]]) add(box(0.015, Math.abs(hgt), 0.16, darkG, 0, y + hgt / 2, z), ext, false).rotation.x = 0.15;
+    { const sl = add(new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.1, 16), steel), ext, false); sl.position.set(0, -1.07, -3.2); const gl = new THREE.Mesh(new THREE.CircleGeometry(0.09, 16), lightM(0xd8dccf)); gl.rotation.x = Math.PI / 2; gl.position.set(0, -1.125, -3.2); ext.add(gl); }
+    add(box(0.12, 0.08, 0.22, steel, 0, -1.12, 0.1), ext, false);
+    // ---- lights: position lights on the cabin roof, the anti-collision beacon on the pylon
+    addLights(R, hwAt(-1.6, 0.6) + 0.02, 0.6, -1.6, 0, 2.43, 9.85);
+    // ---- main rotor: four wide-chord blades with swept tips on elastomeric bearings, the bifilar absorber on top, the swashplate;
+    // the shaft leans 3 degrees forward. Turning slowly the blades show, fast a blur
+    const mr = new THREE.Group(); mr.position.set(0, 2.0, 0); mr.rotation.x = -0.0524; ext.add(mr);
+    add(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.75, 16).translate(0, -0.33, 0), steel), mr);
+    add(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.12, 20).translate(0, -0.66, 0), steel), mr);
+    const swash = add(new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.05, 24), steel), mr); swash.position.y = -0.45;
+    R.mrot = new THREE.Group(); mr.add(R.mrot);
+    add(new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.31, 0.16, 20), steel), R.mrot);
+    add(new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.045, 24).translate(0, -0.41, 0), steelL), R.mrot);
+    // the bifilar on top: four arms between the blades, two weights on each
+    for (let k = 0; k < 4; k++) {
+      const a = new THREE.Group(); a.rotation.y = Math.PI / 4 + (k * Math.PI) / 2; a.position.y = 0.15; R.mrot.add(a);
+      add(box(0.46, 0.05, 0.1, steel, 0.23, 0, 0), a, false);
+      for (const z of [-0.08, 0.08]) add(new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.09, 12).translate(0.46, 0, z), steelL), a, false);
+    }
+    add(new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.12, 14).translate(0, 0.14, 0), steel), R.mrot, false);
+    // a blade along +x: SC1095 section, 0.56 m chord, the tip swept back and turned down; twisted 18 degrees, drooping a little at rest
+    const RB = 8.18, CH = 0.56;
+    const bladeG = (() => {
+      const sec = [];
+      for (const x of [0.78, 1.1, 1.6, 2.6, 4, 5.5, 7.0, 7.62]) sec.push({ s: x, o: 0, le: -CH * 0.25, te: CH * 0.75, t: CH * 0.095 });
+      for (const [x, sw, cr] of [[7.8, 0.06, 0.98], [7.98, 0.14, 0.9], [8.1, 0.2, 0.78], [8.18, 0.25, 0.55]]) sec.push({ s: x, o: 0, le: -CH * 0.25 + sw, te: -CH * 0.25 + sw + CH * cr, t: CH * 0.09 * cr });
+      const g = foilGeo(sec, (q, s, o, z) => q.set(s, o, z), 9), p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const x = p.getX(i), tw = 0.16 - (0.31 * (x - 0.78)) / (RB - 0.78), y0 = p.getY(i), z0 = p.getZ(i), ct = Math.cos(tw), st = Math.sin(tw);
+        p.setXYZ(i, x, y0 * ct - z0 * st - 0.28 * (x / RB) ** 2 - (x > 7.62 ? 0.32 * (x - 7.62) ** 2 : 0), y0 * st + z0 * ct);
+      }
+      g.computeVertexNormals();
+      return tintG(g, (x, y, z) => (z < -CH * 0.2 + (x > 7.62 ? (x - 7.62) * 0.4 : 0) ? 0x8d9294 : x > 8.0 ? 0x5b5f60 : 0x2c302b));
+    })();
+    const bladeM = new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x2a2a2a, shininess: 30 });
+    R.blades = [];
+    for (let k = 0; k < 4; k++) {
+      const arm = new THREE.Group(); arm.rotation.y = (k * Math.PI) / 2; R.mrot.add(arm);
+      // the spindle and its elastomeric bearing, the lead-lag damper, the pitch horn and its link to the swashplate
+      add(box(0.36, 0.13, 0.16, steel, 0.42, 0, 0), arm, false);
+      add(new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.18, 14).rotateZ(Math.PI / 2).translate(0.58, 0, 0), LM(0x26282a)), arm, false);
+      add(rod(P(0.2, 0.03, 0.16), P(0.72, 0.0, 0.1), [0.055, 0.055], steelL), arm, false);
+      add(rod(P(0.62, -0.05, -0.2), P(0.36, -0.42, -0.2), [0.03, 0.03], steelL), arm, false);
+      const cone = new THREE.Group(); cone.position.x = 0.62; arm.add(cone);
+      const pitch = new THREE.Group(); cone.add(pitch); pitch.add(new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.09, 0.24).translate(0.17 + 0.0, 0, 0.0), steel));
+      const b = new THREE.Mesh(bladeG, bladeM); b.position.x = -0.62; b.castShadow = true; pitch.add(b);
+      R.blades.push({ cone, pitch, b });
+    }
+    // the blur of the turning blades: in the time the eye takes in, each blade sweeps a sector; how dense it is there is how long it
+    // stayed (its chord over the sector's width); seen flat across the disc the blades' thickness covers more of it (thickness over
+    // chord over the sine of the angle). Its colour: the blades lit from above (the sun and the sky) or from below (the light off the
+    // ground), and the sheen of their matt paint and of the leading edges' metal, which reflects the sky or the ground the more the
+    // flatter the eye looks across the disc (Schlick's Fresnel, damped for the matt paint). Drawn a little denser than the bare
+    // coverage, as the eye and a camera see a disc that a frame would not show
+    const discMat = (half, n, rIn, rOut) => new THREE.ShaderMaterial({
+      uniforms: { uRot: { value: 0 }, uSm: { value: 0.9 }, uA: { value: 0 }, uT: { value: new THREE.Color(0.1, 0.1, 0.1) }, uB: { value: new THREE.Color(0.02, 0.02, 0.02) },
+        uRs: { value: new THREE.Color(0.3, 0.4, 0.6) }, uRg: { value: new THREE.Color(0.05, 0.06, 0.03) }, uCone: { value: 0 } },
+      transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      vertexShader: `uniform float uCone; varying vec2 vP; varying float vC;
+        void main() { vec3 p = position; vP = p.xz; p.y += length(p.xz) * uCone; vec4 mv = modelViewMatrix * vec4(p, 1.0);
+          vC = dot(normalize(normalMatrix * vec3(0.0, 1.0, 0.0)), normalize(-mv.xyz)); gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: `uniform float uRot, uSm, uA; uniform vec3 uT, uB, uRs, uRg; varying vec2 vP; varying float vC;
+        void main() {
+          float r = length(vP), th = atan(-vP.y, vP.x), w = ${half.toFixed(3)} / r, sm = max(uSm, 2.0 * w), cov = 0.0;
+          for (int k = 0; k < ${n}; k++) {
+            float d = mod(uRot + float(k) * ${((2 * Math.PI) / n).toFixed(5)} - th + 3.14159265, 6.2831853) - 3.14159265;
+            cov += smoothstep(-w - 0.015, -w + 0.015, d) * (1.0 - smoothstep(sm + w - 0.08, sm + w, d)) * (2.0 * w / sm);
+          }
+          float even = ${n}.0 * w / 3.14159265, f = smoothstep(${((Math.PI * 1.0) / n).toFixed(4)}, ${((Math.PI * 2.0) / n).toFixed(4)}, sm);
+          float c = abs(vC);
+          cov = max((mix(cov, even, f) + even * 0.45) * 1.25, 0.045) * (1.0 + 0.07 / max(c, 0.06));
+          float a = clamp(cov * uA, 0.0, 0.85) * smoothstep(${rOut.toFixed(3)}, ${(rOut - 0.12).toFixed(3)}, r) * smoothstep(${rIn.toFixed(3)}, ${(rIn + 0.1).toFixed(3)}, r);
+          if (a < 0.003) discard;
+          float up = step(0.0, vC), fr = 0.05 + 0.35 * pow(1.0 - c, 5.0);
+          gl_FragColor = vec4(mix(uB, uT, up) + mix(uRg, uRs, up) * fr, a);
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }`,
+    });
+    R.mDisc = new THREE.Mesh(new THREE.RingGeometry(0.7, RB + 0.02, 120, 3).rotateX(-Math.PI / 2), discMat(CH / 2, 4, 0.7, RB));
+    R.mDisc.renderOrder = 8; mr.add(R.mDisc);
+    // ---- tail rotor: four blades on two crossed spars, 3.35 m across, on the right of the pylon, its shaft canted up 20 degrees
+    const tr = new THREE.Group(); tr.position.set(0.46, 1.95, 9.92); tr.rotation.z = 0.349; ext.add(tr);
+    add(new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.3, 12).rotateZ(Math.PI / 2).translate(-0.15, 0, 0), steel), tr);
+    R.trot = new THREE.Group(); tr.add(R.trot);
+    add(new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.12, 14).rotateZ(Math.PI / 2), steel), R.trot);
+    const tbG = foilGeo([{ s: 0.16, o: 0, le: -0.1, te: 0.16, t: 0.03 }, { s: 1.6, o: 0, le: -0.11, te: 0.14, t: 0.024 }, { s: 1.675, o: 0, le: -0.1, te: 0.11, t: 0.018 }], (q, s, o, z) => q.set(o, s, z), 7);
+    tintG(tbG, (x, y) => (y > 1.42 ? 0xc4c5bf : 0x3a4032));
+    R.tblades = [];
+    for (let k = 0; k < 4; k++) { const m = new THREE.Mesh(tbG, bladeM); m.rotation.x = (k * Math.PI) / 2 + (k % 2 ? 0.12 : 0); m.position.x = k < 2 ? 0.03 : -0.03; m.castShadow = true; R.trot.add(m); R.tblades.push(m); }
+    R.tDisc = new THREE.Mesh(new THREE.RingGeometry(0.16, 1.69, 48, 2).rotateX(-Math.PI / 2), discMat(0.13, 4, 0.16, 1.675));
+    R.tDisc.rotation.z = -Math.PI / 2; R.tDisc.renderOrder = 8; tr.add(R.tDisc);
+    // ---- cockpit: instrument panel with four displays, glare shield, consoles, the armoured seats, cyclics and collectives, two pilots.
+    // The panel's face is drawn only from the seat; the rest shows through the glass from outside too
+    add(box(1.5, 0.48, 0.14, LM(0x272a2c), 0, -0.27, -3.3), ext, false);
+    { const gs = add(box(1.56, 0.035, 0.42, LM(0x1f2123), 0, -0.02, -3.44), ext, false); gs.rotation.x = 0.08; }
+    addPanel(R, 1.36, 0.4, -0.27, -3.222);
+    add(box(0.34, 0.4, 0.9, LM(0x2a2d2f), 0, -0.64, -2.78), ext, false);
+    add(box(0.3, 0.1, 0.42, LM(0x2a2d2f), 0, -0.42, -2.3), ext, false);
+    { const oc = add(box(0.38, 0.08, 0.86, LM(0x2a2d2f), 0, topAt(-2.6) - 0.09, -2.6), ext, false); oc.rotation.x = 0.06; }
+    const seatM = LM(0x3d4237), armM = LM(0x50564b);
+    R.cyc = []; R.col = [];
+    for (const sx of [-1, 1]) {
+      const x = sx * 0.53;
+      add(box(0.5, 0.1, 0.5, seatM, x, -0.49, -2.28), ext, false);
+      { const bk = add(box(0.5, 0.74, 0.1, seatM, x, -0.1, -2.0), ext, false); bk.rotation.x = 0.12; }
+      add(box(0.05, 0.62, 0.56, armM, x + sx * 0.28, -0.26, -2.12), ext, false);
+      add(box(0.5, 0.22, 0.05, armM, x, -0.66, -2.55), ext, false);
+      // cyclic between the knees, collective at the left hand
+      const cy = new THREE.Group(); cy.position.set(x, -0.84, -2.62); ext.add(cy); R.cyc.push(cy);
+      add(rod(P(0, 0, 0), P(0, 0.5, 0.06), [0.03, 0.03], M.dark), cy, false); add(box(0.05, 0.13, 0.06, LM(0x1c1d1e), 0, 0.56, 0.06), cy, false);
+      const co = new THREE.Group(); co.position.set(x - 0.32, -0.6, -2.02); ext.add(co); R.col.push(co);
+      add(rod(P(0, 0, 0), P(0, 0.1, -0.52), [0.035, 0.035], M.dark), co, false); add(box(0.07, 0.07, 0.14, LM(0x1c1d1e), 0, 0.12, -0.58), co, false);
+    }
+    // pilots in olive flight suits and HGU-56 helmets with the visor down; the pilot's own figure is left out of the view from the
+    // right seat, the copilot beside it stays
+    {
+      const suit = LM(0x5d6446), hel = new THREE.MeshPhongMaterial({ color: 0x4b5244, specular: 0x333333, shininess: 30 }), vis = new THREE.MeshPhongMaterial({ color: 0x14181c, specular: 0xffffff, shininess: 120 });
+      for (const sx of [-1, 1]) {
+        const x = sx * 0.53, parts = [];
+        const torso = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), suit); torso.scale.set(0.21, 0.3, 0.14); torso.position.set(x, -0.15, -2.16); parts.push(torso);
+        const vest = box(0.4, 0.34, 0.06, LM(0x464d38), x, -0.12, -2.29); parts.push(vest);
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.135, 16, 12), hel); head.position.set(x, 0.26, -2.17); parts.push(head);
+        const visor = new THREE.Mesh(new THREE.SphereGeometry(0.142, 16, 10, Math.PI * 1.15, Math.PI * 0.7, Math.PI * 0.32, Math.PI * 0.26), vis); visor.position.copy(head.position); parts.push(visor);
+        for (const lx of [-0.1, 0.1]) { const th = box(0.13, 0.13, 0.5, suit, x + lx, -0.42, -2.42); const sh = box(0.11, 0.44, 0.11, suit, x + lx, -0.66, -2.68); parts.push(th, sh); }
+        parts.push(rod(P(x - 0.17, 0.0, -2.2), P(x - 0.3, -0.42, -2.5), [0.09, 0.09], suit), rod(P(x + 0.17, 0.0, -2.2), P(x + 0.04, -0.3, -2.56), [0.09, 0.09], suit));
+        for (const m of parts) { add(m, ext, false); if (sx > 0) R.hide.push(m); }
+      }
+    }
+    // moving parts
+    R.rotA = 0; R.trA = 0;
+    const _l = new THREE.Color();
+    R.anim = (dt) => {
+      // turning while flying; paused the picture stands still, blur and all
+      const run = state !== 'menu' && !S.crashed, nr = run ? S.nr ?? 1 : 0, om = 27.0 * nr, tom = om * 4.62, adv = state === 'fly' ? dt : 0;
+      R.rotA = (R.rotA + om * adv) % (Math.PI * 2); R.trA = (R.trA + tom * adv) % (Math.PI * 2);
+      R.mrot.rotation.y = R.rotA; R.trot.rotation.x = -R.trA;
+      const fast = om > 7, tfast = tom > 7, col = clamp(S.col ?? 0.4, 0, 1), cone = fast ? clamp(0.035 + 0.035 * (S.tw ?? 1), 0, 0.12) : 0;
+      for (const b of R.blades) { b.b.visible = !fast; b.cone.rotation.z = cone; b.pitch.rotation.x = run ? -0.02 + col * 0.3 : 0.0; }
+      for (const m of R.tblades) m.visible = !tfast;
+      // the eye's exposure: about a thirtieth of a second, or the frame if longer. The blades' paint and metal reflect 9 % of the light
+      const ex = Math.max(dt, 1 / 30), ky = keyDir.y, u0 = R.mDisc.material.uniforms, u1 = R.tDisc.material.uniforms;
+      u0.uT.value.copy(hemi.color).multiplyScalar(hemi.intensity).add(_l.copy(sun.color).multiplyScalar(sun.intensity * Math.max(ky, 0))).multiplyScalar(0.09);
+      u0.uB.value.copy(hemi.groundColor).multiplyScalar(hemi.intensity).add(_l.copy(sun.color).multiplyScalar(sun.intensity * Math.max(-ky, 0))).multiplyScalar(0.09);
+      u0.uRs.value.copy(hemi.color).multiplyScalar(hemi.intensity * 0.9); u0.uRg.value.copy(hemi.groundColor).multiplyScalar(hemi.intensity * 0.9);
+      // the tail rotor turns on its side: both its faces get the mean of the two, and its small blades less of the sheen
+      u1.uT.value.copy(u0.uT.value).add(u0.uB.value).multiplyScalar(0.5); u1.uB.value.copy(u1.uT.value);
+      u1.uRs.value.copy(u0.uRs.value).add(u0.uRg.value).multiplyScalar(0.3); u1.uRg.value.copy(u1.uRs.value);
+      for (const [d, a, w, on] of [[R.mDisc, R.rotA, om, fast], [R.tDisc, R.trA, tom, tfast]]) {
+        d.visible = on; const u = d.material.uniforms; u.uRot.value = a; u.uSm.value = Math.min(w * ex, 6.3); u.uA.value = on ? 1 : 0;
+      }
+      R.mDisc.material.uniforms.uCone.value = Math.tan(cone);
+      // stabilator: trailing edge down in the hover, faired at cruise
+      const ias = state === 'fly' ? S.ias : 0; R.stab.rotation.x = 0.68 * (1 - sstep(12, 40, ias)) - 0.03;
+      // controls in the cockpit
+      for (const c2 of R.cyc) { c2.rotation.x = -clamp(inp.pitch, -1, 1) * 0.16; c2.rotation.z = -clamp(inp.roll, -1, 1) * 0.16; }
+      for (const c2 of R.col) c2.rotation.x = 0.05 + col * 0.32;
+      swash.rotation.x = -clamp(inp.pitch, -1, 1) * 0.06; swash.rotation.z = -clamp(inp.roll, -1, 1) * 0.06;
+    };
+    return R;
+  }
   // ---------------------------------------------------------------- aircraft data and flight model
   const G = 9.81, STEP = 1 / 120;
   const PTW = ['Krilo je zadelo tla.', 'Krilo je zadelo tla.', 'Nos letala je zadel tla.', 'Rep je zadel oviro.', 'Motor je zadel tla.', 'Motor je zadel tla.', 'Rep je zadel oviro.'];
@@ -4999,12 +5477,33 @@ void main() {
       pts: [[-4.12, -0.31, -3.0], [4.12, -0.31, -3.0], [0, -0.07, 7.0], [0, -0.24, -6.3], [0, 2.8, -4.6], [-2.65, 0.19, 0.7], [2.65, 0.19, 0.7]],
       ptw: ['Krilo je zadelo tla.', 'Krilo je zadelo tla.', 'Nos letala je zadel tla.', 'Šoba motorja je udarila ob tla. Pri vzletu in pristanku ne dvigni nosu previsoko.', 'Smerni rep je zadel oviro.', 'Kanard je zadel tla.', 'Kanard je zadel tla.'],
       asi: 800, arcs: [], g6: { lab: 'NH %', max: 110, arcs: [], v: 'n1' } },
+    // Sikorsky UH-60M Black Hawk: 7.7 t (two pilots, half fuel), two GE T700-701D of 1,490 kW each, a transmission good for 2,536 kW.
+    // A helicopter flies by its own model (heliStep): R the rotor's radius, A its disc, om its speed (rad/s), sol the solidity, a the
+    // blades' lift slope, th0..th1 the collective's range of pitch at three quarters of the radius, twist the blades' twist, cd0r
+    // their profile drag, kap the induced power factor; phs and mhs the power lost fast as the advancing tip nears the speed of sound
+    // (past Mach mhs); ff, fs, fv the fuselage's drag areas ahead, from the side and from above; shaft the mast's forward tilt; pxm
+    // the transmission's limit, peng both engines at sea level (W); ir the rotor's inertia; ltr the tail rotor's arm; hub the hub
+    // above the origin; vh the top speed the assist flies at; gp the attitude on the wheels; lz, ly the landing light under the nose.
+    // The wing fields only keep shared aeroplane code from tripping over a missing number
+    { id: 'uh60', name: 'Sikorsky UH-60M Black Hawk', note: 'Vojaški helikopter hrvaške vojske z baze Lučko. Lebdi, vzleti in pristane kjerkoli, tudi na heliportu ob Kredarici.', stat: 'do 300 km/h', build: () => buildBlackHawk(), heli: true,
+      m: 7700, S: 30, span: 16.36, cl0: 0, cla: 4, clmax: 1.2, cd0: 0.02, k: 0.05, tst: 0, pw: 0, gear: 1.6,
+      flaps: [0, 0], fcl: [0, 0], fcm: [0, 0], fcd: [0, 0],
+      roll: 1, pitch: 1, yaw: 1, bank: 0.6, vsUp: 10, vsDn: 10, vne: 99, cam: 24, eye: [0.53, 0.25, -2.3], cpitch: -0.2, snd: 'heli', resp: [8, 6, 8],
+      R: 8.18, A: 210.2, om: 27.0, sol: 0.0826, a: 5.7, th0: 0, th1: 0.3, twist: -0.31, cd0r: 0.0105, kap: 1.15, phs: 1.2e7, mhs: 0.714,
+      ff: 3.6, fs: 18, fv: 22, shaft: 0.0524, pxm: 2.536e6, peng: 2.974e6, ir: 10600, ltr: 9.92, hub: 2.0, vh: 82, tdVs: 3.6, tdOk: 2.0, tdBank: 0.17,
+      gp: 0, apIas: 62, apVs: 6, lz: 4.3, ly: -0.93,
+      pts: [[-8.18, 2.1, 0], [8.18, 2.1, 0], [0, -0.48, 4.75], [0, -0.15, -8.7], [0, 1.75, 8.18], [0, 2.4, -8.18], [1.03, 0.38, -9.92]],
+      ptw: ['Glavni rotor je zadel tla.', 'Glavni rotor je zadel tla.', 'Nos helikopterja je zadel tla.', 'Rep je zadel tla.', 'Glavni rotor je zadel tla.', 'Glavni rotor je zadel tla.', 'Repni rotor je zadel tla.'],
+      whl: [[-1.35, -1.6, 1.55], [1.35, -1.6, 1.55], [0, -1.6, -7.37]],
+      asi: 200, arcs: [], g6: { lab: 'NR %', max: 120, arcs: [], v: 'nr' } },
   ];
   for (const p of PLANES) {
     p.vs = Math.sqrt((2 * p.m * G) / (1.225 * p.S * p.clmax)); p.qref = 0.5 * 1.225 * (1.2 * p.vs) ** 2; p.vr = Math.round((p.vs * 1.1 * 3.6) / 5) * 5;
     p.vapp = p.appFlap != null ? 1.27 * Math.sqrt((2 * p.m * G) / (1.225 * p.S * (p.clmax + p.fcm[p.appFlap]))) : 1.4 * Math.sqrt((2 * p.m * G) / (1.225 * p.S * (p.clmax + p.fcm[1])));
     if (p.toFlap != null) p.vr = Math.round((1.08 * Math.sqrt((2 * p.m * G) / (1.225 * p.S * (p.clmax + p.fcm[p.toFlap]))) * 3.6) / 5) * 5;
   }
+  // a helicopter has no stall speed: vs is where the rotor leaves its own wake behind (translational lift), vapp the approach speed
+  for (const p of PLANES) if (p.heli) { p.vs = 18; p.vapp = 36; p.vr = 0; p.qref = 0.5 * 1.225 * 40 ** 2; }
   // handling by hand and on the ground: pdrag, drag of a propeller that is not pulling (idle or windmilling, × wing area);
   // dih, roll away from a sideslip; adv, adverse yaw of the ailerons; pyaw, the propeller's pull to the left in the air
   // (slipstream, P-factor); pgy, the same on the ground; wv, the fin turning the nose into a crosswind on the ground;
@@ -5019,6 +5518,7 @@ void main() {
     a320: { pdrag: 0, dih: 0, adv: 0, pyaw: 0, pgy: 0, wv: 0, spinR: 0, spinP: 0, rot0: 0.25, rot1: 0.6, rotR: 0.055 },
     ef: { pdrag: 0, dih: 0, adv: 0, pyaw: 0, pgy: 0, wv: 0, spinR: 0, spinP: 0, rot0: 0.3, rot1: 0.7, rotR: 0.12 },
     gr: { pdrag: 0, dih: 0, adv: 0, pyaw: 0, pgy: 0, wv: 0, spinR: 0, spinP: 0, rot0: 0.3, rot1: 0.7, rotR: 0.13 },
+    uh60: { pdrag: 0, dih: 0, adv: 0, pyaw: 0, pgy: 0, wv: 0, spinR: 0, spinP: 0, rot0: 0.3, rot1: 0.7, rotR: 0.1 },
   };
   for (const p of PLANES) Object.assign(p, MECH[p.id]);
   let AC = PLANES[0], rig = null;
@@ -5038,6 +5538,7 @@ void main() {
   const stallW = () => (AC.fighter ? S.ias < AC.vs * 0.92 : S.stall < 0.05);
   function basis() { _f.set(0, 0, -1).applyQuaternion(S.q); _u.set(0, 1, 0).applyQuaternion(S.q); _r.set(1, 0, 0).applyQuaternion(S.q); }
   function engineRpm(V) {
+    if (AC.heli) { S.rpm = S.crashed ? 0 : (S.nr ?? 1) * 100; S.prpm = 0; return; }
     if (S.crashed) { S.rpm = S.prpm = 0; return; }
     if (S.engOut) { S.rpm = S.prpm = clamp(V * 9, 0, 900); return; }
     switch (AC.snd) {
@@ -5213,7 +5714,280 @@ void main() {
     turb.roll = ((s(8, 0.47) + 0.6 * s(9, 1.37)) / 1.6) * I;
   }
   const _va = V3();
+  // ---------------------------------------------------------------- the helicopter's flight model
+  // The UH-60M's main rotor by blade element theory with a uniform inflow: the collective sets the blades' pitch at three quarters of
+  // their radius (th0 to th1), and the thrust follows from that pitch and the air's speed through the disc: the helicopter's own climb
+  // or descent along the shaft (in forward flight the disc's forward tilt adds to it) plus the induced velocity. That comes from
+  // momentum theory (Glauert's formula in forward flight); sinking slowly, where momentum theory has no answer (the vortex ring state),
+  // from an empirical fit to measurements; near the ground it is less (ground effect). The rotor takes that thrust times that inflow as
+  // power, plus its blades' profile drag, which grows with speed and steeply past about 120 knots (the advancing tip nears the speed of
+  // sound, the retreating blade stalls); the tail rotor, the transmission and the accessories take more. Two turboshafts governed to
+  // keep the rotor at 100 % give what the air up there allows and the transmission takes; short of that the rotor slows down.
+  // HC: the control laws' state. tp the pitch trim flown by hand, tr0 the bank that balances the tail rotor's push by hand, ph0 the
+  // bank that balances the side forces now, hdg the heading held, vT the speed held, hold the spot held in a hover, alt the height
+  // held with the lever in its middle, ci the collective's integrator, thT and phT the pitch and bank asked for, yr
+  // the turn rate asked for (rad/s, to the right), mode what the lever means ('a' with the assist: the vertical speed; 'm' by hand:
+  // the collective), t a clock for the vortex ring's shaking. HA: the main rotor as heliRotor last found it
+  const HC = { tp: 0, tr0: 0, ph0: 0, hdg: 0, vT: 0, hold: null, alt: null, ci: 0, thT: 0, phT: 0, yr: 0, mode: null, t: 0 },
+    HA = { T: 0, vit: 0, P: 0, Pmr: 0, Q: 0, vrs: 0, ge: 0, dl: 0, n: V3(), vc: 0, u: 0, mu: 0, OR: 1 },
+    _hp = V3();
+  // the induced velocity in units of the hover's (vh) for a climb x and a speed in the disc's plane y, both in vh too: in a climb and
+  // in forward flight Glauert's w·sqrt(y² + (x + w)²) = 1; straight down between hover and twice vh the fit to measured vortex ring
+  // states of Leishman (Principles of Helicopter Aerodynamics, its κ taken out), faster down the windmill state of momentum theory
+  function heliInflow(x, y) {
+    const ax = x >= 0 ? Math.sqrt((x * x) / 4 + 1) - x / 2 : x > -2 ? (1.15 + x * (-1.125 + x * (-1.372 + x * (-1.718 - 0.655 * x)))) / 1.15 : -x / 2 - Math.sqrt((x * x) / 4 - 1);
+    if (y < 1e-3) return ax;
+    let w = Math.max(ax, 0.05);
+    for (let i = 0; i < 8; i++) {
+      const s = Math.sqrt(y * y + (x + w) ** 2), d = s + (w * (x + w)) / s;
+      if (d < 1e-4) break;
+      w = clamp(w - (w * s - 1) / d, 0.005, 3);
+    }
+    return x >= 0 ? w : ax + (w - ax) * sstep(0.3, 1.3, y);
+  }
+  // The main rotor now: its thrust T (N) along the shaft n, the induced velocity vit it is heading for, the power P the whole drive
+  // takes (W; Pmr the main rotor's own, below zero when the air drives it), the main rotor's torque Q, the vortex ring state vrs (0..1),
+  // the ground effect ge and the wake's download dl on the fuselage (shares of the thrust). nr the rotor's speed (1 = 100 %), col the
+  // collective (0..1), vi the induced velocity now, z the hub's height over the ground
+  function heliRotor(nr, col, vi, z) {
+    const a = HA, sh = AC.shaft, n = a.n.copy(_u).multiplyScalar(Math.cos(sh)).addScaledVector(_f, Math.sin(sh));
+    const rho = 1.225 * S.sig, A = AC.A, OR = AC.om * AC.R * Math.max(nr, 0.05);
+    const vc = _va.dot(n), u = Math.sqrt(Math.max(_va.lengthSq() - vc * vc, 0)), mu = u / OR, sa = AC.sol * AC.a;
+    const th = AC.th0 + clamp(col, 0, 1) * (AC.th1 - AC.th0), lam = (vc + AC.kap * vi) / OR;
+    let ct = (sa / 2) * (th * (1 / 3 + (mu * mu) / 2) - (AC.twist * mu * mu) / 8 - lam / 2);
+    // the blades stall: the thrust coefficient grows no further than about 0.135 of the solidity, less at speed
+    const cm = AC.sol * 0.135 * (1 - 0.6 * mu * mu), c0 = 0.8 * cm;
+    if (ct > c0) ct = c0 + 0.2 * cm * Math.tanh((ct - c0) / (0.2 * cm));
+    ct = Math.max(ct, -0.35 * cm);
+    const T = ct * rho * A * OR * OR, vh = Math.sqrt(Math.abs(T) / (2 * rho * A)) + 0.05, sg = T < 0 ? -1 : 1, x = (sg * vc) / vh, y = u / vh;
+    // ground effect (Cheeseman and Bennett): within about a diameter of the ground the wake slows down, less at speed as it trails behind
+    const ge = Math.min((AC.R / (4 * Math.max(z, 1))) ** 2, 0.3) / (1 + y * y);
+    a.vit = sg * vh * heliInflow(x, y) * (1 - ge);
+    // the vortex ring: sinking at a quarter to one and a half times vh with little speed, the rotor settles into its own wake
+    a.vrs = sstep(0.2, 0.45, -x) * (1 - sstep(1.2, 1.7, -x)) * (1 - sstep(0.35, 0.9, y));
+    const P0 = ((AC.sol * AC.cd0r) / 8) * rho * A * OR ** 3 * (1 + 4.65 * mu * mu);
+    const Ma = (OR + u) / sosAt(S.pos.y), Phs = AC.phs * (rho / 1.225) * nr ** 3 * Math.max(0, Ma - AC.mhs) ** 2;
+    const Pmr = T * (vc + AC.kap * vi) + P0 + Phs, Ptr = Math.max(Pmr, 0) * (0.1 - 0.05 * sstep(10, 45, u)) + 0.006 * AC.pxm * nr ** 3;
+    a.T = T; a.vc = vc; a.u = u; a.mu = mu; a.OR = OR; a.ge = ge; a.Pmr = Pmr;
+    a.P = Pmr + Ptr + 0.03 * Math.max(Pmr + Ptr, 0) + 0.035 * AC.pxm * nr;
+    a.Q = Math.max(Pmr, 0) / (AC.om * Math.max(nr, 0.05));
+    a.dl = 0.04 * (1 - sstep(6, 22, u));
+    return a;
+  }
+  // the forces on the helicopter but the wheels': weight, the main rotor's thrust less its wake's download on the fuselage, the tail
+  // rotor's push (to the right, against the main rotor's torque, and a little up: it is canted 20°; part of the push against the torque
+  // comes from the fin and the fuselage in the wake), the fuselage's drag in its own axes (small ahead, large from the side and above)
+  function heliForces() {
+    const a = HA;
+    _F.set(0, -AC.m * G, 0).addScaledVector(a.n, a.T * (1 - a.dl));
+    const ft = (0.7 * a.Q) / AC.ltr;
+    _F.addScaledVector(_r, ft).addScaledVector(_u, 0.36 * ft);
+    _qi.copy(S.q).invert(); _vb.copy(_va).applyQuaternion(_qi);
+    const k = -0.5 * 1.225 * S.sig * _va.length();
+    _F.add(_t.set(_vb.x * AC.fs * k, _vb.y * AC.fv * k, _vb.z * AC.ff * k).applyQuaternion(S.q));
+  }
+  // the lever with the assist: in its middle (0.46 to 0.54) hold the height, above it climb at up to vsUp, below sink at up to vsDn
+  const heliVz = (l) => (l > 0.54 ? ((l - 0.54) / 0.46) * AC.vsUp : l < 0.46 ? -((0.46 - l) / 0.46) * AC.vsDn : 0);
+  const heliLever = (vz) => (vz > 0.05 ? 0.54 + (Math.min(vz, AC.vsUp) / AC.vsUp) * 0.46 : vz < -0.05 ? 0.46 - (Math.min(-vz, AC.vsDn) / AC.vsDn) * 0.46 : 0.5);
+  // The control laws. With the assist (and the autopilot) the stick sets the speed: fore and aft it speeds up or slows down, let go
+  // the speed stays; slow, it moves sideways, and let go in a hover the helicopter holds its spot; above about 15 m/s it banks into a
+  // coordinated turn. The lever sets the vertical speed (its middle holds the height) and the collective follows on its own, never so
+  // high that the rotor droops or so low that it overspeeds, never into the vortex ring, ever more gently near the ground. By hand the
+  // stick sets the attitude about a trim that follows where it is held (a force trim) and the lever is the collective. Both ways the
+  // pedals turn the nose, which holds its heading when they are let go and follows the turn at speed
+  function heliCtl(dt) {
+    const auto = settings.assist || ap.on, m = AC.m, a = HA, V = S.vel;
+    const hdg = Math.atan2(_f.x, -_f.z), th = Math.asin(clamp(_f.y, -1, 1)), bank = Math.atan2(-_r.y, _u.y);
+    const fx = Math.sin(hdg), fz = -Math.cos(hdg), rx = -fz, rz = fx;   // forward and right, level
+    const vf = V.x * fx + V.z * fz, vr = V.x * rx + V.z * rz, af = _va.x * fx + _va.z * fz, tw = sstep(10, 20, af);
+    const lm = settings.assist ? 'a' : 'm';
+    if (HC.mode !== lm) { if (HC.mode) { S.thr = lm === 'm' ? S.col : S.ground ? 0 : 0.5; setThrUI(); } HC.mode = lm; HC.tp = clamp(th, -0.2, 0.15); }
+    // the nose: the pedals turn it, let go it holds its heading (the autopilot's in a hover); at speed it follows the bank's turn and
+    // the air's direction, so the slip ball stays in the middle
+    const ped = !ap.on && Math.abs(inp.yaw) > 0.04;
+    if (ap.on && ap.psiD != null) HC.hdg = ap.psiD;
+    let yr = ped ? inp.yaw * 0.6 : clamp(wrapPi(HC.hdg - hdg) * 2, -0.4, 0.4);
+    if (ped || (S.ground && S.lw > 0.6)) HC.hdg = hdg;
+    if (tw > 0) {
+      const ct = (G * Math.tan(clamp(bank - HC.ph0, -1.2, 1.2))) / Math.max(af, 10) + 1.5 * wrapPi(Math.atan2(_va.x, -_va.z) - hdg);
+      yr = yr * (1 - tw) + (ct + (ped ? inp.yaw * 0.2 : 0)) * tw;
+      if (tw > 0.5 && !ap.on) HC.hdg = hdg;
+    }
+    let thT, phT;
+    if (auto) {
+      let vfT, vrT = 0;
+      if (ap.on) { vfT = ap.vD ?? vf; HC.vT = vf; HC.hold = null; if (settings.assist && S.thr !== 0.5) { S.thr = 0.5; setThrUI(); } }
+      else {
+        if (Math.abs(inp.pitch) > 0.05) { HC.vT = clamp(HC.vT - inp.pitch * 3 * dt, Math.max(-10, vf - 12), Math.min(AC.vh, vf + 12)); HC.hold = null; }
+        else if (Math.abs(HC.vT) < 1.5 && Math.abs(inp.roll) < 0.05 && Math.hypot(V.x, V.z) < 2 && !S.ground) { HC.vT = 0; HC.hold ??= S.pos.clone(); }
+        if (Math.abs(inp.roll) > 0.05 || S.ground) HC.hold = null;
+        // the engines at their limit: the speed held creeps down to what they can hold
+        if (S.trq > 0.99 && HC.vT > vf) HC.vT = Math.max(vf, HC.vT - 2 * dt);
+        vfT = HC.vT; vrT = inp.roll * 8 * (1 - tw);
+        if (HC.hold) { const dx = HC.hold.x - S.pos.x, dz = HC.hold.z - S.pos.z; vfT += clamp((dx * fx + dz * fz) * 0.3, -2, 2); vrT += clamp((dx * rx + dz * rz) * 0.3, -2, 2); }
+      }
+      // the vertical speed: the autopilot's, or the lever's; let go in its middle, the height where the climb or descent stopped
+      let vzT = ap.on ? ap.vs : heliVz(S.thr);
+      if (ap.on || vzT !== 0 || S.ground) HC.alt = null;
+      else { if (HC.alt == null && Math.abs(V.y) < 0.6) HC.alt = S.pos.y; if (HC.alt != null) vzT = clamp((HC.alt - S.pos.y) * 0.6, -1.5, 1.5); }
+      vzT = Math.max(vzT, -(2.5 + 6 * clamp((Math.hypot(_va.x, _va.z) - 5) / 13, 0, 1)));
+      if (!S.ground && S.agl < 12) vzT = Math.max(vzT, -(0.25 + 0.4 * S.agl));
+      // the accelerations to get there, and the thrust that gives them: those, less what the other forces already give
+      const k = 0.55 + 0.35 * (1 - tw), ax = clamp(k * (vfT - vf), -3, 3), ay = clamp(k * (vrT - vr), -3, 3) * (1 - tw), az = clamp((S.agl < 6 ? 1.6 : 1) * (vzT - V.y), -2, 2.5);
+      _hp.set(m * (ax * fx + ay * rx), m * az, m * (ax * fz + ay * rz)).sub(_F).addScaledVector(a.n, a.T * (1 - a.dl));
+      thT = AC.shaft - Math.atan2(_hp.x * fx + _hp.z * fz, _hp.y);
+      // the bank: what the sideways speed asks for, at speed (where that is none) the bank that balances the tail rotor's push plus
+      // the bank of the turn the stick or the autopilot asks for
+      phT = HC.ph0 = Math.atan2(_hp.x * rx + _hp.z * rz, _hp.y);
+      if (tw > 0) phT += (ap.on ? clamp(wrapPi((ap.psiD ?? hdg) - Math.atan2(V.x, -V.z)) * 2.2, -0.44, 0.44) : inp.roll * AC.bank) * tw;
+      thT = clamp(thT, -0.3, S.agl < 8 ? 0.12 : 0.26); phT = clamp(phT, -0.62, 0.62);
+      // the collective for that thrust: the blade element formula turned round, with an integrator on the vertical speed
+      const Treq = _hp.y / Math.max(a.n.y, 0.5) / (1 - a.dl), ctq = Treq / (1.225 * S.sig * AC.A * a.OR * a.OR), mu = a.mu, lam = (a.vc + AC.kap * S.vi) / a.OR;
+      const thq = ((2 * ctq) / (AC.sol * AC.a) + (AC.twist * mu * mu) / 8 + lam / 2) / (1 / 3 + (mu * mu) / 2);
+      // the integrator trims out what the formula misses (the fuselage's download, a wrong inflow); it only works near the speed
+      // asked for, so that it doesn't wind up in a climb or descent and overshoot the height
+      const ev = vzT - V.y;
+      HC.ci = S.ground ? 0 : clamp(HC.ci + (Math.abs(ev) < 1.2 ? ev * dt * 0.006 : 0), -0.08, 0.08);
+      let cc = (thq - AC.th0) / (AC.th1 - AC.th0) + HC.ci;
+      if (S.ground && vzT < 0.3) cc = 0;   // on the wheels and not climbing: flat pitch
+      // the rotor's speed: the collective comes down below 98.5 %, up above 103 %
+      if (S.nr < 0.985) cc = Math.min(cc, S.col - dt * (0.04 + 4 * (0.985 - S.nr)));
+      if (S.nr > 1.03) cc = Math.max(cc, S.col + dt * 4 * (S.nr - 1.03));
+      S.col = clamp(S.col + clamp(cc - S.col, -0.6 * dt, 0.6 * dt), 0, 1);
+      if (ap.on && !settings.assist && Math.abs(S.col - S.thr) > 0.01) { S.thr = S.col; setThrUI(); }
+    } else {
+      if (Math.abs(inp.pitch) > 0.12 && !S.ground) HC.tp += (th - HC.tp) * Math.min(1, dt / 4);
+      HC.tp = clamp(HC.tp, -0.2, 0.15);
+      HC.tr0 += (-Math.atan2((0.7 * a.Q) / AC.ltr, Math.max(a.T, 1000)) - HC.tr0) * Math.min(1, dt);
+      thT = HC.tp + inp.pitch * 0.35; phT = HC.tr0 + inp.roll * 0.7; HC.ph0 = HC.tr0;
+      S.col = clamp(S.thr, 0, 1); HC.vT = vf; HC.hold = null; HC.ci = 0;
+    }
+    HC.thT = thT; HC.phT = phT; HC.yr = yr;
+  }
+  // the attitude: the pitch, bank and turn rate asked for as rates about the helicopter's own axes (exact for the YXZ angles), which
+  // it reaches with the lag of its response; gusts roll it, the vortex ring shakes it
+  function heliAtt(dt) {
+    const th = Math.asin(clamp(_f.y, -1, 1)), bank = Math.atan2(-_r.y, _u.y), yr = HC.yr;
+    const thd = clamp((HC.thT - th) * 2.4, -0.6, 0.6), bd = clamp((HC.phT - bank) * 2.8, -1.1, 1.1);
+    const sb = Math.sin(bank), cb = Math.cos(bank), ct = Math.cos(th), st = Math.sin(th), v = S.vrs, t = HC.t;
+    const tx = cb * thd + sb * ct * yr + turb.roll * 0.05 + v * 0.22 * Math.sin(t * 5.3) * Math.sin(t * 1.9 + 1);
+    const ty = sb * thd - cb * ct * yr, tz = -bd + st * yr + turb.roll * 0.12 + v * 0.3 * Math.sin(t * 4.1 + 2) * Math.sin(t * 1.3);
+    const w = S.w, rs = AC.resp;
+    w.x += (tx - w.x) * (1 - Math.exp(-dt * rs[0])); w.y += (ty - w.y) * (1 - Math.exp(-dt * rs[1])); w.z += (tz - w.z) * (1 - Math.exp(-dt * rs[2]));
+    const ang = w.length() * dt;
+    if (ang > 1e-9) { _ax.copy(w).normalize(); _dq.setFromAxisAngle(_ax, ang); S.q.multiply(_dq).normalize(); }
+  }
+  // on the wheels: the helicopter stands level; the stick tilts the disc (as if asking for the attitude it would fly at, up to 7°), the
+  // pedals turn it once the rotor carries most of its weight, the wheels brake it to a stop (hard with the collective down or the brake
+  // held), and it lifts off when the rotor carries more than all of it
+  function heliGround(dt) {
+    const m = AC.m, a = HA, T = a.T * (1 - a.dl);
+    _e.setFromQuaternion(S.q, 'YXZ');
+    const yaw = _e.y, fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
+    const tf = Math.sin(clamp(AC.shaft - HC.thT, -0.12, 0.12)), tr = Math.sin(clamp(HC.phT, -0.12, 0.12)), up = _F.y;
+    const Fx = _F.x - a.n.x * T + T * (tf * fx + tr * rx), Fz = _F.z - a.n.z * T + T * (tf * fz + tr * rz);
+    S.lw = clamp(-up / (m * G), 0, 1);
+    S.q.setFromEuler(_e.set(AC.gp || 0, yaw - HC.yr * (1 - sstep(0.45, 0.8, S.lw)) * dt, 0, 'YXZ')); S.w.set(0, 0, 0);
+    let vx = S.vel.x + (Fx / m) * dt, vz = S.vel.z + (Fz / m) * dt;
+    const sp = Math.hypot(vx, vz), dec = (S.col < 0.2 || inp.brake ? 0.45 : 0.06) * G * S.lw;
+    if (sp > 0) { const k = Math.max(0, sp - dec * dt) / sp; vx *= k; vz *= k; }
+    S.vel.x = vx; S.vel.z = vz; S.pos.x += vx * dt; S.pos.z += vz * dt;
+    const sf = surface(S.pos.x, S.pos.z);
+    S.surf = sf; S.rwy = runwayAt(S.pos.x, S.pos.z); S.agl = 0;
+    S.vel.y = Math.max(0, S.vel.y + (up / m) * dt);
+    if (S.vel.y > 0.3) { ldLift(); S.ground = false; return; }
+    S.pos.y = sf.h + AC.gear;
+    if (sf.water) crash('Helikopter je zapeljal v vodo.');
+  }
+  // the wheels touch: too fast down, banked, nose down or high, sliding, on a steep slope or in water is a crash; else it stands
+  function heliTouch(sf) {
+    const vs = S.vel.y, bank = Math.atan2(-_r.y, _u.y), pitch = Math.asin(clamp(_f.y, -1, 1)), hs = Math.hypot(S.vel.x, S.vel.z);
+    const rw = runwayAt(S.pos.x, S.pos.z), pd = padAt(S.pos.x, S.pos.z);
+    let why = null;
+    if (sf.water) why = 'Helikopter je pristal v vodi in se potopil.';
+    else if (vs < -AC.tdVs) why = `Pretrd pristanek (${fmt(-vs, 1)} m/s). Podvozje se je zlomilo.`;
+    else if (Math.abs(bank) > AC.tdBank) why = 'Helikopter se je ob dotiku prevrnil na bok. Pristajaj vodoravno.';
+    else if (pitch < -0.12) why = 'Helikopter je udaril z nosom ob tla.';
+    else if (pitch > 0.2) why = 'Rep je udaril ob tla. Pri pristajanju ne dvigni nosu previsoko.';
+    else if (hs > (rw ? 30 : 12)) why = 'Prehitro ob tleh. Pred dotikom upočasni skoraj do lebdenja.';
+    else if (!rw && !pd && slopeAt(S.pos.x, S.pos.z) > 0.27) why = 'Teren je prestrm za pristanek, helikopter se je prevrnil.';
+    if (why) return crash(why);
+    S.ground = true; S.td = true; S.landed = false; S.rwy = rw;
+    S.pos.y = sf.h + AC.gear; S.vel.y = 0; S.w.set(0, 0, 0);
+    toast(`Dotik tal: ${-vs < 0.8 ? 'mehak' : -vs < AC.tdOk ? 'dober' : 'trd'} pristanek (${fmt(vs, 1)} m/s)`);
+    sfx.thump(-vs);
+    ldTouch(pd || rw, vs);
+  }
+  // one step of the helicopter: the rotor and its inflow, the engines and the rotor's speed, the forces, the control laws, then on
+  // the wheels or in the air
+  function heliStep(dt) {
+    basis();
+    updateGust(dt);
+    _va.copy(S.vel).sub(turb.gust).sub(turb.wind);
+    const V = _va.length(), alt = Math.max(S.pos.y, 0), sig = sigAt(alt);
+    S.sig = sig; S.mach = V / sosAt(alt); S.ias = V * Math.sqrt(sig); S.alpha = 0; S.stall = 1; S.T = 0; HC.t += dt;
+    heliRotor(S.nr, S.col, S.vi, (S.ground ? 0 : Math.max(S.agl, 0)) + AC.gear + AC.hub);
+    // the inflow settles in about a tenth of a second (Pitt and Peters); in the vortex ring the thrust surges and sags
+    S.vi += (HA.vit - S.vi) * (1 - Math.exp(-dt / 0.1));
+    S.vrs += (HA.vrs - S.vrs) * Math.min(1, dt * 2);
+    if (S.vrs > 0.02) HA.T *= 1 - 0.1 * S.vrs * (1 + Math.sin(HC.t * 2.3) * Math.sin(HC.t * 0.9));
+    // the engines, governed to the rotor's 100 %, up to what the air gives and, with the assist or the autopilot, the transmission's
+    // limit (by hand to 120 %); the rotor speeds up or slows down by what they give less what it takes
+    const on = !S.crashed && !S.engOut, pav = on ? (AC.peng * dltAt(alt)) / Math.sqrt(thAt(alt)) : 0;
+    const lim = Math.min(pav, (settings.assist || ap.on ? 1 : 1.2) * AC.pxm * S.nr);
+    S.pe += (clamp(HA.P + 8 * AC.pxm * (1 - S.nr), 0, lim) - S.pe) * (1 - Math.exp(-dt / 0.45));
+    S.nr = clamp(S.nr + ((S.pe - HA.P) / (AC.ir * AC.om * AC.om * Math.max(S.nr, 0.1))) * dt, 0, 1.3);
+    S.trq = S.pe / (AC.pxm * Math.max(S.nr, 0.3)); S.n1 = on ? 0.62 + 0.4 * clamp(S.pe / AC.peng, 0, 1) : Math.max(0, S.n1 - dt * 0.1);
+    heliForces();
+    heliCtl(dt);
+    S.tw = HA.T / (AC.m * G);
+    { const nz = (_F.dot(_u) + AC.m * G * _u.y) / (AC.m * G); S.nz += (nz - S.nz) * Math.min(1, dt * 20); }
+    // the slip ball: the sideways push the crew feels (the tail rotor's, the fuselage's side force), not the sideslip itself
+    S.ball += (clamp((-(_F.dot(_r) + AC.m * G * _r.y) / (AC.m * G)) * 4, -1, 1) - S.ball) * Math.min(1, dt * 6);
+    if (S.ground) heliGround(dt);
+    else {
+      S.lw = 0;
+      S.vel.addScaledVector(_F, dt / AC.m);
+      S.pos.addScaledVector(S.vel, dt);
+      heliAtt(dt);
+      contact();
+    }
+    obstacleCheck(dt);
+    engineRpm(V);
+    if (S.ground && S.td && !S.landed && S.vel.length() < 1.2 && S.lw > 0.85) landedOk();
+  }
+  // steady flight at the velocity a start gave: the attitude (its heading kept), the collective, the inflow and the engines' power
+  function heliTrim() {
+    basis(); _va.copy(S.vel).sub(turb.gust).sub(turb.wind);
+    S.sig = sigAt(Math.max(S.pos.y, 0));
+    const hdg = Math.atan2(_f.x, -_f.z), fx = Math.sin(hdg), fz = -Math.cos(hdg), rx = -fz, rz = fx;
+    let th = 0, ph = 0;
+    for (let k = 0; k < 40; k++) {
+      S.q.setFromEuler(_e.set(th, -hdg, -ph, 'YXZ')); basis();
+      heliRotor(1, S.col, S.vi, 1e4); S.vi = HA.vit;
+      heliForces();
+      _hp.copy(HA.n).multiplyScalar(HA.T * (1 - HA.dl)).sub(_F);
+      th = clamp(AC.shaft - Math.atan2(_hp.x * fx + _hp.z * fz, _hp.y), -0.35, 0.35); ph = clamp(Math.atan2(_hp.x * rx + _hp.z * rz, _hp.y), -0.3, 0.3);
+      const ctq = _hp.length() / (1 - HA.dl) / (1.225 * S.sig * AC.A * HA.OR * HA.OR), mu = HA.mu, lam = (HA.vc + AC.kap * S.vi) / HA.OR;
+      const thq = ((2 * ctq) / (AC.sol * AC.a) + (AC.twist * mu * mu) / 8 + lam / 2) / (1 / 3 + (mu * mu) / 2);
+      S.col = clamp((thq - AC.th0) / (AC.th1 - AC.th0), 0, 1);
+    }
+    S.q.setFromEuler(_e.set(th, -hdg, -ph, 'YXZ')); basis();
+    heliRotor(1, S.col, S.vi, 1e4);
+    S.pe = HA.P; HC.tp = clamp(th, -0.2, 0.15); HC.tr0 = HC.ph0 = ph; HC.vT = S.vel.x * fx + S.vel.z * fz;
+  }
+  // the helicopter at a new start: rotor at 100 %, on the wheels with the collective down, in the air trimmed for the start's velocity
+  function heliInit() {
+    S.nr = 1; S.vi = 0; S.col = 0; S.vrs = 0; S.lw = S.ground ? 1 : 0; S.ball = 0;
+    Object.assign(HC, { tp: 0, tr0: -0.05, ph0: -0.05, hold: null, alt: null, ci: 0, thT: 0, phT: 0, yr: 0, t: 0, vT: 0 });
+    basis(); HC.hdg = Math.atan2(_f.x, -_f.z);
+    if (S.ground) { _va.set(0, 0, 0); S.sig = sigAt(Math.max(S.pos.y, 0)); heliRotor(1, 0, 0, AC.gear + AC.hub); S.pe = HA.P; S.thr = 0; HC.tp = AC.shaft; }
+    else { heliTrim(); S.thr = settings.assist ? heliLever(S.vel.y) : S.col; }
+    HC.mode = settings.assist ? 'a' : 'm';
+    S.trq = S.pe / AC.pxm; S.tw = HA.T / (AC.m * G); S.n1 = 0.62 + 0.4 * clamp(S.pe / AC.peng, 0, 1);
+  }
   function step(dt) {
+    if (AC.heli) return heliStep(dt);
     basis();
     const fr = AC.flapRate || AC.flaps[AC.flaps.length - 1] / (AC.jet ? 14 : 5);
     S.flap += clamp(S.flapT - S.flap, -fr * dt, fr * dt);
@@ -5434,6 +6208,7 @@ void main() {
     else if (LND && !LND.done && LND.lift && turb.t - LND.lift >= 4) ldLift();   // no bounce after all: a touch-and-go
   }
   function touchdown(sf) {
+    if (AC.heli) return heliTouch(sf);
     const vs = S.vel.y, bank = Math.atan2(-_r.y, _u.y), pitch = Math.asin(clamp(_f.y, -1, 1)), hs = Math.hypot(S.vel.x, S.vel.z), rw = runwayAt(S.pos.x, S.pos.z);
     let why = null;
     if (sf.water) why = 'Pristal si v vodi. To letalo nima plovcev.';
@@ -5453,9 +6228,9 @@ void main() {
   }
   function landedOk() {
     S.landed = true;
-    const rw = runwayAt(S.pos.x, S.pos.z);
+    const rw = (AC.heli && padAt(S.pos.x, S.pos.z)) || runwayAt(S.pos.x, S.pos.z);
     if (ldStop(rw)) return;
-    toast(rw ? `Pristal si na letališču ${rw.name}. Bravo!` : AC.glider ? 'Pristanek na polju je uspel. Jadralci temu rečejo zunanji pristanek.' : 'Zasilni pristanek je uspel. Letalo stoji na polju.', 4500);
+    toast(rw ? `Pristal si ${ldWhere(rw)}. Bravo!` : AC.heli ? 'Pristanek je uspel. Helikopter stoji na tleh.' : AC.glider ? 'Pristanek na polju je uspel. Jadralci temu rečejo zunanji pristanek.' : 'Zasilni pristanek je uspel. Letalo stoji na polju.', 4500);
   }
   let boom = null;
   function crash(why) {
@@ -5512,8 +6287,13 @@ void main() {
   STARTS.push({ key: 'QRA', name: 'Zračna policija', desc: 'Nad Prekmurjem · 6000 m', kind: 'air', x: 98100, z: -69600, alt: 6000, hdg: 245, spd: 240, flaps: 0, thr: null, fighter: true });
   STARTS.push({ key: 'KVAR', name: 'Kvarner', desc: 'V zraku nad Opatijo · 900 m', kind: 'air', x: -44000, z: 92000, alt: 900, hdg: 169, spd: 52, flaps: 0, thr: 0.68, jet: false });
   for (const s of STARTS) if (s.key === 'LJCE:27') s.desc += ' · baza Hudournikov'; else if (s.key === 'LJAJ:26') s.desc += ' · dom Pipistrela'; else if (s.key === 'LOXZ:26L') s.desc += ' · baza Eurofighterjev';
+  // the helicopter only: on its heliports, first in the list
+  {
+    const PD = { 'H:LUCKO': ['Lučko', 'Heliport · baza Black Hawkov'], 'H:BRNIK': ['Heliport Brnik', 'Vojaški del letališča'], 'H:KRED': ['Kredarica', 'Heliport ob Triglavskem domu'] };
+    STARTS.unshift(...PADS.map((p) => ({ key: p.icao, name: PD[p.icao][0], desc: `${PD[p.icao][1]} · ${Math.round(p.h)} m`, kind: 'pad', p, heli: true })));
+  }
   // the airliner needs a long paved runway; the small planes skip the cruise start
-  const startOk = (s) => (s.fighter ? !!AC.fighter : s.jet != null ? s.jet === !!AC.jet : !(AC.jet && s.kind === 'rwy' && s.r.len < 1800));
+  const startOk = (s) => (s.heli ? !!AC.heli : s.fighter ? !!AC.fighter : s.jet != null ? s.jet === !!AC.jet : !(AC.jet && s.kind === 'rwy' && s.r.len < 1800));
   function headingQuat(hdgRad, pitch = 0) { return new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, -hdgRad, 0, 'YXZ')); }
   const trimA = (V, y) => clamp(((AC.m * G) / (0.5 * 1.225 * sigAt(y) * V * V * AC.S) - AC.cl0) / AC.cla, -0.05, 0.3);
   function resetFlight() { S.w.set(0, 0, 0); S.crashed = false; S.td = false; S.cb = 0; S.landed = false; S.flap = S.flapT; rig.root.visible = true; inp.pitch = inp.roll = inp.yaw = 0; S.bat = AC.bat || 0; S.batOut = false; S.stalled = false; S.te = 0; S.eLast = null; S.engOut = false; S.spin = S.spinA = S.spinT = 0; S.ball = 0; S.lw = 1; S.trim = null; S.ab = 0; S.abLit = false; S.nz = 1; S.gl = 0; S.sonic = false; LND = null; if (boom) { scene.remove(boom.g); boom = null; } }
@@ -5530,6 +6310,10 @@ void main() {
       const x = ex + ux * 35, z = ez + uz * 35;
       S.pos.set(x, surface(x, z).h + AC.gear, z); S.vel.set(0, 0, 0); S.q.copy(headingQuat(Math.atan2(ux, -uz)));
       S.thr = 0; S.flapT = S.flap = AC.toFlap != null ? AC.flaps[AC.toFlap] : 0; S.ground = true;
+    } else if (st.kind === 'pad') {
+      const p = st.p;
+      S.pos.set(p.x, p.h + AC.gear, p.z); S.vel.set(0, 0, 0); S.q.copy(headingQuat(THREE.MathUtils.degToRad(p.hdg)));
+      S.thr = 0; S.flapT = S.flap = 0; S.ground = true;
     } else if (st.kind === 'app') {
       const r = st.r, endB = st.id === r.ends[1].id, ex = endB ? r.bx : r.ax, ez = endB ? r.bz : r.az, ux = endB ? -r.ux : r.ux, uz = endB ? -r.uz : r.uz;
       // on the glide path at the approach speed, which is indicated: in the thinner air up there the true airspeed is higher
@@ -5549,6 +6333,7 @@ void main() {
     cam.yaw = 0; cam.pitch = 0.1; cam.cyaw = 0; cam.cpitch = 0; cam.fly = null; cam.dist = AC.cam;
     S.spool = AC.fighter ? Math.min(S.thr / AC.abT, 1) : S.thr; S.ab = AC.fighter && S.thr > AC.abT ? (S.thr - AC.abT) / (1 - AC.abT) : 0; S.abLit = S.ab > 0.04;
     S.n1 = 0.21 + 0.79 * Math.pow(S.spool, 0.62); S.mach = S.vel.length() / sosAt(S.pos.y); S.sonic = S.mach > 1; S.alpha = 0; S.sig = sigAt(S.pos.y); S.ias = S.vel.length() * Math.sqrt(S.sig);
+    if (AC.heli) heliInit();
     engineRpm(S.vel.length());
     setThrUI(); setFlapUI(); setGearUI(); primeTerrain(S.pos); wxAnchor();
     for (let i = 0; i < 8; i++) updateTrees(S.pos, S.ground ? 0 : 500);
@@ -5605,7 +6390,8 @@ void main() {
   }
   function buffet(k) {
     if (state !== 'fly' || S.ground) return;
-    const b = clamp((0.035 - S.stall) / 0.06, 0, 1);
+    const u = AC.heli ? Math.hypot(S.vel.x, S.vel.z) : 0;
+    const b = AC.heli ? clamp((S.vrs || 0) * 0.8 + Math.max(0, 0.9 - (S.nr ?? 1)) * 3 + 0.18 * sstep(5, 8, u) * (1 - sstep(9, 13, u)) + 0.25 * sstep(72, 86, S.ias), 0, 1) : clamp((0.035 - S.stall) / 0.06, 0, 1);
     if (b > 0) camera.position.add(_t.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(b * k));
   }
 
@@ -5710,7 +6496,7 @@ void main() {
   const endThr = (e) => { if (thrDrag && e.pointerId === thrDrag.id) thrDrag = null; };
   thrEl.addEventListener('pointerup', endThr); thrEl.addEventListener('pointercancel', endThr);
   function setThrUI() {
-    const h = thrEl.clientHeight - 36; $('thrHandle').style.bottom = (S.thr * h) + 'px'; $('thrFill').style.height = (S.thr * h + 18) + 'px'; $('thrHandle').textContent = Math.round(S.thr * 100) + '%';
+    const h = thrEl.clientHeight - 36; $('thrHandle').style.bottom = (S.thr * h) + 'px'; $('thrFill').style.height = (S.thr * h + 18) + 'px'; $('thrHandle').textContent = AC.heli && settings.assist ? ((v) => (Math.abs(v) < 0.05 ? '0 m/s' : `${v > 0 ? '+' : '−'}${fmt(Math.abs(v), Math.abs(v) < 1 ? 1 : 0)} m/s`))(heliVz(S.thr)) : Math.round(S.thr * 100) + '%';
     if (AC.abT) $('thrAb').style.height = Math.max(0, thrEl.clientHeight - (AC.abT * h + 18)) + 'px';
     thrEl.classList.toggle('ab', !!AC.abT && S.thr > AC.abT + 0.005);
   }
@@ -5782,7 +6568,14 @@ void main() {
         const ho = ctx.createOscillator(), hg = ctx.createGain(); ho.type = 'square'; ho.frequency.value = 560; hg.gain.value = 0; ho.connect(hg); hg.connect(out); ho.start();
         const rs = ctx.createBufferSource(); rs.buffer = nb; rs.loop = true; rs.playbackRate.value = 0.81; const rf = ctx.createBiquadFilter(); rf.type = 'highpass'; rf.frequency.value = 1400; const rg = ctx.createGain(); rg.gain.value = 0; rs.connect(rf); rf.connect(rg); rg.connect(out); rs.start();
         const vo = ctx.createOscillator(), vg = ctx.createGain(); vo.type = 'sine'; vo.frequency.value = 600; vg.gain.value = 0; vo.connect(vg); vg.connect(out); vo.start();
-        this.eng = { o1, o2, lp, g, wg, hg, rg, vo, vg, bp }; this.nb = nb;
+        // the main rotor: low noise beaten by the passing of its four blades (17.2 Hz at 100 %), each beat a sharp slap
+        const hs = ctx.createBufferSource(); hs.buffer = nb; hs.loop = true; hs.playbackRate.value = 0.63;
+        const hl = ctx.createBiquadFilter(); hl.type = 'lowpass'; hl.frequency.value = 340; hl.Q.value = 0.8;
+        const hm = ctx.createGain(); hm.gain.value = 0.35; const hg2 = ctx.createGain(); hg2.gain.value = 0;
+        const hfo = ctx.createOscillator(); hfo.setPeriodicWave(ctx.createPeriodicWave(new Float32Array([0, 1, 0.85, 0.65, 0.45, 0.3, 0.18, 0.1]), new Float32Array(8))); hfo.frequency.value = 17.2;
+        const hd = ctx.createGain(); hd.gain.value = 0.65; hfo.connect(hd); hd.connect(hm.gain);
+        hs.connect(hl); hl.connect(hm); hm.connect(hg2); hg2.connect(out); hs.start(); hfo.start();
+        this.eng = { o1, o2, lp, g, wg, hg, rg, vo, vg, bp, hl, hg2, hfo }; this.nb = nb;
       } catch (e) { this.ctx = null; }
     },
     update(on) {
@@ -5793,6 +6586,7 @@ void main() {
       else if (snd === 'turbo') { f1 = 1650 + (56 + 48 * S.thr) * 14; f2 = (S.prpm / 60) * 4; lpf = 900 + 2400 * S.thr; g = 0.018 + 0.03 * S.thr; ty = ['sine', 'sawtooth']; roar = 0.05 + 0.1 * S.thr; }
       else if (snd === 'jet') { const n = S.n1; f1 = 600 + 3400 * n * n; f2 = 45 + 120 * n; lpf = 500 + 3200 * n; g = 0.006 + 0.03 * n * n; ty = ['sine', 'sawtooth']; roar = 0.03 + 0.2 * n * n * (view === 1 ? 0.35 : 1); }
       else if (snd === 'fighter') { const n = S.n1, ab = S.ab || 0; f1 = 420 + 2900 * n * n; f2 = 34 + 95 * n; lpf = 380 + 2600 * n + 1400 * ab; g = 0.006 + 0.028 * n * n; ty = ['sine', 'sawtooth']; roar = (0.04 + 0.22 * n * n + 0.36 * ab) * (view === 1 ? 0.4 : 1); }
+      else if (snd === 'heli') { const n = S.n1 || 0; f1 = 1500 + 2600 * n * n; f2 = 79.4 * (S.nr ?? 1); lpf = 4000; g = 0.006 + 0.01 * n; ty = ['sine', 'triangle']; roar = 0.015; }
       else if (snd === 'glider') { f1 = 60; f2 = 30; lpf = 200; g = 0; ty = ['sine', 'sine']; roar = 0.03; }
       else if (snd === 'rotax') { f1 = (S.rpm / 60) * 2; f2 = f1 * 0.5; lpf = 450 + S.rpm * 0.22; g = S.engOut ? 0 : 0.045 + 0.07 * S.thr; }
       else { f1 = (S.rpm / 60) * 2; f2 = f1 * 0.5; lpf = 300 + S.rpm * 0.45; g = S.engOut ? 0 : 0.05 + 0.08 * S.thr; }
@@ -5803,6 +6597,12 @@ void main() {
       e.g.gain.setTargetAtTime(a ? g : 0, t, 0.08);
       e.wg.gain.setTargetAtTime(a ? clamp(S.ias / (AC.vne * 0.95), 0, 1) ** 2 * 0.22 + roar : 0, t, 0.1);
       e.hg.gain.setTargetAtTime(a && !S.ground && stallW() ? 0.035 : 0, t, 0.03);
+      {
+        // the rotor beats louder with more thrust, in the vortex ring and in a fast descent (the blades cut their own vortices)
+        const nr = clamp(S.nr ?? 1, 0, 1.2), tw = clamp(S.tw ?? 1, 0, 1.6), on = a && snd === 'heli';
+        const k = on ? (0.55 + 0.75 * tw + 0.5 * (S.vrs || 0) + 0.4 * sstep(1, 4, -S.vel.y) * sstep(15, 30, S.ias)) * Math.min(nr, 1) * (view === 1 ? 0.6 : 1) : 0;
+        e.hfo.frequency.setTargetAtTime(17.2 * Math.max(nr, 0.05), t, 0.1); e.hl.frequency.setTargetAtTime(260 + 180 * Math.min(tw, 1.3), t, 0.2); e.hg2.gain.setTargetAtTime(k, t, 0.12);
+      }
       {
         let vf = 600, vgn = 0;
         if (a && AC.glider && !S.ground) {
@@ -5860,6 +6660,7 @@ void main() {
     }
     g.strokeStyle = '#fff'; g.lineWidth = 2;
     for (const r of RW) { g.beginPath(); g.moveTo((r.ax - X0) / MC, (r.az - Z0) / MC); g.lineTo((r.bx - X0) / MC, (r.bz - Z0) / MC); g.stroke(); }
+    for (const p of PADS) { const x = (p.x - X0) / MC, y = (p.z - Z0) / MC; g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, 2.4, 0, 7); g.fill(); g.fillStyle = '#c0392b'; g.fillRect(x - 0.9, y - 0.9, 1.8, 1.8); }
   }
   const mm = $('mm'), mmg = mm.getContext('2d');
   function heading() { basis(); return ((Math.atan2(_f.x, -_f.z) * 180) / Math.PI + 360) % 360; }
@@ -5898,6 +6699,11 @@ void main() {
     for (const k of D.peaks) {
       if (k.h < 2400) continue;
       const [x, y] = P(k.x, k.z); bmg.fillStyle = '#fff0c2'; bmg.font = `600 ${11 * dpr}px "Barlow Semi Condensed", sans-serif`; bmg.strokeText('▲ ' + k.name, x, y); bmg.fillText('▲ ' + k.name, x, y);
+    }
+    for (const p of PADS) {
+      const [x, y] = P(p.x, p.z); bmg.fillStyle = '#fff'; bmg.strokeStyle = '#1a1208'; bmg.lineWidth = 1.5 * dpr; bmg.beginPath(); bmg.arc(x, y, 6.5 * dpr, 0, 7); bmg.fill(); bmg.stroke();
+      bmg.fillStyle = '#c0392b'; bmg.font = `700 ${10 * dpr}px "Barlow Semi Condensed", sans-serif`; bmg.textBaseline = 'middle'; bmg.fillText('H', x, y + 0.5 * dpr); bmg.textBaseline = 'alphabetic';
+      if (AC.heli) { bmg.fillStyle = '#fff'; bmg.lineWidth = 4 * dpr; bmg.strokeStyle = 'rgba(10,16,24,.8)'; bmg.font = `600 ${12 * dpr}px "Barlow Semi Condensed", sans-serif`; bmg.strokeText(`Heliport ${p.name}`, x, y - 10 * dpr); bmg.fillText(`Heliport ${p.name}`, x, y - 10 * dpr); }
     }
     shipDraw(bmg, P, dpr);
     trDraw(bmg, P, dpr);
@@ -5983,6 +6789,7 @@ void main() {
     const d2 = (wx, wz) => (mapFit.ox + ((wx - X0) / MC) * mapFit.s - x) ** 2 + (mapFit.oy + ((wz - Z0) / MC) * mapFit.s - y) ** 2;
     let best = null, bd = (22 * mapFit.dpr) ** 2;
     for (const r of RW) { const cx = (r.ax + r.bx) / 2, cz = (r.az + r.bz) / 2, d = d2(cx, cz); if (d < bd) { bd = d; best = { x: cx, z: cz, n: `${r.name} (${r.icao})`, k: 'apt' }; } }
+    if (AC.heli) for (const p of PADS) { const d = d2(p.x, p.z); if (d < bd) { bd = d; best = { x: p.x, z: p.z, n: `Heliport ${p.name}`, k: 'apt' }; } }
     if (!best) { bd = (16 * mapFit.dpr) ** 2; for (const p of D.places) { if (p.t > 3) continue; const d = d2(p.x, p.z); if (d < bd) { bd = d; best = { x: p.x, z: p.z, n: p.name, k: 'twn' }; } } }
     if (!best) { bd = (12 * mapFit.dpr) ** 2; for (const k of D.peaks) { if (k.h < 2400) continue; const d = d2(k.x, k.z); if (d < bd) { bd = d; best = { x: k.x, z: k.z, n: k.name, k: 'pk' }; } } }
     if (!best) best = { x: X0 + ((x - mapFit.ox) / mapFit.s) * MC, z: Z0 + ((y - mapFit.oy) / mapFit.s) * MC, n: `Točka ${plan.pts.length + 1}`, k: 'pt' };
@@ -6138,8 +6945,79 @@ void main() {
   function ticks(cx, cy, r, a0, a1, n, len, w) { pg.strokeStyle = '#e8e8e8'; pg.lineWidth = w; for (let i = 0; i <= n; i++) { const a = a0 + ((a1 - a0) * i) / n; pg.beginPath(); pg.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); pg.lineTo(cx + Math.cos(a) * (r - len), cy + Math.sin(a) * (r - len)); pg.stroke(); } }
   function needle(cx, cy, a, len, w, col = '#f4f4f4') { pg.strokeStyle = col; pg.lineWidth = w; pg.lineCap = 'round'; pg.beginPath(); pg.moveTo(cx - Math.cos(a) * 12, cy - Math.sin(a) * 12); pg.lineTo(cx + Math.cos(a) * len, cy + Math.sin(a) * len); pg.stroke(); pg.fillStyle = '#333'; pg.beginPath(); pg.arc(cx, cy, 7, 0, 7); pg.fill(); }
   function label(t, x, y, s = 18) { pg.fillStyle = '#cfd3d8'; pg.font = `600 ${s}px "Barlow Semi Condensed", sans-serif`; pg.textAlign = 'center'; pg.textBaseline = 'middle'; pg.fillText(t, x, y); }
+  // the Black Hawk's four displays, left to right: the co-pilot's flight display, the moving map, the engines and rotor with the
+  // hover display (the drift over the ground), the pilot's flight display (in the UH-60 the pilot sits on the right)
+  function drawHeli() {
+    const g = pg, XS = [14, 268, 522, 776], Y0 = 24, Wd = 234, Hd = 252;
+    g.fillStyle = '#202326'; g.fillRect(0, 0, 1024, 300);
+    for (const x of XS) {
+      g.fillStyle = '#2e3236'; g.fillRect(x - 10, Y0 - 16, Wd + 20, Hd + 30);
+      g.fillStyle = '#04070b'; g.fillRect(x, Y0, Wd, Hd);
+      g.fillStyle = '#4a4f55'; for (let i = 0; i < 5; i++) { g.fillRect(x + 18 + i * 44, Y0 - 12, 22, 5); g.fillRect(x + 18 + i * 44, Y0 + Hd + 6, 22, 5); }
+    }
+    const font = (s) => { g.font = `600 ${s}px "Barlow Semi Condensed", sans-serif`; }, txt = (s, x, y, c = '#e8f0f4', al = 'center') => { g.fillStyle = c; g.textAlign = al; g.textBaseline = 'middle'; g.fillText(s, x, y); };
+    basis();
+    const bank = Math.atan2(-_r.y, _u.y), pit = Math.asin(clamp(_f.y, -1, 1)), hd = (heading() + conv + 360) % 360, hr = heading() * HDEG;
+    const pfd = (x) => {
+      const cx = x + Wd / 2, cy = Y0 + 118, k = 5.2 / HDEG;   // 5.2 px per degree of pitch
+      g.save(); g.beginPath(); g.rect(x, Y0, Wd, Hd); g.clip(); g.translate(cx, cy); g.rotate(-bank);
+      const off = pit * k; g.fillStyle = '#2d6cbc'; g.fillRect(-400, -800 + off, 800, 800); g.fillStyle = '#7b5631'; g.fillRect(-400, off, 800, 800);
+      g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.moveTo(-400, off); g.lineTo(400, off); g.stroke(); font(13);
+      for (let d = -30; d <= 30; d += 5) { if (!d) continue; const y = off - d * 5.2, w = d % 10 ? 12 : 26; g.beginPath(); g.moveTo(-w, y); g.lineTo(w, y); g.stroke(); if (!(d % 10)) txt(String(Math.abs(d)), w + 13, y, '#fff'); }
+      g.restore();
+      g.strokeStyle = '#ffcf3a'; g.lineWidth = 4; g.beginPath(); g.moveTo(cx - 52, cy); g.lineTo(cx - 18, cy); g.lineTo(cx - 10, cy + 8); g.moveTo(cx + 52, cy); g.lineTo(cx + 18, cy); g.lineTo(cx + 10, cy + 8); g.stroke();
+      g.fillStyle = '#ffcf3a'; g.fillRect(cx - 3, cy - 3, 6, 6);
+      // speed (knots) on the left, height (feet) on the right, the radar altimeter below it near the ground, the vertical speed, heading
+      for (const [v, al] of [[String(Math.round(S.ias * 1.944)), 'left'], [String(Math.round((S.pos.y * 3.281) / 10) * 10), 'right']]) {
+        const bx = al === 'left' ? x + 4 : x + Wd - 70;
+        g.fillStyle = 'rgba(0,0,0,.78)'; g.fillRect(bx, cy - 15, 66, 30); g.strokeStyle = '#e8f0f4'; g.lineWidth = 2; g.strokeRect(bx, cy - 15, 66, 30);
+        font(21); txt(v, bx + 62, cy + 1, '#fff', 'right');
+      }
+      font(13); txt('KTS', x + 37, cy - 26, '#9fd8ff'); txt('FT', x + Wd - 37, cy - 26, '#9fd8ff');
+      const ra = Math.max(0, S.agl) * 3.281;
+      if (ra < 2500) { g.fillStyle = 'rgba(0,0,0,.78)'; g.fillRect(x + Wd - 70, cy + 40, 66, 24); font(17); txt(`R ${Math.round(ra / (ra < 200 ? 1 : 10)) * (ra < 200 ? 1 : 10)}`, x + Wd - 8, cy + 52, '#7dff8a', 'right'); }
+      font(16); txt(`${S.vel.y >= 0 ? '+' : '−'}${Math.round(Math.abs(S.vel.y) * 196.85 / 10) * 10}`, x + Wd - 8, cy - 46, '#e8f0f4', 'right');
+      g.fillStyle = 'rgba(0,0,0,.78)'; g.fillRect(cx - 30, Y0 + 4, 60, 26); font(19); txt(String(Math.round(hd) % 360).padStart(3, '0') + '°', cx, Y0 + 17, '#fff');
+      font(15); txt(`TRQ ${Math.round((S.trq || 0) * 100)}`, x + 8, Y0 + Hd - 16, S.trq > 1 ? '#ffb040' : '#7dff8a', 'left'); txt(`NR ${Math.round((S.nr ?? 1) * 100)}`, x + Wd - 8, Y0 + Hd - 16, Math.abs((S.nr ?? 1) - 1) > 0.05 ? '#ff6a5a' : '#7dff8a', 'right');
+    };
+    pfd(XS[0]); pfd(XS[3]);
+    {
+      // the moving map, heading up, 16 km across, the heliports and the helicopter in the middle
+      const x = XS[1], cx = x + Wd / 2, cy = Y0 + Hd / 2 + 20, s = Wd / (16000 / MC);
+      g.save(); g.beginPath(); g.rect(x, Y0, Wd, Hd); g.clip(); g.translate(cx, cy); g.rotate(-hr);
+      const mx = (S.pos.x - X0) / MC, mz = (S.pos.z - Z0) / MC;
+      g.globalAlpha = 0.9; g.drawImage(mapCv, -mx * s, -mz * s, MW * s, MH * s); g.globalAlpha = 1;
+      for (const p of PADS) { const px = ((p.x - X0) / MC - mx) * s, py = ((p.z - Z0) / MC - mz) * s; g.fillStyle = '#ffffff'; g.beginPath(); g.arc(px, py, 8, 0, 7); g.fill(); g.save(); g.translate(px, py); g.rotate(hr); font(12); txt('H', 0, 1, '#c0392b'); g.restore(); }
+      g.restore();
+      g.fillStyle = '#ffcf3a'; g.beginPath(); g.moveTo(cx, cy - 11); g.lineTo(cx - 8, cy + 8); g.lineTo(cx + 8, cy + 8); g.closePath(); g.fill();
+      font(14); txt('KARTA 16 km', x + 8, Y0 + 14, '#9fe8b0', 'left'); txt(String(Math.round(hd) % 360).padStart(3, '0') + '°', x + Wd - 8, Y0 + 14, '#e8f0f4', 'right');
+    }
+    {
+      // engines and rotor: the two engines' torque, the rotor's and the turbines' speed, the turbine gas temperature, the collective;
+      // below, the drift over the ground in knots (the ring is 10 kt) and the vertical speed
+      const x = XS[2], tq = (S.trq || 0) * 100, pav = (AC.peng * dltAt(Math.max(S.pos.y, 0))) / Math.sqrt(thAt(Math.max(S.pos.y, 0)));
+      font(14);
+      for (let e = 0; e < 2; e++) {
+        const bx = x + 14 + e * 40, by = Y0 + 26, bh = 104, f = clamp(tq / 120, 0, 1);
+        g.strokeStyle = '#8b9299'; g.lineWidth = 2; g.strokeRect(bx, by, 26, bh);
+        g.fillStyle = tq > 110 ? '#e33' : tq > 100 ? '#ffb040' : '#3cc45a'; g.fillRect(bx + 3, by + bh - f * (bh - 3), 20, f * (bh - 3));
+        g.fillStyle = '#ffcf3a'; g.fillRect(bx - 3, by + bh - (100 / 120) * bh, 32, 2);
+        txt(e ? '2' : '1', bx + 13, by - 12, '#9fd8ff'); txt(String(Math.round(tq)), bx + 13, by + bh + 12);
+      }
+      txt('TRQ %', x + 47, Y0 + 158, '#9fd8ff');
+      const nr = (S.nr ?? 1) * 100, rows = [['NR', `${Math.round(nr)} %`, Math.abs(nr - 100) > 5 ? '#ff6a5a' : '#fff'], ['NG', `${Math.round((S.n1 || 0) * 100)} %`, '#fff'], ['TGT', `${Math.round(S.crashed ? 0 : 420 + 430 * clamp(S.pe / Math.max(pav, 1), 0, 1.15))} °C`, '#fff'], ['KOL', `${Math.round((S.col || 0) * 100)} %`, '#fff']];
+      rows.forEach(([a, v, c], i) => { font(14); txt(a, x + 104, Y0 + 26 + i * 32, '#9fd8ff', 'left'); font(19); txt(v, x + Wd - 8, Y0 + 26 + i * 32, c, 'right'); });
+      const hx = x + 160, hy = Y0 + 200, R = 40, k = R / (10 / 1.944), fx = Math.sin(hr), fz = -Math.cos(hr);
+      const vf = S.vel.x * fx + S.vel.z * fz, vr = S.vel.x * -fz + S.vel.z * fx, l = Math.hypot(vf, vr), sc = l * k > R * 1.2 ? (R * 1.2) / (l * k) : 1;
+      g.strokeStyle = 'rgba(160,220,255,.55)'; g.lineWidth = 1.5; g.beginPath(); g.arc(hx, hy, R, 0, 7); g.moveTo(hx - R - 6, hy); g.lineTo(hx + R + 6, hy); g.moveTo(hx, hy - R - 6); g.lineTo(hx, hy + R + 6); g.stroke();
+      g.strokeStyle = '#ff5ad8'; g.lineWidth = 4; g.beginPath(); g.moveTo(hx, hy); g.lineTo(hx + vr * k * sc, hy - vf * k * sc); g.stroke();
+      g.fillStyle = '#ff5ad8'; g.beginPath(); g.arc(hx + vr * k * sc, hy - vf * k * sc, 4.5, 0, 7); g.fill();
+      font(13); txt('LEBDENJE', x + 8, Y0 + 184, '#9fd8ff', 'left'); font(17); txt(`${fmt(l * 1.944, 0)} kt`, x + 8, Y0 + 206, '#fff', 'left'); txt(`${S.vel.y >= 0 ? '+' : ''}${fmt(S.vel.y, 1)} m/s`, x + 8, Y0 + 230, '#fff', 'left');
+    }
+  }
   function drawPanel() {
     if (AC.fighter) { drawMfd(); panelTex.needsUpdate = true; return; }
+    if (AC.heli) { drawHeli(); panelTex.needsUpdate = true; return; }
     pg.fillStyle = '#26292e'; pg.fillRect(0, 0, 1024, 300);
     const R = 66, Y = 150, X = (i) => 90 + i * 169;
     const kts = S.ias * 1.944, A0 = -Math.PI * 1.25, AS = (v) => A0 + (clamp(v, 0, AC.asi) / AC.asi) * Math.PI * 1.75;
@@ -6195,19 +7073,25 @@ void main() {
     const V = S.vel.length();
     RD.spd.textContent = Math.round(V * 3.6); { const l = AC.fighter ? `km/h · M ${fmt(S.mach, 2)}` : 'Hitrost km/h'; if (RD.spdL.textContent !== l) RD.spdL.textContent = l; }
     RD.alt.textContent = Math.round(S.pos.y - AC.gear);
-    { const vv = AC.glider ? S.te : S.vel.y; RD.vs.textContent = (vv >= 0.05 ? '+' : '') + fmt(vv, 1); } RD.thr.textContent = AC.electric ? Math.round((S.bat / AC.bat) * 100) : Math.round(S.thr * 100);
+    { const vv = AC.glider ? S.te : S.vel.y; RD.vs.textContent = (vv >= 0.05 ? '+' : '') + fmt(vv, 1); } RD.thr.textContent = AC.electric ? Math.round((S.bat / AC.bat) * 100) : AC.heli ? Math.round((S.col || 0) * 100) : Math.round(S.thr * 100);
     RD.hdg.textContent = String(Math.round((heading() + conv + 360) % 360) % 360).padStart(3, '0'); RD.agl.textContent = Math.max(0, Math.round(S.agl));
     { const wv = turb.wind, ws = Math.hypot(wv.x, wv.z); RD.wind.textContent = Math.round(ws * 3.6); RD.warr.style.transform = `rotate(${Math.round((Math.atan2(wv.x, -wv.z) * 180) / Math.PI - heading())}deg)`; RD.warr.style.opacity = ws < 0.5 ? 0.25 : 1; }
     const w = [];
     if (!S.ground && !S.crashed && stallW() && V > 3) w.push(`<div class="w">${AC.fighter ? 'PREMAJHNA HITROST – SPUSTI NOS' : 'IZGUBA VZGONA – SPUSTI NOS'}</div>`);
     if (S.engOut && !S.ground && !S.crashed) w.push('<div class="w">MOTOR NE DELA</div>');
-    if (!S.ground && !S.crashed && S.vel.y < -6 && S.agl < Math.min(260, -S.vel.y * 8)) w.push('<div class="w">PREBLIZU TAL – DVIGNI NOS</div>');
+    if (AC.heli) {
+      if (!S.ground && !S.crashed && S.vel.y < -4 && S.agl < Math.min(120, -S.vel.y * 6)) w.push('<div class="w">PREBLIZU TAL – DVIGNI KOLEKTIV</div>');
+      if (!S.ground && !S.crashed && S.nr < 0.95) w.push('<div class="w">NIZKI OBRATI ROTORJA – SPUSTI KOLEKTIV</div>');
+      if (!S.crashed && S.nr > 1.08) w.push('<div class="w amb">PREVISOKI OBRATI ROTORJA – DVIGNI KOLEKTIV</div>');
+      if (!S.ground && !S.crashed && S.vrs > 0.4) w.push('<div class="w">VRTINČNI OBROČ – POSPEŠI NAPREJ</div>');
+      if (!S.crashed && S.trq > 1.02) w.push('<div class="w amb">PREVELIK NAVOR</div>');
+    } else if (!S.ground && !S.crashed && S.vel.y < -6 && S.agl < Math.min(260, -S.vel.y * 8)) w.push('<div class="w">PREBLIZU TAL – DVIGNI NOS</div>');
     if (S.ias > AC.vne || (AC.mmo && S.mach > AC.mmo)) w.push('<div class="w">PREVELIKA HITROST</div>');
     if (AC.vfe && !S.ground && S.flap > 1 && S.ias > fInt(AC.vfe, flapIdx(S.flap))) w.push('<div class="w amb">ZAKRILCA – PREHITRO</div>');
     if (AC.retract && !S.ground && !S.crashed && S.gearPos < 0.5 && S.agl < 200 && V < AC.vs * 2.2 && S.vel.y < 0) w.push('<div class="w">KOLESA NISO SPUŠČENA</div>');
     if (AC.electric && S.bat / AC.bat < 0.15) w.push(`<div class="w amb">BATERIJA ${Math.round((S.bat / AC.bat) * 100)} %</div>`);
     if (S.pos.x < X0 + 4000 || S.pos.x > XM - 4000 || S.pos.z < Z0 + 4000 || S.pos.z > ZM - 4000) w.push('<div class="w amb">ZAPUŠČAŠ KARTO – OBRNI</div>');
-    if (S.ground && (AC.glider ? S.thr > 0.85 : S.thr < 0.05) && V > 0.5) w.push('<div class="w amb">ZAVORE</div>');
+    if (S.ground && !AC.heli && (AC.glider ? S.thr > 0.85 : S.thr < 0.05) && V > 0.5) w.push('<div class="w amb">ZAVORE</div>');
     const s = w.join(''); if (s !== lastWarn) { $('warn').innerHTML = s; lastWarn = s; }
     document.body.classList.toggle('onground', S.ground && state === 'fly');
     drawMini(); tgtCard();
@@ -6470,8 +7354,9 @@ void main() {
     if (rig) { rig.root.visible = false; rig.cockpit.visible = false; }
     rig = RIGS[AC.id]; rig.root.visible = true;
     for (const b of planesEl.children) b.classList.toggle('sel', b.dataset.k === AC.id);
-    $('vThrL').textContent = AC.electric ? 'Baterija %' : AC.glider ? 'Zavore %' : 'Plin %'; $('thrAb').hidden = !AC.abT;
-    document.querySelector('.thrLbl').textContent = AC.glider ? 'Zavore' : 'Plin'; $('bFlap').hidden = !!AC.glider; $('tgAp').hidden = !!AC.glider;
+    $('vThrL').textContent = AC.electric ? 'Baterija %' : AC.glider ? 'Zavore %' : AC.heli ? 'Kolektiv %' : 'Plin %'; $('thrAb').hidden = !AC.abT;
+    document.querySelector('.thrLbl').textContent = AC.glider ? 'Zavore' : AC.heli ? 'Kolektiv' : 'Plin'; $('bFlap').hidden = !!AC.glider || !!AC.heli; $('tgAp').hidden = !!AC.glider;
+    document.querySelector('#rud span').textContent = AC.heli ? 'Pedala' : 'Smerno krmilo';
     { const e = Math.max(14, (AC.span || 11) * 0.75), c = sun.shadow.camera; c.left = c.bottom = -e; c.right = c.top = e; c.updateProjectionMatrix(); }
     for (const b of startsEl.children) b.hidden = !startOk(STARTS.find((s) => s.key === b.dataset.k));
     if (curStart && !startOk(curStart)) selectStart(STARTS.find(startOk).key); else if (curStart) placeStart(curStart);
@@ -7079,7 +7964,11 @@ void main() {
   // ---------------------------------------------------------------- autopilot: follows the chosen aircraft, otherwise holds height, heading and speed
   const ap = { on: false, mode: 'hold', bank: 0, vs: 0, hdg: 0, alt: 0, spd: 0, i: 0, thrUI: -1, along: 0 };
   const wrapPi = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-  function apHold() { ap.hdg = Math.atan2(S.vel.x, -S.vel.z); ap.alt = S.pos.y; ap.spd = S.vel.length(); }
+  // the helicopter in a hover holds the heading of its nose and no speed
+  function apHold() {
+    const h = Math.hypot(S.vel.x, S.vel.z);
+    ap.hdg = AC.heli && h < 5 ? (basis(), Math.atan2(_f.x, -_f.z)) : Math.atan2(S.vel.x, -S.vel.z); ap.alt = S.pos.y; ap.spd = AC.heli ? (h < 3 ? 0 : h) : S.vel.length();
+  }
   function apSet(on, why) {
     if (on && !ap.on) {
       if (AC.glider) { toast('Jadralno letalo nima avtopilota. Smer in vzgornike izbiraš sam.', 2600); return; }
@@ -7118,10 +8007,12 @@ void main() {
       else if (ap.mode === 'nav') apHold();
       ap.mode = 'hold'; psiD = ap.hdg; yD = ap.alt; vD = ap.spd;
     }
-    // never lower than 300 m above the ground ahead
-    const hx = S.vel.x / V, hz = S.vel.z / V; let floor = -1e9;
-    for (const d of [0, 1200, 2800, 5000]) floor = Math.max(floor, surface(P.x + hx * d, P.z + hz * d).h);
-    yD = Math.max(yD, floor + 300);
+    // never lower than 300 m above the ground ahead (the slower helicopter: 150 m over the ground half as far ahead)
+    const hx = S.vel.x / V, hz = S.vel.z / V, hk = AC.heli ? 0.5 : 1; let floor = -1e9;
+    for (const d of [0, 1200, 2800, 5000]) floor = Math.max(floor, surface(P.x + hx * d * hk, P.z + hz * d * hk).h);
+    yD = Math.max(yD, floor + (AC.heli ? 150 : 300));
+    // the helicopter: its control laws (heliCtl) fly the heading, the speed and the vertical speed asked for here
+    if (AC.heli) { ap.psiD = psiD; ap.vD = clamp(vD, 0, AC.vh * 0.92); ap.vs = clamp((yD - y) * 0.08 + vsFF, -AC.apVs, AC.apVs); return; }
     const vmin = (AC.vs * 1.5) / rs, vmax = Math.min((AC.vne * (AC.jet ? 0.9 : 0.85)) / rs, AC.mmo ? (AC.mmo - 0.015) * sosAt(y) : 1e9);
     vD = clamp(vD, vmin, vmax);
     ap.vs = clamp((yD - y) * 0.06 + vsFF, -(AC.apVs || AC.vsDn * 0.8), AC.apVs || AC.vsUp * 0.85);
@@ -7207,7 +8098,11 @@ void main() {
     sfx.init(); state = 'fly'; last = performance.now(); setView(view); setThrUI(); setGearUI(); planBegin();
     curCtry = worldT = 0;   // the first check takes the country of the start without a toast
     if (!settings.coached) { document.body.classList.add('coaching'); setTimeout(() => document.body.classList.remove('coaching'), 9000); settings.coached = true; saveSettings(); }
-    if (AC.glider) toast(curStart.kind === 'rwy' ? `Vlečno letalo te je odložilo 600 m nad letališčem. ${thTip()}` : curStart.kind === 'app' ? 'Prilet: z zavorami uravnavaš strmino. Več zavor, bolj strmo.' : `Jadraš brez motorja. ${thTip()}`, 6000);
+    const fw = settings.invert ? 'povleci navzdol' : 'potisni navzgor';
+    if (AC.heli) {
+      toast(S.ground ? (settings.assist ? `Ročico kolektiva potisni nad sredino in helikopter se dvigne, na sredini drži višino. Palico ${fw} in pospeši naprej, pedala obračajo nos.` : 'Brez pomoči: kolektiv počasi dvigni do okoli 65 % in helikopter se dvigne. Palica nagiba disk rotorja, pedala obračajo nos.')
+        : settings.assist ? 'Ročica kolektiva na sredini drži višino. Palica naprej ali nazaj spremeni hitrost, ki ostane, ko jo spustiš.' : 'Brez pomoči: kolektiv drži višino, palica nagiba helikopter.', 6500);
+    } else if (AC.glider) toast(curStart.kind === 'rwy' ? `Vlečno letalo te je odložilo 600 m nad letališčem. ${thTip()}` : curStart.kind === 'app' ? 'Prilet: z zavorami uravnavaš strmino. Več zavor, bolj strmo.' : `Jadraš brez motorja. ${thTip()}`, 6000);
     else if (AC.fighter && curStart.kind === 'rwy') toast(`Potisni plin čez oranžno oznako pri 86 %: vžge se dodatno zgorevanje. Pri ${AC.vr} km/h ${settings.invert ? 'potisni palico navzgor' : 'povleci palico navzdol'}, takoj po vzletu dvigni kolesa.`, 6000);
     else if (AC.jet && curStart.kind === 'rwy') toast(`Zakrilca so na ${S.flapT}°. Dodaj plin do konca – motorja se zavrtita v nekaj sekundah. Pri ${AC.vr} km/h ${settings.invert ? 'potisni palico navzgor' : 'povleci palico navzdol'}, po vzletu dvigni kolesa.`, 5200);
     else toast(curStart.kind === 'rwy' ? `Dodaj plin do konca in pri ${AC.vr} km/h ${settings.invert ? 'potisni palico navzgor' : 'povleci palico navzdol'}.${AC.retract ? ' Po vzletu dvigni kolesa.' : ''}` : curStart.kind === 'app' ? `Za spuščanje drži palico rahlo ${settings.invert ? 'navzdol' : 'navzgor'}. Lučke PAPI ob stezi: dve beli in dve rdeči pomenita pravilno višino.` : 'Srečen let!', 4200);
@@ -7241,7 +8136,14 @@ void main() {
   const recSave = () => { try { localStorage.setItem('cessna-rek', JSON.stringify(REC)); } catch (e) {} };
   const mmss = (t) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
   const grade = (s) => (s >= 90 ? 'odlično' : s >= 75 ? 'zelo dobro' : s >= 60 ? 'dobro' : s >= 40 ? 'zadostno' : 'slabo');
+  function ldWhere(r) { return r.pad ? `na heliportu ${r.name}` : `na letališču ${r.name}`; }
+  function ldFor(r) { return r.pad ? `za heliport ${r.name}` : `za letališče ${r.name}`; }
   function ldScore(o) {
+    if (o.heli) {
+      const R = o.rw ? (o.rw.pad ? o.rw.r : o.rw.w / 2) : 0, a = 40 * clamp(1 - (o.vs - 0.4) / ((AC.tdVs || 3.6) - 0.4), 0, 1);
+      const c = o.rw ? 30 * clamp(1 - Math.max(0, o.cross - 1) / (R * 0.8), 0, 1) : 15, d = 20 * clamp(1 - (o.hs - 0.5) / 4, 0, 1), l = 10 * clamp(1 - (o.crab * 57.3 - 2) / 6, 0, 1);
+      return Math.round(clamp(a + c + d + l - o.bounce * 10, 0, 100));
+    }
     const vmax = AC.tdVs || 4.2, a = 40 * clamp(1 - (o.vs - 1) / (vmax - 1), 0, 1), k = 10 * clamp(1 - (o.crab * 57.3 - 3) / 9, 0, 1);
     let c = 20, z = 0;
     if (o.rw) {
@@ -7252,6 +8154,14 @@ void main() {
     return Math.round(clamp(a + c + z + k - o.bounce * 10 - (o.off ? 25 : 0), 0, 100));
   }
   function ldLine(o) {
+    if (o.heli) {
+      const a = [`spuščanje ${fmt(o.vs, 1)} m/s`];
+      if (o.rw) a.push(`${fmt(o.cross, o.cross < 10 ? 1 : 0)} m od sredine`);
+      if (o.hs > 0.8) a.push(`drsenje ${Math.round(o.hs * 3.6)} km/h`);
+      if (o.crab > 0.05) a.push(`nagib ${Math.round(o.crab * 57.3)}°`);
+      if (o.bounce) a.push(`${o.bounce}× odskok`);
+      return a.join(' · ');
+    }
     const a = [`spuščanje ${fmt(o.vs, 1)} m/s`];
     if (o.rw) a.push(`${Math.round(o.cross)} m od sredine`, o.along < 0 ? 'dotik pred pragom' : `dotik ${Math.round(o.along)} m za pragom`);
     if (o.crab > 0.06) a.push(`nos ${Math.round(o.crab * 57.3)}° postrani`);
@@ -7272,6 +8182,12 @@ void main() {
   function ldTouch(rw0, vs) {
     if (LND && !LND.done && LND.lift && turb.t - LND.lift < 4) { LND.bounce++; LND.vs = Math.max(LND.vs, -vs); LND.lift = 0; LND.tl = turb.t; return; }
     basis();
+    if (AC.heli) {
+      const pd = rw0 && rw0.pad ? rw0 : null, rw = pd || rw0 || rwNear(S.pos.x, S.pos.z), o = { heli: true, rw, pad: pd, on: !!rw0, vs: -vs, tl: turb.t, lift: 0, bounce: 0, off: false, done: false, along: 0, cross: 0, crab: Math.abs(Math.atan2(-_r.y, _u.y)), hs: Math.hypot(S.vel.x, S.vel.z), end: '' };
+      if (pd) o.cross = Math.hypot(S.pos.x - pd.x, S.pos.z - pd.z);
+      else if (rw) { const fw = _f.x * rw.ux + _f.z * rw.uz >= 0; o.cross = Math.abs((S.pos.z - rw.az) * rw.ux - (S.pos.x - rw.ax) * rw.uz); o.end = (fw ? rw.ends[0] : rw.ends[1]).id; }
+      LND = o; return;
+    }
     const rw = rw0 || rwNear(S.pos.x, S.pos.z);
     const o = { rw, on: !!rw0, vs: -vs, tl: turb.t, lift: 0, bounce: 0, off: false, done: false, along: 0, cross: 0, crab: 0, end: '' };
     if (rw) {
@@ -7287,7 +8203,7 @@ void main() {
     if (!LND || LND.done) return;
     if (turb.t - LND.tl < 4) { LND.lift = turb.t; return; }
     LND.done = true; LND.sc = ldScore(LND);
-    if (LND.rw && !MIS.on) toast(`Dotik in vzlet na letališču ${LND.rw.name}: ${LND.sc} ${nTock(LND.sc)}, ${grade(LND.sc)}\n${ldLine(LND)}`, 6500);
+    if (LND.rw && !MIS.on) toast(`Dotik in vzlet ${ldWhere(LND.rw)}: ${LND.sc} ${nTock(LND.sc)}, ${grade(LND.sc)}\n${ldLine(LND)}`, 6500);
   }
   // the aircraft has stopped: score the landing, keep the record, or end the mission
   function ldStop(rw) {
@@ -7297,9 +8213,9 @@ void main() {
     if (!o || !o.rw) return false;
     const k = o.rw.icao, r = REC.L[k];
     let rl;
-    if (!r || o.sc > r.s) { REC.L[k] = { s: o.sc, p: AC.id, d: Date.now() }; recSave(); rl = r ? `Nov rekord za letališče ${o.rw.name}!` : 'Prvi pristanek tukaj je tudi tvoj rekord.'; }
-    else rl = `Rekord za letališče ${o.rw.name}: ${r.s} ${nTock(r.s)}`;
-    toast(`${o.off ? 'Pristanek z izletom s steze' : o.on || rw ? 'Pristanek' : 'Pristanek ob stezi'} na letališču ${o.rw.name}: ${o.sc} ${nTock(o.sc)}, ${grade(o.sc)}\n${ldLine(o)}\n${rl}`, 8000);
+    if (!r || o.sc > r.s) { REC.L[k] = { s: o.sc, p: AC.id, d: Date.now() }; recSave(); rl = r ? `Nov rekord ${ldFor(o.rw)}!` : 'Prvi pristanek tukaj je tudi tvoj rekord.'; }
+    else rl = `Rekord ${ldFor(o.rw)}: ${r.s} ${nTock(r.s)}`;
+    toast(`${o.off ? 'Pristanek z izletom s steze' : o.on || rw ? 'Pristanek' : 'Pristanek ob stezi'} ${ldWhere(o.rw)}: ${o.sc} ${nTock(o.sc)}, ${grade(o.sc)}\n${ldLine(o)}\n${rl}`, 8000);
     return true;
   }
 
@@ -7355,6 +8271,15 @@ void main() {
       go: 'Poišči vzgornik pod oblakom. Ko vario piska, kroži.',
       goals: [{ k: 'land', icao: 'LJLJ', where: 'na Brniku', ...lj }],
     });
+    const hb = PADS.find((p) => p.icao === 'H:BRNIK'), hk = PADS.find((p) => p.icao === 'H:KRED');
+    MISS.push({
+      id: 'kred', name: 'Reševanje na Kredarici', sub: `Black Hawk · vaja, z Brnika na Kredarico ${km(hb, hk)} km na čas`, plane: 'uh60', tod: 'day', timed: true,
+      start: { kind: 'pad', key: 'H:BRNIK' }, wx: { base: 'clear' },
+      plan: () => [{ x: hb.x, z: hb.z, n: 'Heliport Brnik', k: 'apt' }, { x: hk.x, z: hk.z, n: 'Heliport Kredarica', k: 'apt' }],
+      brief: `Skupna vaja gorskih reševalcev: Black Hawk hrvaške vojske čaka na vojaškem heliportu na Brniku. Poleti ${km(hb, hk)} km do Kredarice pod Triglavom in pristani na heliportu ob Triglavskem domu, ${Math.round(hk.h)} m visoko. Tam je zrak redek in rotor ima manj moči: pred ploščadjo upočasni skoraj do lebdenja in se spusti počasi, navpično pa ne hitreje od 2 m/s, sicer rotor zajame lasten vrtinec. Ura teče od starta, dokler helikopter na heliportu ne obstane. Pot je že v načrtu leta.`,
+      go: 'Dvigni se in leti proti Kredarici. Ura že teče.',
+      goals: [{ k: 'land', icao: 'H:KRED', where: 'na heliportu Kredarica', x: hk.x, z: hk.z }],
+    });
   }
   // the mission's weather: a preset, with the wind set against the runway (rel: degrees from the runway heading it blows from)
   function misWx(m) {
@@ -7370,6 +8295,7 @@ void main() {
   function misStartObj(m) {
     const s = m.start;
     if (s.kind === 'air') return { ...s, key: `MIS:${m.id}`, name: m.name };
+    if (s.kind === 'pad') return { ...STARTS.find((q) => q.key === s.key), key: `MIS:${m.id}`, name: m.name };
     return { kind: s.kind, r: RW.find((q) => q.icao === s.icao), id: s.id, d: s.d, key: `MIS:${m.id}`, name: m.name };
   }
   const misRec = (m, r) => (r ? `Rekord: ${m.timed ? mmss(r.t) : `${r.s} ${nTock(r.s)}`}` : 'Še brez rekorda');
@@ -7435,14 +8361,14 @@ void main() {
     let ok = false, why = '';
     if (!g) why = 'Naloga je že končana.';
     else if (g.k === 'over') why = `Najprej moraš preleteti cilj (${g.txt.replace('Preleti ', '')}), šele nato pristati.`;
-    else if (g.k === 'land') { if (o && o.rw && o.rw.icao === g.icao) ok = true; else why = o && o.rw ? `Letalo stoji na letališču ${o.rw.name}, cilj pa je pristanek ${g.where}.` : `Letalo stoji zunaj steze. Cilj je pristanek na stezi ${g.where}.`; }
+    else if (g.k === 'land') { if (o && o.rw && o.rw.icao === g.icao) ok = true; else why = o && o.rw ? `${AC.heli ? 'Helikopter' : 'Letalo'} stoji ${ldWhere(o.rw)}, cilj pa je pristanek ${g.where}.` : AC.heli ? `Helikopter stoji zunaj heliporta. Cilj je pristanek ${g.where}.` : `Letalo stoji zunaj steze. Cilj je pristanek na stezi ${g.where}.`; }
     else ok = true;
     MIS.done = true; $('misBar').hidden = true; tgtEl.style.top = '';
     let txt = why;
     if (ok) {
       const sc = o ? o.sc : 0, rec = REC.M[m.id], best = m.timed ? !rec || t < rec.t : !rec || sc > rec.s;
       if (best) { REC.M[m.id] = { t, s: sc, p: AC.id, d: Date.now() }; recSave(); misCards(); }
-      txt = `${m.timed ? `Čas: ${mmss(t)}\n` : ''}${o ? `${o.rw ? `Pristanek na stezi ${o.end}` : 'Pristanek na travniku'}: ${sc} ${nTock(sc)}, ${grade(sc)}\n${ldLine(o)}\n` : ''}${best ? (rec ? 'To je nov rekord!' : 'To je tvoj prvi rekord pri tej nalogi.') : misRec(m, rec)}`;
+      txt = `${m.timed ? `Čas: ${mmss(t)}\n` : ''}${o ? `${o.rw ? (o.rw.pad ? `Pristanek na heliportu ${o.rw.name}` : `Pristanek na stezi ${o.end}`) : AC.heli ? 'Pristanek zunaj heliporta' : 'Pristanek na travniku'}: ${sc} ${nTock(sc)}, ${grade(sc)}\n${ldLine(o)}\n` : ''}${best ? (rec ? 'To je nov rekord!' : 'To je tvoj prvi rekord pri tej nalogi.') : misRec(m, rec)}`;
     }
     $('mrT').textContent = ok ? 'Naloga opravljena' : 'Naloga ni uspela'; $('mrP').textContent = txt;
     state = 'pause'; $('dMis').classList.add('on');
@@ -7471,7 +8397,7 @@ void main() {
     if (AC.electric && hot.bat != null) S.bat = hot.bat;
     setView(hot.view || 0); setThrUI(); setFlapUI(); setGearUI(); primeTerrain(S.pos);
   }
-  window.__sim = { fgtT, thAt, dltAt, kAt, drawHud, get view() { return view; }, AIS, aisIngest, aisKind, updateAis, shipDraw, HZ, HZK, TKC, CSH, csSortT: (c) => csSort(c), cshUpdateT: (c) => cshUpdate(c), csMat, csMesh, csD, csGeo, hzRe: () => scene.traverse((o) => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; }), MIS, MISS, REC, misStart, misEnd, misBegin, misTick, misOpen, misWx, ldScore, ldTouch, rwNear, get LND() { return LND; }, get wxOver() { return wxOver; }, get todOver() { return todOver; }, TH, thCell, thLife, thAge, thPos, thermAt, ridgeAt, liftAt, updateThermals, thClouds, gliderVs, thTip, plan, planOrbit, planGo, planTick, planSafe, planAlt, planUI, planTap, planStop, get MSD() { return MSD; }, MST, brProf, brHit, brAt, brTiles, get brJob() { return brJob; }, brFar, brSetupMs, get obBr() { return obBr; }, brCollect, updateBridges, LMG, LMK, lmHit, get LIFE() { return LIFE; }, lifeHit, TOD, todSet, todInfo, AST, LST, DYN, GLOW, landL, NIGHT, keyDir, sunDir, updateLights, zgTiles, get zgJob() { return zgJob; }, SLQ, get slJob() { return slJob; }, stars, starMat, sky, sun, hemi, zgTile, zgOcc, ZGSKY, zgBase, get ZG() { return ZG; }, obHit, treeHit, treeCell, obstacleCheck, obCollect, get obNear() { return obNear; }, get obHouse() { return obHouse; }, get obAir() { return obAir; }, aptGroup, scene, WX, WXP, wxSet, wxApply, fromLive, wxVisAt, updateWeather, turb, roadAt, rdTile, rdChains, rdDraw, buildHouses, buildTrees, get RDS() { return RDS; }, RLN, RLF, ctryAt, toLL, convLL, get conv() { return conv; }, houses, treeChunks, TU, MC, treeAt, conAt, watAt, urbAt, cropAt, chAt, rockAt, leafH, tcol, lc4, X0, Z0, CELL, ap, apStep, apSet, pad, padPoll, tilt, onMotion, LIVE, trIngest, trClear, cam, mapXY: (x, z) => mapFit && [(mapFit.ox + ((x - X0) / MC) * mapFit.s) / mapFit.dpr, (mapFit.oy + ((z - Z0) / MC) * mapFit.s) / mapFit.dpr], get rig() { return rig; }, geo, setTarget, jumpBehind, myTrail, get tgt() { return tgt; }, S, inp, settings, get state() { return state; }, get AC() { return AC; }, begin, selectStart, selectPlane, setView, placeStart, STARTS, PLANES, surface, groundH, step, RW, renderer, camera, openMap, toggleGear, drawn: () => drawn.length, nodes: () => nodes.size };
+  window.__sim = { HC, HA, heliStep, heliRotor, heliTrim, heliInit, heliCtl, heliVz, heliLever, heliInflow, PADS, padAt, drawHeli, fgtT, thAt, dltAt, kAt, drawHud, get view() { return view; }, AIS, aisIngest, aisKind, updateAis, shipDraw, HZ, HZK, TKC, CSH, csSortT: (c) => csSort(c), cshUpdateT: (c) => cshUpdate(c), csMat, csMesh, csD, csGeo, hzRe: () => scene.traverse((o) => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; }), MIS, MISS, REC, misStart, misEnd, misBegin, misTick, misOpen, misWx, ldScore, ldTouch, rwNear, get LND() { return LND; }, get wxOver() { return wxOver; }, get todOver() { return todOver; }, TH, thCell, thLife, thAge, thPos, thermAt, ridgeAt, liftAt, updateThermals, thClouds, gliderVs, thTip, plan, planOrbit, planGo, planTick, planSafe, planAlt, planUI, planTap, planStop, get MSD() { return MSD; }, MST, brProf, brHit, brAt, brTiles, get brJob() { return brJob; }, brFar, brSetupMs, get obBr() { return obBr; }, brCollect, updateBridges, LMG, LMK, lmHit, get LIFE() { return LIFE; }, lifeHit, TOD, todSet, todInfo, AST, LST, DYN, GLOW, landL, NIGHT, keyDir, sunDir, updateLights, zgTiles, get zgJob() { return zgJob; }, SLQ, get slJob() { return slJob; }, stars, starMat, sky, sun, hemi, zgTile, zgOcc, ZGSKY, zgBase, get ZG() { return ZG; }, obHit, treeHit, treeCell, obstacleCheck, obCollect, get obNear() { return obNear; }, get obHouse() { return obHouse; }, get obAir() { return obAir; }, aptGroup, scene, WX, WXP, wxSet, wxApply, fromLive, wxVisAt, updateWeather, turb, roadAt, rdTile, rdChains, rdDraw, buildHouses, buildTrees, get RDS() { return RDS; }, RLN, RLF, ctryAt, toLL, convLL, get conv() { return conv; }, houses, treeChunks, TU, MC, treeAt, conAt, watAt, urbAt, cropAt, chAt, rockAt, leafH, tcol, lc4, X0, Z0, CELL, ap, apStep, apSet, pad, padPoll, tilt, onMotion, LIVE, trIngest, trClear, cam, mapXY: (x, z) => mapFit && [(mapFit.ox + ((x - X0) / MC) * mapFit.s) / mapFit.dpr, (mapFit.oy + ((z - Z0) / MC) * mapFit.s) / mapFit.dpr], get rig() { return rig; }, geo, setTarget, jumpBehind, myTrail, get tgt() { return tgt; }, S, inp, settings, get state() { return state; }, get AC() { return AC; }, begin, selectStart, selectPlane, setView, placeStart, STARTS, PLANES, surface, groundH, step, RW, renderer, camera, openMap, toggleGear, drawn: () => drawn.length, nodes: () => nodes.size };
   setLoad('Pripravljeno', 1);
   $('load').classList.add('hide');
   if (state === 'menu') $('menu').classList.remove('hide');

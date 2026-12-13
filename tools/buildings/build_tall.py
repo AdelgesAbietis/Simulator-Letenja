@@ -58,6 +58,9 @@ for i, row in enumerate(b.itertuples()):
     recs.append((c.x, c.y, 0, (co, h, col)))
 print('skips', n_skip)
 # bell towers and masts from the infrastructure theme
+# heights the data leaves out where the 22 m of a typical tower is wrong: the belfry of the chapel by the hut on Kredarica (Kapela
+# Marije Snežne, 2515 m) is a small turret on its roof, 40 m from the heliport the game puts there
+KNOWN_H = [((-87044.9, -19013.3), 8)]
 inf = pq.read_table('inf_raw.parquet', columns=['class', 'height', 'names', 'geometry']).to_pandas()
 inf = inf[inf['class'].isin(['bell_tower', 'communication_tower', 'minaret'])].copy()
 ig = world(shapely.from_wkb(inf.geometry.values))
@@ -76,6 +79,8 @@ for i, row in enumerate(inf.itertuples()):
         m = g.minimum_rotated_rectangle; co = np.asarray(m.exterior.coords)
         e1, e2 = co[1] - co[0], co[2] - co[1]; w = float(np.clip(max(np.hypot(*e1), np.hypot(*e2)), 3, 16)); ang = float(np.arctan2(e1[1], e1[0])); c = g.centroid
     if h is None or h < 8 or h > 110: h = None
+    for (kx, kz), kh in KNOWN_H:
+        if np.hypot(c.x - kx, c.y - kz) < 15: h = kh
     bells.append([c.x, c.y, w, ang, h, False])
 BX = np.array([q[0] for q in bells]); BZ = np.array([q[1] for q in bells])
 # churches: nave as a rotated box, bell tower from the data when one is near, else a typical one at the west end
