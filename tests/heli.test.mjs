@@ -141,8 +141,9 @@ test('with the assist: lift-off, the height held with the lever in the middle, t
   assert.ok(Math.abs(v0 - 100 * KT) < 4 * KT, `cruising at ${kt(v0)} kt`);
   assert.ok(dv < 2 * KT && dy < 2, `in 15 s the speed changed by ${kt(dv)} kt and the height by ${dy.toFixed(2)} m`);
   assert.ok(S.trq > 0.38 && S.trq < 0.58, `100 kt takes ${pc(S.trq)} torque`);
-  // the stick back until it stops, then let go: it hovers on the spot
-  assert.ok(sim.run(60, () => { inp.pitch = HC.vT > 0.5 ? 1 : 0; }, watch), sim.log.crash);
+  // the stick back until it stops (as a pilot sees it, not the speed asked for), then let go: it hovers on the spot
+  let held = 0;
+  assert.ok(sim.run(60, () => { inp.pitch = sim.hs() > 1 && held < 59 ? 1 : 0; held += 1 / 120; }, watch), sim.log.crash);
   inp.pitch = 0;
   sim.run(10, null, watch);
   assert.ok(sim.hs() < 0.5 && Math.abs(S.vel.y) < 0.5, `hovering: ${sim.hs().toFixed(2)} m/s over the ground, ${S.vel.y.toFixed(2)} m/s up`);
@@ -161,6 +162,52 @@ test('with the assist: lift-off, the height held with the lever in the middle, t
   assert.ok(S.ground && sim.log.landed >= 1, 'landed and stopped');
   assert.ok(maxTrq <= 1.0001, `the assist keeps the torque within the transmission's limit: at most ${pc(maxTrq)}`);
   assert.ok(nrLo > 0.97 && nrHi < 1.03, `the rotor's speed held at ${pc(nrLo)} to ${pc(nrHi)}`);
+});
+
+test('with the assist the stick held back stops it in a hover and keeps it there; it backs up only after a second; let go slow, it stops on the spot', () => {
+  const sim = heli({ elev: 300 }), { S, HC, inp } = sim;
+  sim.air(500, 100 * KT);
+  // forward and right in the helicopter's heading (it flies north, -z), the speed along them
+  const vf = () => -S.vel.z, at = () => ({ x: S.pos.x, z: S.pos.z }), from = (p) => Math.hypot(S.pos.x - p.x, S.pos.z - p.z);
+  // the stick fully back at 100 knots, held until it has stopped and a little longer, as a pilot new to it would: it stops and stays
+  let t = 0;
+  while (t < 40 && !(t > 5 && sim.hs() < 0.5) && !sim.log.crash) { sim.run(1 / 120, () => { inp.pitch = 1; }); t += 1 / 120; }
+  assert.ok(!sim.log.crash, sim.log.crash);
+  assert.ok(t > 12 && t < 30, `stopped from 100 knots in ${t.toFixed(1)} s`);
+  sim.run(0.6, () => { inp.pitch = 1; });
+  assert.ok(sim.hs() < 0.6, `held back past the stop it stands: ${sim.hs().toFixed(2)} m/s`);
+  // let go right then (2.9 kept the speed asked for, 10 m/s backwards by then, and it flew off backwards): it stays where it stopped
+  inp.pitch = 0;
+  const p0 = at();
+  let back = 0;
+  sim.run(15, null, () => { back = Math.min(back, vf()); });
+  assert.ok(from(p0) < 4 && sim.hs() < 0.3, `15 s after letting go it is ${from(p0).toFixed(1)} m from where it stopped, at ${sim.hs().toFixed(2)} m/s`);
+  assert.ok(back > -2, `it never backed up faster than ${(-back).toFixed(2)} m/s`);
+  assert.ok(HC.hold, 'and holds the spot');
+  // from the hover, the stick back: a second later it backs up, no faster than 6 m/s; let go, it stops and holds the new spot
+  let v1 = 0;
+  sim.run(1, () => { inp.pitch = 1; }, () => { v1 = Math.min(v1, vf()); });
+  sim.run(4, () => { inp.pitch = 1; }, () => { v1 = Math.min(v1, vf()); });
+  assert.ok(v1 < -1 && v1 > -6.5, `held back in a hover it backs up at up to ${(-v1).toFixed(2)} m/s`);
+  inp.pitch = 0;
+  sim.run(8);
+  const p1 = at();
+  sim.run(10);
+  assert.ok(sim.hs() < 0.3 && from(p1) < 2, `let go it stops: ${sim.hs().toFixed(2)} m/s, ${from(p1).toFixed(2)} m in 10 s`);
+  // a short push forward: it moves a few metres and stops by itself
+  const p2 = at();
+  sim.run(1, () => { inp.pitch = -1; });
+  inp.pitch = 0;
+  sim.run(12);
+  assert.ok(from(p2) > 1 && from(p2) < 15 && sim.hs() < 0.3, `a nudge forward: ${from(p2).toFixed(1)} m, then ${sim.hs().toFixed(2)} m/s`);
+  // a long push: let go, it keeps the speed (under 15 km/h it would have stopped)
+  sim.run(8, () => { inp.pitch = -1; });
+  inp.pitch = 0;
+  sim.run(3);
+  const v2 = vf();
+  sim.run(10);
+  assert.ok(v2 > 8 && Math.abs(vf() - v2) < 1.5, `pushed for 8 s it flies on at ${vf().toFixed(1)} m/s (${v2.toFixed(1)} 10 s before)`);
+  assert.ok(!sim.log.crash, sim.log.crash);
 });
 
 test('with the assist the stick full to one side gives a balanced turn of about 30 degrees of bank at 100 knots, height and speed held', () => {

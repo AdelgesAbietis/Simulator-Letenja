@@ -277,7 +277,7 @@ body.coaching .coach{display:block}
     <div><b>Zakrilca</b><p>Več vzgona pri nizki hitrosti. Za vzlet prvi korak, za pristanek največ.</p></div>
     <div id="ctlGear"><b>Kolesa</b><p>PC-9M, A320neo, Eurofighter in Gripen: po vzletu jih dvigni, pred pristankom spusti, sicer pristaneš na trebuh.</p></div>
     <div><b>Eurofighter in Gripen</b><p>Plin čez oranžno oznako (86 %) vžge dodatno zgorevanje. Palica ukazuje preobremenitev do 9 g, elektronika ne pusti v prevelik napadni kot. Gumb Zračna zavora upočasni letalo, gripen po pristanku zavira še s kanardoma. V kabini je pred tabo HUD: hitrost v vozlih, višina v čevljih, Mach in g.</p></div>
-    <div><b>Black Hawk</b><p>S pomočjo pri letenju ročica kolektiva določa navpično hitrost: na sredini drži višino, višje se helikopter dviga, nižje spušča. Palica naprej ali nazaj spremeni hitrost, ki ostane, ko palico spustiš; v lebdenju z njo premakneš helikopter levo ali desno, spuščena pa ga drži na mestu. Brez pomoči je ročica pravi kolektiv, palica pa nagiba disk rotorja. Pedala obračajo nos. Navpično se ne spuščaj hitreje od 2 do 3 m/s: rotor zajame lasten vrtinec (vrtinčni obroč) in helikopter pada. Takrat pospeši naprej.</p></div>
+    <div><b>Black Hawk</b><p>S pomočjo pri letenju ročica kolektiva določa navpično hitrost: na sredini drži višino, višje se helikopter dviga, nižje spušča. Palica naprej ali nazaj spremeni hitrost, ki ostane, ko palico spustiš. Palica nazaj zavira do lebdenja: helikopter se ustavi in obstane, tudi če jo držiš dlje. V lebdenju z njo premakneš helikopter naprej, nazaj ali vstran, spuščena pa ga ustavi in drži na mestu. Brez pomoči je ročica pravi kolektiv, palica pa nagiba disk rotorja. Pedala obračajo nos. Navpično se ne spuščaj hitreje od 2 do 3 m/s: rotor zajame lasten vrtinec (vrtinčni obroč) in helikopter pada. Takrat pospeši naprej.</p></div>
     <div><b>Pogled</b><p>Zunanji pogled, kabina z instrumenti in pogled ob poti. Povleci po sliki za razgled, z dvema prstoma približaj.</p></div>
     <div><b>Avtopilot</b><p>Na kartici sledenja. Sam leti za izbranim letalom, brez izbranega drži višino, smer in hitrost. Premik palice ali plina ga izklopi.</p></div>
     <div><b>Pristanek</b><p>Leti počasi, spusti zakrilca, malo plina in tik nad stezo nežno dvigni nos. Lučke ob stezi: dve beli in dve rdeči pomenita pravilen prilet.</p></div>
@@ -5728,7 +5728,7 @@ void main() {
   // held with the lever in its middle, ci the collective's integrator, thT and phT the pitch and bank asked for, yr
   // the turn rate asked for (rad/s, to the right), mode what the lever means ('a' with the assist: the vertical speed; 'm' by hand:
   // the collective), t a clock for the vortex ring's shaking. HA: the main rotor as heliRotor last found it
-  const HC = { tp: 0, tr0: 0, ph0: 0, hdg: 0, vT: 0, hold: null, alt: null, ci: 0, thT: 0, phT: 0, yr: 0, mode: null, t: 0 },
+  const HC = { tp: 0, tr0: 0, ph0: 0, hdg: 0, vT: 0, det: 0, hold: null, alt: null, ci: 0, thT: 0, phT: 0, yr: 0, mode: null, t: 0 },
     HA = { T: 0, vit: 0, P: 0, Pmr: 0, Q: 0, vrs: 0, ge: 0, dl: 0, n: V3(), vc: 0, u: 0, mu: 0, OR: 1 },
     _hp = V3();
   // the induced velocity in units of the hover's (vh) for a climb x and a speed in the disc's plane y, both in vh too: in a climb and
@@ -5790,9 +5790,10 @@ void main() {
   const heliVz = (l) => (l > 0.54 ? ((l - 0.54) / 0.46) * AC.vsUp : l < 0.46 ? -((0.46 - l) / 0.46) * AC.vsDn : 0);
   const heliLever = (vz) => (vz > 0.05 ? 0.54 + (Math.min(vz, AC.vsUp) / AC.vsUp) * 0.46 : vz < -0.05 ? 0.46 - (Math.min(-vz, AC.vsDn) / AC.vsDn) * 0.46 : 0.5);
   // The control laws. With the assist (and the autopilot) the stick sets the speed: fore and aft it speeds up or slows down, let go
-  // the speed stays; slow, it moves sideways, and let go in a hover the helicopter holds its spot; above about 15 m/s it banks into a
-  // coordinated turn. The lever sets the vertical speed (its middle holds the height) and the collective follows on its own, never so
-  // high that the rotor droops or so low that it overspeeds, never into the vortex ring, ever more gently near the ground. By hand the
+  // the speed stays; slowing down it stops in a hover, however long it is held back; slow, it moves the helicopter every way, and let
+  // go it stops and holds its spot; above about 15 m/s it banks into a coordinated turn. The lever sets the vertical speed (its
+  // middle holds the height) and the collective follows on its own, never so high that the rotor droops or so low that it
+  // overspeeds, never into the vortex ring, ever more gently near the ground. By hand the
   // stick sets the attitude about a trim that follows where it is held (a force trim) and the lever is the collective. Both ways the
   // pedals turn the nose, which holds its heading when they are let go and follows the turn at speed
   function heliCtl(dt) {
@@ -5818,8 +5819,20 @@ void main() {
       let vfT, vrT = 0;
       if (ap.on) { vfT = ap.vD ?? vf; HC.vT = vf; HC.hold = null; if (settings.assist && S.thr !== 0.5) { S.thr = 0.5; setThrUI(); } }
       else {
-        if (Math.abs(inp.pitch) > 0.05) { HC.vT = clamp(HC.vT - inp.pitch * 3 * dt, Math.max(-10, vf - 12), Math.min(AC.vh, vf + 12)); HC.hold = null; }
-        else if (Math.abs(HC.vT) < 1.5 && Math.abs(inp.roll) < 0.05 && Math.hypot(V.x, V.z) < 2 && !S.ground) { HC.vT = 0; HC.hold ??= S.pos.clone(); }
+        // the speed asked for runs only a little ahead of the speed flown, so that let go it keeps about what it shows. Slowing down
+        // it stops at a hover: the speed asked for stays at nothing till the helicopter has stood still for a second, and only then,
+        // the stick still held, does it back up (or, pushed, creep ahead). Let go slow (under about 15 km/h) or backing up, it comes to
+        // a stop and holds the spot: who holds the stick back until it stops has it stop there
+        if (Math.abs(inp.pitch) > 0.05) {
+          let v = clamp(HC.vT - inp.pitch * 3 * dt, Math.max(-6, vf - 6), Math.min(AC.vh, vf + 5));
+          if (HC.vT * v < 0) HC.det = 1;
+          if (HC.det > 0) { v = 0; if (Math.abs(vf) < 1) HC.det -= dt; }
+          HC.vT = v; HC.hold = null;
+        } else {
+          HC.det = 0;
+          if (HC.vT < 4) HC.vT -= clamp(HC.vT, -2 * dt, 2 * dt);
+          if (Math.abs(HC.vT) < 1.5 && Math.abs(inp.roll) < 0.05 && Math.hypot(V.x, V.z) < 2 && !S.ground) { HC.vT = 0; HC.hold ??= S.pos.clone(); }
+        }
         if (Math.abs(inp.roll) > 0.05 || S.ground) HC.hold = null;
         // the engines at their limit: the speed held creeps down to what they can hold
         if (S.trq > 0.99 && HC.vT > vf) HC.vT = Math.max(vf, HC.vT - 2 * dt);
@@ -5974,7 +5987,7 @@ void main() {
     }
     S.q.setFromEuler(_e.set(th, -hdg, -ph, 'YXZ')); basis();
     heliRotor(1, S.col, S.vi, 1e4);
-    S.pe = HA.P; HC.tp = clamp(th, -0.2, 0.15); HC.tr0 = HC.ph0 = ph; HC.vT = S.vel.x * fx + S.vel.z * fz;
+    S.pe = HA.P; HC.tp = clamp(th, -0.2, 0.15); HC.tr0 = HC.ph0 = ph; HC.vT = S.vel.x * fx + S.vel.z * fz; HC.det = 0;
   }
   // the helicopter at a new start: rotor at 100 %, on the wheels with the collective down, in the air trimmed for the start's velocity
   function heliInit() {
@@ -8101,7 +8114,7 @@ void main() {
     const fw = settings.invert ? 'povleci navzdol' : 'potisni navzgor';
     if (AC.heli) {
       toast(S.ground ? (settings.assist ? `Ročico kolektiva potisni nad sredino in helikopter se dvigne, na sredini drži višino. Palico ${fw} in pospeši naprej, pedala obračajo nos.` : 'Brez pomoči: kolektiv počasi dvigni do okoli 65 % in helikopter se dvigne. Palica nagiba disk rotorja, pedala obračajo nos.')
-        : settings.assist ? 'Ročica kolektiva na sredini drži višino. Palica naprej ali nazaj spremeni hitrost, ki ostane, ko jo spustiš.' : 'Brez pomoči: kolektiv drži višino, palica nagiba helikopter.', 6500);
+        : settings.assist ? 'Ročica kolektiva na sredini drži višino. Palica naprej ali nazaj spremeni hitrost, ki ostane, ko jo spustiš; nazaj zavira do lebdenja, kjer helikopter obstane.' : 'Brez pomoči: kolektiv drži višino, palica nagiba helikopter.', 6500);
     } else if (AC.glider) toast(curStart.kind === 'rwy' ? `Vlečno letalo te je odložilo 600 m nad letališčem. ${thTip()}` : curStart.kind === 'app' ? 'Prilet: z zavorami uravnavaš strmino. Več zavor, bolj strmo.' : `Jadraš brez motorja. ${thTip()}`, 6000);
     else if (AC.fighter && curStart.kind === 'rwy') toast(`Potisni plin čez oranžno oznako pri 86 %: vžge se dodatno zgorevanje. Pri ${AC.vr} km/h ${settings.invert ? 'potisni palico navzgor' : 'povleci palico navzdol'}, takoj po vzletu dvigni kolesa.`, 6000);
     else if (AC.jet && curStart.kind === 'rwy') toast(`Zakrilca so na ${S.flapT}°. Dodaj plin do konca – motorja se zavrtita v nekaj sekundah. Pri ${AC.vr} km/h ${settings.invert ? 'potisni palico navzgor' : 'povleci palico navzdol'}, po vzletu dvigni kolesa.`, 5200);
@@ -8276,7 +8289,7 @@ void main() {
       id: 'kred', name: 'Reševanje na Kredarici', sub: `Black Hawk · vaja, z Brnika na Kredarico ${km(hb, hk)} km na čas`, plane: 'uh60', tod: 'day', timed: true,
       start: { kind: 'pad', key: 'H:BRNIK' }, wx: { base: 'clear' },
       plan: () => [{ x: hb.x, z: hb.z, n: 'Heliport Brnik', k: 'apt' }, { x: hk.x, z: hk.z, n: 'Heliport Kredarica', k: 'apt' }],
-      brief: `Skupna vaja gorskih reševalcev: Black Hawk hrvaške vojske čaka na vojaškem heliportu na Brniku. Poleti ${km(hb, hk)} km do Kredarice pod Triglavom in pristani na heliportu ob Triglavskem domu, ${Math.round(hk.h)} m visoko. Tam je zrak redek in rotor ima manj moči: pred ploščadjo upočasni skoraj do lebdenja in se spusti počasi, navpično pa ne hitreje od 2 m/s, sicer rotor zajame lasten vrtinec. Ura teče od starta, dokler helikopter na heliportu ne obstane. Pot je že v načrtu leta.`,
+      brief: `Skupna vaja gorskih reševalcev: Black Hawk hrvaške vojske čaka na vojaškem heliportu na Brniku. Poleti ${km(hb, hk)} km do Kredarice pod Triglavom in pristani na heliportu ob Triglavskem domu, ${Math.round(hk.h)} m visoko. Tam je zrak redek in rotor ima manj moči: pred ploščadjo upočasni skoraj do lebdenja in se spusti počasi, navpično pa ne hitreje od 2 m/s, sicer rotor zajame lasten vrtinec. Zaviraj pravočasno: pri 180 km/h se helikopter ustavi šele po okoli 600 m. Ura teče od starta, dokler helikopter na heliportu ne obstane. Pot je že v načrtu leta.`,
       go: 'Dvigni se in leti proti Kredarici. Ura že teče.',
       goals: [{ k: 'land', icao: 'H:KRED', where: 'na heliportu Kredarica', x: hk.x, z: hk.z }],
     });
