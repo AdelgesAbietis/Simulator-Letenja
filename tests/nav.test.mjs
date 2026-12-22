@@ -73,11 +73,12 @@ test('the map colour of high ground stays white after a high pixel with forest i
 // the map-edge turnaround and the autopilot: a Cessna-like aircraft flying west at X0 + 1100 m, inside the 1200 m margin
 function edgeSim(extra = {}) {
   const X0 = -200000, toasts = [], btn = { classList: { toggle() {} }, textContent: '' };
-  const sim = load(['bounds', 'ap', 'wrapPi', 'apHold', 'apSet', 'apStep', 'setTarget', 'clamp'], {
+  const sim = load(['bounds', 'ap', 'wrapPi', 'airV', 'apHold', 'apSet', 'apStep', 'setTarget', 'clamp'], {
     S: { pos: new THREE.Vector3(X0 + 1100, 1500, 0), vel: new THREE.Vector3(-60, 0, 0), q: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2), pv: new THREE.Vector3(), ground: false, crashed: false, agl: 1200, thr: 0.6 },
     X0, XM: 200000, Z0: -150000, ZM: 150000, _dq: new THREE.Quaternion(), YUP: new THREE.Vector3(0, 1, 0), toast: (m) => toasts.push(m), THREE, G: 9.81,
     AC: { bank: 0.6, vs: 25, vne: 80, mmo: 0, vsDn: 5, vsUp: 4, m: 1000, tst: 3000, pw: 120000 }, inp: { pitch: 0, roll: 0 }, state: 'fly',
     tgt: null, LIVE: new Map(), planOn: () => false, sigAt: () => 1, sosAt: () => 340, thrFor: () => 0.5, surface: () => ({ h: 300 }), setThrUI() {}, apUI() {},
+    turb: { wind: new THREE.Vector3() },
     tgtEl: el(), mkEl: el(), arEl: el(), $: () => btn, tgtCard() {}, ...extra,
   });
   return { sim, toasts, track: () => Math.atan2(sim.S.vel.x, -sim.S.vel.z) };

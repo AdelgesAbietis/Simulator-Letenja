@@ -77,6 +77,56 @@ test('the A320 nose gear folds forward, towards the nose, when the gear comes up
   assert.ok(half < down && up < half, `nose gear centre z ${down.toFixed(2)} (down), ${half.toFixed(2)} (half way), ${up.toFixed(2)} (up); the nose is at z ${nose.toFixed(2)}`);
 });
 
+// updatePlane only turned the legs: the models have no wheel wells, so the A320's folded main wheels hung up to a metre
+// below the wing roots for the whole flight and the PC-9's nose wheel 0.2 m below its nose
+test('retracted gear is not drawn (A320, PC-9); down or on its way it is, and fixed gear stays', () => {
+  for (const build of ['buildAirliner', 'buildPC9']) {
+    const sim = load([...KIT, build, 'tubeGeo', 'prof', 'sampleSt', 'nacGeo', 'finSlab', 'updatePlane'], {
+      ...kit(), rig: null, S: null, inp: { roll: 0, pitch: 0, yaw: 0 }, view: 0,
+    });
+    const R = (sim.rig = sim[build]()), legs = [...R.gear.main, R.gear.nose];
+    sim.S = { pos: V(0, 0, 0), q: new THREE.Quaternion(), prpm: 0, flap: 0, thr: 0, gearPos: 1 };
+    assert.equal(R.gear.main.length, 2);
+    // drawn means: the leg and everything above it up to the model's root is visible
+    const drawn = (o) => { for (let p = o; p && p !== R.root; p = p.parent) if (!p.visible) return false; return true; };
+    const at = (gearPos) => { sim.S.gearPos = gearPos; sim.updatePlane(0.016); return legs.map(drawn); };
+    assert.deepEqual(at(1), [true, true, true], `${build}: gear down`);
+    assert.deepEqual(at(0.5), [true, true, true], `${build}: gear half way`);
+    assert.deepEqual(at(0.05), [true, true, true], `${build}: gear nearly up`);
+    assert.deepEqual(at(0), [false, false, false], `${build}: gear up`);
+    // every wheel and strut hangs on one of the three legs, so nothing of the gear is left in the picture
+    for (const g of legs) assert.ok(g.children.length >= 2, `${build}: a leg with ${g.children.length} parts`);
+    assert.deepEqual(at(0.5), [true, true, true], `${build}: gear on its way down again`);
+    assert.deepEqual(at(1), [true, true, true], `${build}: gear down again`);
+  }
+  // the Cessna's fixed gear is no part of this: it has no legs that updatePlane could hide
+  const sim = load([...KIT, 'buildCessna'], kit());
+  assert.equal(sim.buildCessna().gear, null);
+});
+
+// The Black Hawk's cabin lining, bulkheads and floor are the only parts of an aircraft that receive shadows. Only the skin
+// cast, and into the shadow map three draws the faces turned away from the light: the roof and the wall towards the sun
+// were not in it, so the sun shone into the cabin through them
+test("the Black Hawk's cabin is shaded by its own roof and walls: the lining and both bulkheads cast shadows", () => {
+  const sim = load([...KIT, 'buildBlackHawk', 'bhSurf', 'BH_FUS', 'panelLines', 'bhDense', 'pchipAt', 'clamp', 'bhSec', 'bhRound', 'zRange', 'mixHex', '_gc1', 'sstep', 'inPoly',
+    'canvasTex', 'loftGeo', 'tintG', 'foilGeo', 'nacaT'], { ...kit(), isTouch: false, renderer: { capabilities: { getMaxAnisotropy: () => 1 } }, state: 'menu', S: { crashed: false } });
+  const R = sim.buildBlackHawk(); R.root.updateMatrixWorld(true);
+  const recv = [], cast = [];
+  R.ext.traverse((o) => { if (o.isMesh && o.receiveShadow) recv.push(o); if (o.isMesh && o.castShadow) cast.push(o); });
+  // the lining (drawn from inside), the bulkhead in front of the pedals, the one behind the cabin, and the floor
+  assert.deepEqual(recv.map((m) => m.geometry.type).sort(), ['BufferGeometry', 'PlaneGeometry', 'ShapeGeometry', 'ShapeGeometry']);
+  const lining = recv.find((m) => m.material.side === THREE.BackSide), bulkheads = recv.filter((m) => m.geometry.type === 'ShapeGeometry');
+  assert.ok(lining && lining.castShadow, 'the lining casts');
+  assert.deepEqual(bulkheads.map((m) => m.castShadow), [true, true], 'both bulkheads cast');
+  // What is in the shadow map over the cabin floor: three's ray test keeps a material's side as the shadow pass does (of a
+  // FrontSide skin the faces turned away from the light, of the BackSide lining those turned towards it). Straight up
+  // from the floor behind the right seat there is the roof lining; the skin alone leaves the floor open to the sun
+  const rc = new THREE.Raycaster(V(0.7, -0.8, -1.4), V(0, 1, 0), 0.03, 30);
+  const above = (list) => rc.intersectObjects(list, false).map((h) => h.object);
+  assert.ok(above(cast).includes(lining), 'no roof over the cabin floor in the shadow map');
+  assert.equal(above(cast.filter((m) => m !== lining)).length, 0, 'the skin alone already shaded the floor: this test checks nothing');
+});
+
 // D4: on motorways and expressways the lorry range (r < 0.17) hid the bus range (r < 0.025), so no bus was ever made there
 test('buses run on motorways and expressways too, where lorries stay at about one vehicle in six', () => {
   const sim = load(['carMake', 'lrnd', 'rng', 'CARC', 'TRKC', 'BUSC', 'LC'], { THREE });

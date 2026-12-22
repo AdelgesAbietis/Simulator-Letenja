@@ -45,7 +45,7 @@ const worldStubs = () => ({
   camera: { position: { x: 0, y: 500, z: 0 }, far: 20000, updateProjectionMatrix() {} }, sky: { position: { copy() {} } }, labels: [], scene: { fog: { near: 0, far: 20000 } },
   WX: { c: { lyC: 0, lyTop: 0, lyBot: 0 }, ref: 0 }, papiList: [], papi: { instanceColor: {} }, surface: () => ({ h: 0 }), TU: { uT: {} }, performance: { now: () => 0 },
   updateClouds() {}, updateRoads() {}, updateTall() {}, updateBridges() {}, updateThermals() {}, updateLife() {}, updateTrees() {}, updateHouses() {}, updateWeather() {},
-  wxVisAt: () => 20000, CSI: 0, HZK: { h: 2000, vis: 1, near: 100 }, HZ: { p: {}, q: {} }, toLL: () => [46.3, 14.2], conv: 0, convLL: () => 0, wxLive() {}, wxOver: null,
+  wxVisAt: () => 20000, lyIn: () => 0, CSI: 0, HZK: { h: 2000, vis: 1, near: 100 }, HZ: { p: {}, q: {} }, toLL: () => [46.3, 14.2], conv: 0, convLL: () => 0, wxLive() {}, wxOver: null,
 });
 
 // F4
@@ -78,7 +78,7 @@ test('a new flight or a restart starts without a stray "Letiš nad" toast from t
 // a mission that ends with a landing in Portorož, and what the pause, controls and mission dialogs need
 const MIS1 = { id: 'm1', name: 'Na morje', sub: '', plane: 'c172', brief: 'Pristani v Portorožu.', tod: 'day', goals: [{ k: 'land', icao: 'LJPZ', where: 'v Portorožu' }] };
 const dialogStubs = ($) => ({
-  $, state: 'fly', last: 0, performance: { now: () => 0 }, MIS: { on: null }, S: { vel: { length: () => 50 }, pos: { y: 800 }, thr: 0.5 }, WX: { info: '' }, todInfo: () => '', wxInfo() {},
+  $, state: 'fly', last: 0, performance: { now: () => 0 }, MIS: { on: null }, S: { vel: { length: () => 50 }, pos: { y: 800 }, thr: 0.5 }, hudSpeed: () => 50, WX: { info: '' }, todInfo: () => '', wxInfo() {},
   PLANES: [{ id: 'c172', name: 'Cessna 172' }], turb: { t: 100 }, tgtEl: { style: {} }, REC: { M: {} }, recSave() {}, misCards() {}, mmss: () => '', grade: () => '', ldLine: () => '',
   nTock: () => '', misRec: () => '', AC: { id: 'c172' },
 });

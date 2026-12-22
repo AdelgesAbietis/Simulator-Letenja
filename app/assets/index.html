@@ -207,7 +207,7 @@ body.coaching .coach{display:block}
     <label class="tg"><input type="checkbox" id="oSound"><b>Zvok motorja</b></label>
     <label class="tg"><input type="checkbox" id="oLabels"><b>Imena krajev, vrhov in letališč</b></label>
     <label class="tg"><input type="checkbox" id="oTilt"><b>Upravljanje z nagibanjem telefona</b><small>Telefon drži kot volan. Nagni levo ali desno za zavoj, zgornji rob proti sebi za vzpon, stran od sebe za spust. Gumb Sredina ponastavi lego, v kateri letalo leti naravnost. Palica na zaslonu deluje še naprej. Vklopiš ali izklopiš ga tudi med letom v meniju Pavza.</small></label>
-    <label class="tg"><input type="checkbox" id="oTurb"><b>Turbulenca</b><small>Rahlo premetavanje v zraku, močnejše nizko nad hribi. Lahka letala ga čutijo bolj kot potniško.</small></label>
+    <label class="tg"><input type="checkbox" id="oTurb"><b>Turbulenca</b><small>Premetavanje in tresljaji v zraku, močnejši v slabem vremenu in nizko nad hribi. Lahka letala jih čutijo bolj kot potniško.</small></label>
     <label class="tg"><input type="checkbox" id="oLife"><b>Promet na tleh in na vodi</b><small>Avtomobili, tovornjaki in vlaki na pravih cestah in progah, trajekti, tovorne ladje, jadrnice in čolni. Na šibkejših telefonih ga lahko izklopiš.</small></label>
     <label class="tg"><input type="checkbox" id="oTraffic"><b>Promet v živo</b><small>Prava letala, ki so ta trenutek v zraku okoli tebe (ADS-B, airplanes.live in adsb.lol). Potrebuje internet.</small></label>
     <label class="tg"><input type="checkbox" id="oShips"><b>Ladje v živo</b><small>Prave ladje, ki so ta trenutek na morju okoli tebe (AIS): tovorne ladje, tankerji, trajekti, ribiške ladje, jahte in jadrnice, na karti v barvah po vrsti. Potrebuje internet in brezplačen ključ: na aisstream.io se prijaviš (z GitHubom), v razdelku API Keys ustvariš ključ in ga prilepiš spodaj.</small></label>
@@ -375,7 +375,7 @@ vec3 hzSky(vec3 d) {
 vec3 hzHaze(vec3 d) { return hzSky(normalize(vec3(d.x, max(d.y, 0.0) * 0.3, d.z) + vec3(1e-5, 0.0, 0.0))); }`;
   THREE.ShaderChunk.fog_pars_vertex = '#ifdef USE_FOG\nvarying vec3 vFogW;\n#endif';
   THREE.ShaderChunk.fog_vertex = '#ifdef USE_FOG\nvFogW = (vec4(mvPosition.xyz, 0.0) * viewMatrix).xyz;\n#endif';
-  THREE.ShaderChunk.fog_pars_fragment = '#ifdef USE_FOG\nuniform vec3 fogColor; uniform float fogNear; uniform float fogFar; varying vec3 vFogW;\n' + HZ_GLSL + '\nuniform sampler2D csT; uniform vec4 csP; uniform vec4 csQ;\n#endif';
+  THREE.ShaderChunk.fog_pars_fragment = '#ifdef USE_FOG\nuniform vec3 fogColor; uniform float fogNear; uniform float fogFar; varying vec3 vFogW;\n' + HZ_GLSL + '\nuniform sampler2D csT; uniform vec4 csP; uniform vec4 csQ; uniform sampler2D tsT; uniform vec4 tsP;\n#endif';
   // optical depth: 3 at fogFar for a level line of sight, less upwards, more downwards (the haze thins out with height)
   THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
   float fogD = length(vFogW), fogX = vFogW.y / hzP.x;
@@ -396,20 +396,42 @@ vec3 hzHaze(vec3 d) { return hzSky(normalize(vec3(d.x, max(d.y, 0.0) * 0.3, d.z)
   CSH.t = new THREE.DataTexture(CSH.d, CSH.n, CSH.n, THREE.RedFormat, THREE.UnsignedByteType);
   CSH.t.magFilter = CSH.t.minFilter = THREE.LinearFilter; CSH.t.generateMipmaps = false; CSH.t.needsUpdate = true; CSH.t.isTexture = false;
   HZU.csT = { value: CSH.t }; HZU.csP = { value: CSH.p }; HZU.csQ = { value: CSH.q };
-  THREE.ShaderChunk.lights_fragment_end += `
+  // terrain shadows (see tsSweep): the shadow ceiling of a square of 200 m cells round the camera, 16 bits in two bytes;
+  // tsP: x, y the square's corner, z 1 / its size, w how strong (0: not read at all). A texture set up like the clouds'
+  const TSH = { n: isTouch ? 192 : 256, c: 200, p: { x: 0, y: 0, z: 0, w: 0 }, ok: false, cx: 0, cz: 0, lx: 0, ly: 0, lz: 0 };
+  TSH.H = new Float32Array(TSH.n * TSH.n); TSH.S = new Float32Array(TSH.n * TSH.n); TSH.d = new Uint8Array(TSH.n * TSH.n * 2);
+  TSH.t = new THREE.DataTexture(TSH.d, TSH.n, TSH.n, THREE.RGFormat, THREE.UnsignedByteType);
+  TSH.t.magFilter = TSH.t.minFilter = THREE.LinearFilter; TSH.t.generateMipmaps = false; TSH.t.needsUpdate = true; TSH.t.isTexture = false;
+  HZU.tsT = { value: TSH.t }; HZU.tsP = { value: TSH.p };
+  // csSh: the share of the sun's or the moon's light that reaches the point, past the clouds and past the mountains towards
+  // the sun (a point up to 16 m under the ceiling is in half shadow, which hides the 200 m cells; the square's rim fades
+  // out). It is worked out before the lights are summed and dims the directional light alone: scaled into the whole of the
+  // direct light, as it was, it also cut the landing light's beam in a mountain's shadow at sunrise and sunset. The
+  // directional light is found by a line of three's own chunk; should a later three.js word it otherwise, the shadows of
+  // clouds and mountains are off and the console says so (a test checks the copy in app/assets)
+  const CS_AT = 'getDirectionalLightInfo( directionalLight, directLight );';
+  if (THREE.ShaderChunk.lights_fragment_begin.split(CS_AT).length !== 2) console.warn('three.js: lights_fragment_begin has changed, cloud and terrain shadows are off');
+  THREE.ShaderChunk.lights_fragment_begin = `
 float csSh = 1.0;
 #ifdef USE_FOG
 {
   vec3 csW = cameraPosition + vFogW;
   if (csW.y < csP.w && hzSun.y > 0.03) {
     vec2 q = (csW.xz + hzSun.xz / hzSun.y * (csP.w - csW.y) - csP.xy) * csP.z;
-    if (q.x > 0.0 && q.y > 0.0 && q.x < 1.0 && q.y < 1.0) {
-      csSh = 1.0 - texture2D(csT, q).r * csQ.x * smoothstep(0.03, 0.12, hzSun.y);
-      reflectedLight.directDiffuse *= csSh; reflectedLight.directSpecular *= csSh;
+    if (q.x > 0.0 && q.y > 0.0 && q.x < 1.0 && q.y < 1.0) csSh = 1.0 - texture2D(csT, q).r * csQ.x * smoothstep(0.03, 0.12, hzSun.y);
+  }
+  if (tsP.w > 0.0) {
+    vec2 tq = (csW.xz - tsP.xy) * tsP.z, tf = abs(tq - 0.5) * 2.0;
+    float tm = max(tf.x, tf.y);
+    if (tm < 1.0) {
+      vec2 te = texture2D(tsT, tq).rg;
+      float tH = (te.r * 65280.0 + te.g * 255.0) * 0.125 - 500.0;
+      csSh *= 1.0 - tsP.w * (1.0 - smoothstep(0.85, 1.0, tm)) * (1.0 - smoothstep(tH - 12.0, tH + 12.0, csW.y + 4.0));
     }
   }
 }
-#endif`;
+#endif
+` + THREE.ShaderChunk.lights_fragment_begin.replace(CS_AT, CS_AT + '\n\t\tdirectLight.color *= csSh;');
   for (const k in THREE.ShaderLib) { const s = THREE.ShaderLib[k]; if (s.fragmentShader && s.fragmentShader.includes('<fog_fragment>')) Object.assign(s.uniforms, HZU); }
   Object.assign(THREE.UniformsLib.fog, HZU);
   setLoad('Nalagam relief …', 0.1);
@@ -519,7 +541,8 @@ float csSh = 1.0;
     }
     return { h: g, water: false };
   }
-  const slopeAt = (x, z) => (Math.abs(groundH(x + 20, z) - groundH(x - 20, z)) + Math.abs(groundH(x, z + 20) - groundH(x, z - 20))) / 40;
+  // how steep the ground is (rise over run): the length of its gradient, the same whichever way the slope faces
+  const slopeAt = (x, z) => Math.hypot(groundH(x + 20, z) - groundH(x - 20, z), groundH(x, z + 20) - groundH(x, z - 20)) / 40;
   // box-filtered pyramid for distant terrain
   const mips = [{ w: W, h: H, a: hgt, c: CELL }];
   for (let k = 1; k < 9; k++) {
@@ -581,7 +604,7 @@ float csSh = 1.0;
   // ---------------------------------------------------------------- renderer & scene
   const canvas = $('c');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  let pr = Math.min(devicePixelRatio || 1, isTouch ? 1.5 : 2);
+  const pr = Math.min(devicePixelRatio || 1, isTouch ? 1.5 : 2);
   renderer.setPixelRatio(pr);
   renderer.setSize(innerWidth, innerHeight, false);
   renderer.toneMapping = THREE.NeutralToneMapping;
@@ -598,13 +621,19 @@ float csSh = 1.0;
   { const az = THREE.MathUtils.degToRad(245), el = THREE.MathUtils.degToRad(32); sunDir.set(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)).normalize(); keyDir.copy(sunDir); }
   const sky = new THREE.Mesh(new THREE.SphereGeometry(70000, 32, 16), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
-    uniforms: { ...HZU, sunD: { value: sunDir }, sunV: { value: 1 }, sunC: { value: new THREE.Color(1, 0.93, 0.78) }, moonD: { value: new THREE.Vector3(0, -1, 0) }, moonV: { value: 0 } },
+    uniforms: { ...HZU, sunD: { value: sunDir }, sunV: { value: 1 }, sunC: { value: new THREE.Color(1, 0.93, 0.78) }, sunP: { value: new THREE.Vector3(16, 4, 0) }, moonD: { value: new THREE.Vector3(0, -1, 0) }, moonV: { value: 0 } },
     vertexShader: 'varying vec3 vD; void main(){ vD = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position, 1.0); gl_Position = p.xyww; }',
-    fragmentShader: `uniform vec3 sunD; uniform float sunV; uniform vec3 sunC; uniform vec3 moonD; uniform float moonV; varying vec3 vD;
+    fragmentShader: `uniform vec3 sunD; uniform float sunV; uniform vec3 sunC; uniform vec3 sunP; uniform vec3 moonD; uniform float moonV; varying vec3 vD;
       ${HZ_GLSL}
       void main(){ vec3 d = normalize(vD); float y = d.y; vec3 c = hzSky(d);
         if (y < 0.0) c *= 1.0 - min(-y * 2.0, 0.22) * (1.0 - hzP.y);   // not inside a cloud, where all is one grey
-        float s = max(dot(d, sunD), 0.0); c += sunC * pow(s, 1500.0) * 9.0 * sunV;
+        // the sun: a disc as large as the moon's with a darker limb, in an aureole (it was one blob, white for 3 degrees round
+        // its centre, that faded out in place at sunset). Low down it is flatter, dimmer and, by sunC, red, and it sets behind
+        // the horizon. t2 is the squared angle from its centre; sunP: disc gain, aureole gain, flattening (see sunLook)
+        vec3 dd = d - sunD; dd.y *= 1.0 + sunP.z; float t2 = dot(dd, dd);
+        const float R2 = 0.0095 * 0.0095;
+        float disc = (1.0 - smoothstep(R2 * 0.72, R2, t2)) * (0.55 + 0.45 * sqrt(max(1.0 - t2 / R2, 0.0))) * smoothstep(-0.002, 0.003, y);
+        c += sunC * sunV * (disc * sunP.x + exp(-750.0 * t2) * sunP.y);
         // the moon: a disc lit from the side of the sun, and a faint halo
         if (moonV > 0.001) {
           float mc = dot(d, moonD);
@@ -621,12 +650,16 @@ float csSh = 1.0;
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }` }));
-  sky.renderOrder = -10; sky.frustumCulled = false; scene.add(sky);
+  // drawn after everything else that is opaque: its depth is the far plane (xyww), so its shader runs only where nothing
+  // covers the sky, not under the terrain and the cockpit too (it was drawn first). Whatever else does not write depth
+  // (stars, clouds, light points, glass) is transparent and comes after all opaque things anyway
+  sky.renderOrder = 1000; sky.frustumCulled = false; scene.add(sky);
   const hemi = new THREE.HemisphereLight(0xa9c8ec, 0x4a5236, 0.8); scene.add(hemi);
   const sun = new THREE.DirectionalLight(0xfff1dd, 3.0);
   sun.castShadow = true; sun.shadow.mapSize.set(isTouch ? 1024 : 2048, isTouch ? 1024 : 2048);
-  { const s = sun.shadow.camera; s.left = -14; s.right = 14; s.top = 14; s.bottom = -14; s.near = 10; s.far = 9000; }
-  sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
+  // the shadow box: +-14 m here, sized to the span by selectPlane; updateShadow sets its depth range and the bias every frame
+  { const s = sun.shadow.camera; s.left = -14; s.right = 14; s.top = 14; s.bottom = -14; }
+  sun.shadow.normalBias = 0.03;
   scene.add(sun, sun.target);
 
   // detail texture: tileable noise multiplied over the terrain colours
@@ -678,8 +711,9 @@ float csSh = 1.0;
     t.userData.mean = new THREE.Vector4(...sum.map((v) => v / (S * S * 255)));   // in place of the fine layers far away
     t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true;
     t.colorSpace = THREE.NoColorSpace; t.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy()); t.needsUpdate = true;
-    // crowns and rock with their slopes alongside (one texture read for the height and the bump instead of three)
-    for (const [ch, key] of [[1, 'crown'], [2, 'rock']]) {
+    // crowns, rock and (from the fine noise) water waves with their slopes alongside: one texture read for the height and
+    // the bump instead of three
+    for (const [ch, key] of [[0, 'wave'], [1, 'crown'], [2, 'rock']]) {
       const E = new Uint8Array(S * S * 4);
       for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
         const k = (y * S + x) * 4, kx = (y * S + ((x + 1) % S)) * 4, kz = (((y + 1) % S) * S + x) * 4;
@@ -689,11 +723,14 @@ float csSh = 1.0;
       u.wrapS = u.wrapT = THREE.RepeatWrapping; u.magFilter = THREE.LinearFilter; u.minFilter = THREE.LinearMipmapLinearFilter; u.generateMipmaps = true;
       u.colorSpace = THREE.NoColorSpace; u.anisotropy = t.anisotropy; u.needsUpdate = true; t.userData[key] = u;
     }
+    // the water is two layers of waves: the mean height of two unrelated texels, the highest sixth of all such means sorted
+    // from the top. foamLevel reads off it the height above which a given share of the sea lies
+    { const A = new Float32Array(S * S); for (let k = 0; k < S * S; k++) A[k] = (D[k * 4] + D[((k * 40503 + 12345) & 65535) * 4]) / 510; A.sort(); t.userData.foam = A.slice(Math.floor(S * S * 0.84)).reverse(); }
     return t;
   }
   // terrain material: vertex colours from the land cover, plus per-pixel fields, real roads, forest canopy and water
   const NIGHT = { value: 0 };
-  const TU = { uT: { value: 0 }, uSun: { value: keyDir }, uSky: { value: TOP }, uHor: { value: HOR }, uSnow: { value: 0 }, uSnowH: { value: 4000 }, uNight: NIGHT, uDet: { value: null }, uDetM: { value: new THREE.Vector4(0.5, 0.5, 0.5, 0.5) }, uDetC: { value: null }, uDetR: { value: null }, uSpecC: { value: new THREE.Color(1, 0.93, 0.8) }, uLt: { value: 1 } };
+  const TU = { uT: { value: 0 }, uSun: { value: keyDir }, uSky: { value: TOP }, uHor: { value: HOR }, uSnow: { value: 0 }, uSnowH: { value: 4000 }, uNight: NIGHT, uDet: { value: null }, uDetM: { value: new THREE.Vector4(0.5, 0.5, 0.5, 0.5) }, uDetC: { value: null }, uDetR: { value: null }, uDetW: { value: null }, uSea: { value: new THREE.Vector4(0.014, 1, 1, 0) }, uWv: { value: new THREE.Vector3(0, 0, 1) }, uSpecC: { value: new THREE.Color(1, 0.93, 0.8) }, uLt: { value: 1 }, uKy: { value: 1 } };
   // ---------------------------------------------------------------- roads (OpenStreetMap via Overture Maps)
   // roads.bin: 2048 m tiles, per class merged polylines, delta varints in 2 m steps
   let RDS = null;
@@ -836,7 +873,7 @@ float csSh = 1.0;
     return rcT[Math.min(127, Math.floor((z - J * 512) / 4)) * 128 + Math.min(127, Math.floor((x - I * 512) / 4))];
   }
   const tMat = new THREE.MeshLambertMaterial({ vertexColors: true, map: detailTex() });
-  TU.uDet.value = detailTex2(); TU.uDetM.value.copy(TU.uDet.value.userData.mean); TU.uDetC.value = TU.uDet.value.userData.crown; TU.uDetR.value = TU.uDet.value.userData.rock;
+  TU.uDet.value = detailTex2(); TU.uDetM.value.copy(TU.uDet.value.userData.mean); TU.uDetC.value = TU.uDet.value.userData.crown; TU.uDetR.value = TU.uDet.value.userData.rock; TU.uDetW.value = TU.uDet.value.userData.wave;
   tMat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, TU);
     sh.vertexShader = sh.vertexShader
@@ -844,8 +881,8 @@ float csSh = 1.0;
       .replace('#include <project_vertex>', '#include <project_vertex>\nvLC = lc; vL2 = lc2; vWP = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = objectNormal;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-uniform float uT; uniform vec3 uSun; uniform vec3 uSky; uniform vec3 uHor; uniform float uNight; uniform vec3 uSpecC; uniform float uLt;
-uniform sampler2D uRN; uniform sampler2D uRF; uniform float uSlN[64]; uniform float uSlF[64]; uniform float uSnow; uniform float uSnowH; uniform sampler2D uDet; uniform vec4 uDetM; uniform sampler2D uDetC; uniform sampler2D uDetR;
+uniform vec3 uSun; uniform vec3 uSky; uniform vec3 uHor; uniform float uNight; uniform vec3 uSpecC; uniform float uLt; uniform float uKy; uniform vec4 uSea; uniform vec3 uWv;
+uniform sampler2D uRN; uniform sampler2D uRF; uniform float uSlN[64]; uniform float uSlF[64]; uniform float uSnow; uniform float uSnowH; uniform sampler2D uDet; uniform vec4 uDetM; uniform sampler2D uDetC; uniform sampler2D uDetR; uniform sampler2D uDetW;
 varying vec4 vLC; varying vec2 vL2; varying vec3 vWP; varying vec3 vWN;
 float h21(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -948,24 +985,50 @@ float rdM = 0.0; vec3 nEmis = vec3(0.0); vec2 bumpW = vec2(0.0); float aoT = 1.0
   float wm = smoothstep(0.44, 0.56, vLC.x) * (1.0 - rdM);
   if (wm > 0.0) {
     vec2 P = vWP.xz;
-    float dcam = distance(cameraPosition, vWP), fade = 1.0 - smoothstep(1500.0, 14000.0, dcam);
-    vec2 a1 = fract((P + vec2(uT * 0.9, uT * 0.6)) / 3648.0) * 64.0, a2 = fract((P + vec2(-uT * 0.7, uT * 1.1)) / 2176.0) * 64.0;
-    float c1 = texture2D(map, a1).r, c2 = texture2D(map, a2).r, e = 1.0 / 128.0;
-    float dx = texture2D(map, a1 + vec2(e, 0.0)).r - c1 + texture2D(map, a2 + vec2(e, 0.0)).r - c2;
-    float dz = texture2D(map, a1 + vec2(0.0, e)).r - c1 + texture2D(map, a2 + vec2(0.0, e)).r - c2;
-    vec3 N = normalize(vec3(-dx * 5.0 * fade, 1.0, -dz * 5.0 * fade));
+    float dcam = distance(cameraPosition, vWP), fade = 1.0 - smoothstep(1500.0, 14000.0, dcam), lk = vWP.y > 40.0 ? 0.5 : 1.0;
+    // two layers of waves that drift with the wind (uWv.xy), one read each: the height in r, its slopes in g and b (it was
+    // six reads of the detail map, the same in a calm and in a storm). uSea: x the mean square slope of the waves too small
+    // to draw, y how steep the drawn ones are, z the height above which the sea is white, w the share of it that is. Inland
+    // water (above 40 m) is half as rough
+    vec3 w1 = texture2D(uDetW, (P - uWv.xy) / 57.0).rgb, w2 = texture2D(uDetW, (P - uWv.xy * 1.4 + vec2(11.0, 23.0)) / 34.0).rgb;
+    vec2 sl = (w1.gb + w2.gb - 1.004) * (uSea.y * lk * fade);
+    vec3 N = normalize(vec3(sl.x, 1.0, sl.y));
     vec3 V = normalize(cameraPosition - vWP);
-    float fr = 0.03 + 0.97 * pow(1.0 - max(dot(N, V), 0.0), 5.0);
-    vec3 deep = vWP.y > 40.0 ? vec3(0.022, 0.105, 0.11) : vec3(0.012, 0.06, 0.12);
+    float fr = 0.03 + 0.97 * pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 5.0);
+    // shallows near the camera: the water share falls from 1 to 0 over the last 100 m to the shore (further off the
+    // terrain's vertices are too far apart for that, the band would be hundreds of metres wide). Turquoise and bright at
+    // sea level (sk), greener and less marked inland, where a narrow river is shallows from bank to bank
+    float sn = 1.0 - smoothstep(3000.0, 9000.0, dcam), sh = (1.0 - smoothstep(0.58, 0.95, vLC.x)) * sn, sk = 1.0 - smoothstep(3.0, 12.0, vWP.y);
+    vec3 deep = lk < 0.75 ? vec3(0.022, 0.105, 0.11) : vec3(0.012, 0.06, 0.12);
+    deep = mix(deep, lk < 0.75 ? vec3(0.05, 0.20, 0.15) : vec3(0.03, 0.24, 0.22), (0.6 + 0.2 * sk) * sh) * (1.0 + (0.7 + 0.8 * sk) * sh);
     vec3 R = reflect(-V, N);
-    float sd = max(dot(R, uSun), 0.0);
-    float sp = pow(sd, 240.0) * 6.0 * (0.25 + 0.75 * fade) + pow(sd, 16.0) * 0.1;
+    // the sun's glitter (Cox and Munk): the share of wave facets that mirror the sun to the eye, from the mean square
+    // slope m2, which grows with the wind; nearer the camera the drawn waves carry a part of it. A calm lake gives a small
+    // bright image of the sun, a breezy sea a long path of light towards a low sun. The 3 makes uSpecC, a third of the
+    // sun's strength, the whole of it; uWv.z is what the weather lets through (nothing under an overcast). Not worked out
+    // for a light under the horizon
+    float sp = 0.0;
+    if (uSun.y > 0.0 && uWv.z > 0.0) {
+      float m2 = uSea.x * lk * (1.0 - 0.6 * fade);
+      vec3 Hh = normalize(V + uSun);
+      float nh = max(dot(N, Hh), 1e-3), n2 = nh * nh, t2 = (1.0 - n2) / n2;
+      sp = min(3.0 * exp(-t2 / m2) / (3.1416 * m2 * n2 * n2) * (0.02 + 0.98 * pow(1.0 - clamp(dot(V, Hh), 0.0, 1.0), 5.0)) / (4.0 * max(dot(N, V), 0.1)), 30.0) * uWv.z;
+    }
 #ifdef USE_FOG
     vec3 sky = hzSky(normalize(vec3(R.x, max(R.y, 0.0), R.z)));
 #else
     vec3 sky = mix(uHor, uSky, clamp(R.y * 1.6, 0.0, 1.0));
 #endif
-    vec3 wc = deep * (0.55 + 0.6 * max(uSun.y, 0.0)) * uLt * (0.65 + 0.35 * csSh) + sky * fr * 0.95 + uSpecC * sp * csSh;
+    float lt = (0.55 + 0.6 * max(uSun.y, 0.0) * uKy) * uLt * (0.65 + 0.35 * csSh);
+    vec3 wc = deep * lt + sky * fr * 0.95 + uSpecC * sp * csSh;
+    if (sk > 0.0) {
+      // white water at sea level: whitecaps where the two layers together stand above uSea.z (far off, where the texture
+      // is too coarse to show them, their share as a tint), and near the camera a broken line of surf along the shore,
+      // stronger in more wind
+      float cap = mix(uSea.w, smoothstep(uSea.z, uSea.z + 0.03, 0.5 * (w1.r + w2.r)), 1.0 - smoothstep(400.0, 1600.0, dcam));
+      float surf = smoothstep(0.50, 0.56, vLC.x) * (1.0 - smoothstep(0.58, 0.68, vLC.x)) * smoothstep(0.42, 0.70, w1.r) * clamp(uSea.y * 0.5, 0.25, 1.0) * sn;
+      wc = mix(wc, vec3(0.86, 0.9, 0.92) * lt, max(cap, surf) * sk);
+    }
     outgoingLight = mix(outgoingLight, wc, wm);
   }
 }
@@ -1026,9 +1089,30 @@ float rdM = 0.0; vec3 nEmis = vec3(0.0); vec2 bumpW = vec2(0.0); float aoT = 1.0
     }
   }
   const hB = (x, z) => { const fx = (x - X0) / CELL - 0.5, fz = (z - Z0) / CELL - 0.5, i = Math.floor(fx), j = Math.floor(fz), tx = fx - i, tz = fz - j, a = hA(i, j), b = hA(i + 1, j), c = hA(i, j + 1), d = hA(i + 1, j + 1); return a + (b - a) * tx + (c - a) * tz + (a - b - c + d) * tx * tz; };
+  // What the levels above L0 show of the ground. They took their heights from the pyramid level whose cell is the vertex
+  // spacing s, which at the vertices (the cells' corners) is the mean of a 2s x 2s square: Triglav stood 440 m too low
+  // seen from Bled. The filtered heights and their slopes also picked the colours, so far limestone turned green.
+  // tcolG: tcol with the true ground at the point: the height of the 100 m grid there (bilinear, as hB) and the slope of
+  // that same surface, over 100 m like the slope of a leaf's own mesh
+  function tcolG(x, z, o) {
+    const fx = (x - X0) / CELL - 0.5, fz = (z - Z0) / CELL - 0.5, i = Math.floor(fx), j = Math.floor(fz), tx = fx - i, tz = fz - j;
+    const a = hA(i, j), b = hA(i + 1, j), c = hA(i, j + 1), d = hA(i + 1, j + 1), e = a - b - c + d;
+    const dx = (b - a + e * tz) / CELL, dz = (c - a + e * tx) / CELL;
+    tcol(x, z, a + (b - a) * tx + (c - a) * tz + e * tx * tz, 1 / Math.sqrt(dx * dx + 1 + dz * dz), o);
+  }
+  // waterH: the water level at a vertex of the levels above L0 (a corner of four cells): the lowest of those cells that hold
+  // water (the sea is 0, a lake has its level), or h where none does. A filtered height lifts the sea along a steep coast
+  function waterH(x, z, h) {
+    const i = Math.floor((x - X0) / CELL - 0.5), j = Math.floor((z - Z0) / CELL - 0.5);
+    let w = 1e9;
+    for (let b = 0; b < 2; b++) for (let a = 0; a < 2; a++) if (pA(LDw, i + a, j + b) >> 4 >= 8) w = Math.min(w, hA(i + a, j + b));
+    return w < 1e9 ? w : h;
+  }
   function buildNode(n) {
     const s = n.size / NQ, L = n.L, B = L === 0 ? 1 : 3, P = V1 + 2 * B, hs = new Float32Array(P * P);
-    for (let j = 0; j < P; j++) { const z = n.z + (j - B) * s; for (let i = 0; i < P; i++) { const x = n.x + (i - B) * s; hs[j * P + i] = L === 0 ? leafH(x, z) : mipH(L - 1, x, z); } }
+    // heights: from L2 up the pyramid level whose cell is s / 2, so that a vertex is the mean of the s x s square round it.
+    // L1 keeps the 100 m grid's own corners (the mean of 2s x 2s): leafH there would double the time an L1 node takes
+    for (let j = 0; j < P; j++) { const z = n.z + (j - B) * s; for (let i = 0; i < P; i++) { const x = n.x + (i - B) * s; hs[j * P + i] = L === 0 ? leafH(x, z) : mipH(L < 2 ? 0 : L - 2, x, z); } }
     const nv = V1 * V1 + ring.length, pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), lcb = new Uint8Array(nv * 4), l2b = new Uint8Array(nv * 2);
     const SS = L === 2 || L === 3 ? 2 : 1;
     let mn = 1e9, mx = -1e9;
@@ -1036,16 +1120,19 @@ float rdM = 0.0; vec3 nEmis = vec3(0.0); vec2 bumpW = vec2(0.0); float aoT = 1.0
       const k = j * V1 + i, x = n.x + i * s, z = n.z + j * s, o = (j + B) * P + i + B, h = hs[o];
       const dx = (hs[o + 1] - hs[o - 1]) / (2 * s), dz = (hs[o + P] - hs[o - P]) / (2 * s);
       const il = 1 / Math.sqrt(dx * dx + 1 + dz * dz);
-      pos[k * 3] = i * s; pos[k * 3 + 1] = h; pos[k * 3 + 2] = j * s;
       nor[k * 3] = -dx * il; nor[k * 3 + 1] = il; nor[k * 3 + 2] = -dz * il;
       if (SS > 1) {
         let r = 0, gg = 0, b = 0, l0 = 0, l1 = 0, l2 = 0, l3 = 0, rr = 0;
         for (let sj = 0; sj < SS; sj++) for (let si = 0; si < SS; si++) {
-          tcol(x + ((si + 0.5) / SS - 0.5) * s, z + ((sj + 0.5) / SS - 0.5) * s, h, il, c3);
+          tcolG(x + ((si + 0.5) / SS - 0.5) * s, z + ((sj + 0.5) / SS - 0.5) * s, c3);
           r += c3[0]; gg += c3[1]; b += c3[2]; l0 += lc4[0]; l1 += lc4[1]; l2 += lc4[2]; l3 += lc4[3]; rr += lc5[0];
         }
         const q = 1 / (SS * SS); c3[0] = r * q; c3[1] = gg * q; c3[2] = b * q; lc4[0] = l0 * q; lc4[1] = l1 * q; lc4[2] = l2 * q; lc4[3] = l3 * q; lc5[0] = rr * q;
-      } else tcol(x, z, h, il, c3);
+      } else if (L) tcolG(x, z, c3);
+      else tcol(x, z, h, il, c3);
+      // the drawn height: water of the levels above L0 lies at its own level (shading and shelter keep the filtered h)
+      const hp = L && lc4[0] > 0.5 ? waterH(x, z, h) : h;
+      pos[k * 3] = i * s; pos[k * 3 + 1] = hp; pos[k * 3 + 2] = j * s;
       col[k * 3] = c3[0]; col[k * 3 + 1] = c3[1]; col[k * 3 + 2] = c3[2];
       lcb[k * 4] = lc4[0] * 255; lcb[k * 4 + 1] = lc4[1] * 255; lcb[k * 4 + 2] = lc4[2] * 255; lcb[k * 4 + 3] = lc4[3] * 255;
       {
@@ -1062,10 +1149,11 @@ float rdM = 0.0; vec3 nEmis = vec3(0.0); vec2 bumpW = vec2(0.0); float aoT = 1.0
         l2b[k * 2] = lc5[0] * 255; l2b[k * 2 + 1] = clamp(1 + rel * 0.8, 0.5, 1) * 255;
       }
       uv[k * 2] = x / 160; uv[k * 2 + 1] = z / 160;
-      if (h < mn) mn = h; if (h > mx) mx = h;
+      if (hp < mn) mn = hp; if (hp > mx) mx = hp;
     }
     if (L >= 2) { nodeBlur(col, 3, 1); nodeBlur(lcb, 4, 1); nodeBlur(l2b, 2, 0); }
-    const drop = s * 0.5 + 20;
+    // the skirt hides the step to a neighbour of the next level; 0.6 s covers the sharper heights of the levels from L2 up
+    const drop = s * 0.6 + 20;
     for (let r = 0; r < ring.length; r++) {
       const e = ring[r], k = V1 * V1 + r;
       for (let c = 0; c < 3; c++) { pos[k * 3 + c] = pos[e * 3 + c]; nor[k * 3 + c] = nor[e * 3 + c]; col[k * 3 + c] = col[e * 3 + c]; }
@@ -1135,6 +1223,20 @@ float rdM = 0.0; vec3 nEmis = vec3(0.0); vec2 bumpW = vec2(0.0); float aoT = 1.0
     return { ...r, ax: a.x, az: a.z, bx: b.x, bz: b.z, ux: dx / len, uz: dz / len, len };
   });
   rwList = RW;
+  // Every runway is laid on its ground. The flattened ground is stored in whole metres, while the published elevations of
+  // the airports outside Slovenia have a decimal: at Reka, Zagreb, Venice 04R, Klagenfurt and five more the ground was up to
+  // half a metre ABOVE the runway quad (grass drawn over the asphalt, lights buried), at Pula and Rivolto the quad floated
+  // half a metre over it. rwElev is the highest drawn ground under the runway (both edges and the centre line, every 25 m);
+  // the quad, surface(), the lights, the PAPI, the hangars and the approach starts all take their height from r.elev
+  function rwElev(r) {
+    let top = -1e9;
+    for (let n = Math.ceil(r.len / 25), k = 0; k <= n; k++) for (let s = -1; s <= 1; s++) {
+      const d = (r.len * k) / n, l = (s * r.w) / 2;
+      top = Math.max(top, groundH(r.ax + r.ux * d + r.uz * l, r.az + r.uz * d - r.ux * l));
+    }
+    return top;
+  }
+  for (const r of RW) r.elev = rwElev(r);
   // ---------------------------------------------------------------- heliports
   // The Croatian Air Force's helicopter base at Lučko by Zagreb, the military apron on the north side of Brnik and the pad below the
   // Triglav lodge on Kredarica (2515 m). Each is a concrete platform of radius r, its top h a little over the highest ground under it
@@ -2246,6 +2348,88 @@ void main() {
     CSH.p.x = ox; CSH.p.y = oz; CSH.p.z = 1 / CSH.s; CSH.p.w = yn ? ys / yn : -1e5; CSH.t.needsUpdate = true;
   }
 
+  // ---- mountains cast shadows. Terrain did not shade terrain: a valley floor facing a low sun was fully lit, behind
+  // whatever ridge it lay. TSH holds, for a square of 200 m cells round the camera, the shadow ceiling: the height below
+  // which a point is in the shadow of the ground towards the sun. It is swept on the CPU a slice per frame, packed into two
+  // bytes per cell and read by every lit material next to the cloud shadows (the patch of lights_fragment_end above).
+  // tsSweep: H is the ground of an n x n window (row j towards +z, column i towards +x), (lx, lz) the horizontal unit vector
+  // towards the light and tanEl the tangent of its elevation; S gets the ceiling. The window is walked line by line away
+  // from the light along the axis the light is nearer to: a cell takes the higher of ground and ceiling one line towards
+  // the light, between the two cells the ray passes there, less what the ray drops over that step. Nothing comes in at the
+  // first line (on the real relief the ground within 15 km changes its light on 0.06 % of its area at most when the square
+  // moves, even with the sun 1.5 degrees up). Lines a to b - 1 are done (0 faces the light), so the work can be sliced
+  function tsSweep(H, S, n, cell, lx, lz, tanEl, a = 0, b = n) {
+    const mx = Math.abs(lx) >= Math.abs(lz), mj = mx ? lx : lz, r = (mx ? lz : lx) / Math.abs(mj), fl = Math.floor(r), t = r - fl, drop = cell * Math.sqrt(1 + r * r) * tanEl;
+    const sm = mx ? 1 : n, sl = mx ? n : 1;   // the index steps from line to line and along a line
+    for (let c = a; c < b; c++) {
+      const m = mj > 0 ? n - 1 - c : c, base = m * sm;
+      if (c === 0) { for (let q = 0; q < n; q++) S[base + q * sl] = -1e4; continue; }
+      const up = (mj > 0 ? m + 1 : m - 1) * sm;
+      for (let q = 0; q < n; q++) {
+        const q0 = q + fl, k0 = up + (q0 < 0 ? 0 : q0 > n - 1 ? n - 1 : q0) * sl, k1 = up + (q0 < -1 ? 0 : q0 > n - 2 ? n - 1 : q0 + 1) * sl;
+        const v0 = H[k0] > S[k0] ? H[k0] : S[k0], v1 = H[k1] > S[k1] ? H[k1] : S[k1];
+        S[base + q * sl] = v0 + (v1 - v0) * t - drop;
+      }
+    }
+  }
+  // the ceiling as 16 bits in two bytes, in steps of 0.125 m from -500 m: the two bytes filter linearly each on its own
+  function tsPack(S, D) { for (let k = 0; k < S.length; k++) { const v = clamp(Math.round((S[k] + 500) * 8), 0, 65535); D[k * 2] = v >> 8; D[k * 2 + 1] = v & 255; } }
+  // how strong, by the sine of the sun's elevation: full from 1.7 to 30 degrees, gone at 40 (a 200 m grid has nothing left
+  // to show) and with the sun down (the moon casts none, like the clouds)
+  const tsStrength = (sy) => sstep(0, 0.03, sy) * (1 - sstep(0.5, 0.65, sy));
+  // One sweep, a slice of TS_MS a frame: the ground of the square from the 200 m level of the pyramid (cells beyond the map
+  // repeat its edge), the ceiling, then bytes, corner and texture together, so the picture changes in one step
+  const TS_MS = 2;
+  let tshJob = null;
+  function* tshGen(i0, j0, lx, lz, tanEl) {
+    const n = TSH.n, H = TSH.H, m = mips[1];
+    let t = performance.now();
+    for (let j = 0; j < n; j++) {
+      const row = clamp(j0 + j, 0, m.h - 1) * m.w;
+      for (let i = 0; i < n; i++) H[j * n + i] = m.a[row + clamp(i0 + i, 0, m.w - 1)];
+      if ((j & 31) === 31 && performance.now() - t > TS_MS) { yield; t = performance.now(); }
+    }
+    for (let c = 0; c < n; c += 8) { tsSweep(H, TSH.S, n, TSH.c, lx, lz, tanEl, c, Math.min(c + 8, n)); if (performance.now() - t > TS_MS) { yield; t = performance.now(); } }
+    tsPack(TSH.S, TSH.d);
+    TSH.p.x = X0 + i0 * TSH.c; TSH.p.y = Z0 + j0 * TSH.c; TSH.p.z = 1 / (n * TSH.c); TSH.t.needsUpdate = true;
+  }
+  // Per frame. A new sweep when there is none yet, when the sun has turned a quarter of a degree or when the camera is 3 km
+  // from the middle of the square; none while the strength is 0. A square whose sun is more than 3 degrees off (the time of
+  // day was changed) is not shown until its sweep is in. window.__noTs switches the shadows off, to compare
+  function tshUpdate(cp) {
+    const s = HZ.sun, w = window.__noTs ? 0 : tsStrength(s.y);
+    if (w <= 0) { tshJob = null; TSH.ok = false; TSH.p.w = 0; return; }
+    if (tshJob && tshJob.it.next().done) { TSH.ok = true; TSH.lx = tshJob.lx; TSH.ly = tshJob.ly; TSH.lz = tshJob.lz; TSH.cx = tshJob.cx; TSH.cz = tshJob.cz; tshJob = null; }
+    const dot = TSH.ok ? s.x * TSH.lx + s.y * TSH.ly + s.z * TSH.lz : -1, hl = Math.hypot(s.x, s.z);
+    if (!tshJob && hl > 1e-4 && (dot < 0.9999905 || Math.abs(cp.x - TSH.cx) > 3000 || Math.abs(cp.z - TSH.cz) > 3000)) {
+      const cx = Math.round((cp.x - X0) / TSH.c) * TSH.c + X0, cz = Math.round((cp.z - Z0) / TSH.c) * TSH.c + Z0;
+      tshJob = { it: tshGen(Math.round((cx - X0) / TSH.c) - TSH.n / 2, Math.round((cz - Z0) / TSH.c) - TSH.n / 2, s.x / hl, s.z / hl, Math.max(s.y, 0.005) / hl), lx: s.x, ly: s.y, lz: s.z, cx, cz };
+    }
+    TSH.p.w = dot > 0.99863 ? w : 0;
+  }
+
+  // ---- the sea state. The water looked the same in a calm and in the storm preset. seaState: for a wind of U m/s at 10 m
+  // and gusts of gst m/s over it, into o: x the mean square slope of the waves (Cox and Munk 1954), which widens the sun's
+  // glitter, y how steep the drawn waves are (1.8 is what they were in any weather), w the share of the sea under whitecaps
+  // (Monahan and O'Muircheartaigh 1980: a thousandth at 5 m/s, a hundredth at 10)
+  function seaState(U, gst, o) { o.x = 0.003 + 0.00512 * U; o.y = clamp(0.5 + 0.25 * U, 0.5, 3); o.w = Math.min(3.84e-6 * Math.pow(U + 0.35 * gst, 3.41), 0.15); return o; }
+  // the height of the two wave layers above which the share p of the water lies (the table is made with the wave texture)
+  function foamLevel(p) { const q = TU.uDet.value.userData.foam; return q[Math.min(Math.floor(p * 65536), q.length - 1)]; }
+  // per frame: the state for the wind on the ground, and the waves drift with it, faster in more wind (a calm keeps the
+  // last direction). The offset wraps where both layers of the shader repeat: 9690 m is 170 tiles of 57 m, and 1.4 times it
+  // is 399 tiles of 34 m. uWv.z: the share of the direct sun that the weather leaves for the glitter. The sun's light is
+  // kept at 15 % under an overcast (updateWeather), where no sun is to be seen in the water at all
+  const _sd = { x: 0.8, z: 0.6 };
+  function updateSea(dt) {
+    const c = WX.c, U = 0.7 * Math.hypot(c.we, c.wn), o = seaState(U, c.gst, TU.uSea.value), w = TU.uWv.value;
+    o.z = foamLevel(o.w);
+    wxWindAt(5, 0, _wv);
+    const l = Math.hypot(_wv.x, _wv.z), v = (0.5 + 0.2 * U) * dt;
+    if (l > 0.05) { _sd.x = _wv.x / l; _sd.z = _wv.z / l; }
+    w.x = (w.x + _sd.x * v) % 9690; w.y = (w.y + _sd.z * v) % 9690;
+    w.z = TOD.keyI > 1e-4 ? clamp((sun.intensity / TOD.keyI - 0.15) / 0.85, 0, 1) : 0;
+  }
+
   // ---------------------------------------------------------------- weather
   // presets, or the weather right now where you fly (Open-Meteo); every change blends in over a few seconds
   const WXK = ['live', 'clear', 'cloudy', 'rain', 'storm', 'fog', 'snow'];
@@ -2300,11 +2484,19 @@ void main() {
     const cv = (conv * Math.PI) / 180, e = c.we * f, n = c.wn * f;
     return out.set(e * Math.cos(cv) - n * Math.sin(cv), 0, -(e * Math.sin(cv) + n * Math.cos(cv)));
   }
-  // how far one sees from height y: below the deck the set visibility, inside it about 150 m (in fog its own), above it clear
+  // where a height lies against the overcast: lyIn from 0 outside the layer to 1 inside it (it comes in from 40 m under the
+  // base to 40 m over it, and from 30 m over the top to 10 m under it), lyUp from 0 to 1 between 5 and 60 m over the top.
+  // One pair for the visibility, the sky's colours, the deck planes and the fog, which each had a copy of their own
+  const lyIn = (y) => sstep(WX.c.lyBot - 40, WX.c.lyBot + 40, y) * (1 - sstep(WX.c.lyTop - 10, WX.c.lyTop + 30, y)), lyUp = (y) => sstep(WX.c.lyTop + 5, WX.c.lyTop + 60, y);
+  // how far one sees from height y: below the deck the set visibility, inside it about 150 m (in fog its own), above it
+  // clear. The three are blended as their logarithms, the way a thickening mist looks. Blended as they are, the 1000 km
+  // above the deck kept the layer clear for 25 m under its top, where the deck planes are no longer drawn: sinking into
+  // an overcast, the ground came into view for those 25 m. The same blend holds inside a layer that does not cover the
+  // whole sky (lyC under 1): about 200 m in the overcast preset, 94 % covered. As they are, the numbers gave 1.9 km there,
+  // and with that the ground shows again through the top of the layer (half of it, measured) once the deck plane has gone
   function wxVisAt(y) {
-    const c = WX.c, inL = sstep(c.lyBot - 40, c.lyBot + 40, y) * (1 - sstep(c.lyTop - 40, c.lyTop + 40, y)), up = sstep(c.lyTop - 40, c.lyTop + 60, y);
-    const v = c.vis + (1e6 - c.vis) * up * c.lyC;
-    return v + (c.visIn - v) * inL * c.lyC;
+    const c = WX.c, lv = Math.log(Math.max(c.vis, 50)) + (Math.log(1e6) - Math.log(Math.max(c.vis, 50))) * lyUp(y) * c.lyC;
+    return Math.exp(lv + (Math.log(Math.max(c.visIn, 50)) - lv) * lyIn(y) * c.lyC);
   }
   // ---- live weather: Open-Meteo forecast API, current conditions
   const WMO = (c) => c === 0 ? 'jasno' : c === 1 ? 'pretežno jasno' : c === 2 ? 'delno oblačno' : c === 3 ? 'oblačno' : c === 45 || c === 48 ? 'megla' : c <= 55 ? 'rosenje' : c <= 57 ? 'ledeno rosenje' : c <= 65 ? 'dež' : c <= 67 ? 'ledeni dež' : c <= 77 ? 'sneženje' : c <= 82 ? 'plohe' : c <= 86 ? 'snežne plohe' : c === 95 ? 'nevihta' : 'nevihta s točo';
@@ -2391,19 +2583,19 @@ void main() {
   const lyT = cloudTex();
   function lyMat() {
     return new THREE.ShaderMaterial({
-      uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTex: { value: null }, uCov: { value: 1 }, uCol: { value: new THREE.Color() }, uOff: { value: new THREE.Vector2() } }]),
+      uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTex: { value: null }, uCov: { value: 1 }, uFade: { value: 1 }, uCol: { value: new THREE.Color() }, uOff: { value: new THREE.Vector2() } }]),
       vertexShader: `#include <fog_pars_vertex>
 varying vec2 vW;
 void main() { vec4 wp = modelMatrix * vec4(position, 1.0); vW = wp.xz; vec4 mvPosition = viewMatrix * wp; gl_Position = projectionMatrix * mvPosition;
 #include <fog_vertex>
 }`,
       fragmentShader: `#include <fog_pars_fragment>
-uniform sampler2D uTex; uniform float uCov; uniform vec3 uCol; uniform vec2 uOff; varying vec2 vW;
+uniform sampler2D uTex; uniform float uCov; uniform float uFade; uniform vec3 uCol; uniform vec2 uOff; varying vec2 vW;
 void main() {
   float n = texture2D(uTex, (vW - uOff) / 5200.0).r * 0.65 + texture2D(uTex, (vW - uOff * 0.6) / 1300.0 + 0.37).r * 0.35;
   float a = uCov > 0.995 ? 1.0 : smoothstep(1.0 - uCov - 0.06, 1.0 - uCov + 0.06, n);
   if (a < 0.01) discard;
-  gl_FragColor = vec4(uCol * (0.84 + 0.3 * n), a);
+  gl_FragColor = vec4(uCol * (0.84 + 0.3 * n), a * uFade);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>
@@ -2435,7 +2627,7 @@ void main() { vec3 p = dropPos(position); float l = length(uR); vec3 tail = l > 
     vertexShader: `uniform float uPx; ${PVS}
 void main() { vec3 p = dropPos(position); p.x += sin(uT * 1.1 + position.y * 40.0) * 0.8; p.z += cos(uT * 0.9 + position.x * 37.0) * 0.8;
   vec4 mv = viewMatrix * vec4(uO + p, 1.0); gl_Position = projectionMatrix * mv; gl_PointSize = clamp(uPx / max(-mv.z, 1.0), 1.5, 7.0); }`,
-    fragmentShader: 'uniform float uA; varying float vA; void main() { float d = length(gl_PointCoord - 0.5); gl_FragColor = vec4(1.0, 1.0, 1.0, uA * vA * smoothstep(0.5, 0.15, d)); }',
+    fragmentShader: 'uniform float uA; varying float vA; void main() { float d = length(gl_PointCoord - 0.5); gl_FragColor = vec4(1.0, 1.0, 1.0, uA * vA * (1.0 - smoothstep(0.15, 0.5, d))); }',
   }));
   for (const m of [rain, snow]) { m.frustumCulled = false; m.visible = false; m.renderOrder = 3; scene.add(m); }
 
@@ -2458,7 +2650,7 @@ void main() { vec3 p = dropPos(position); p.x += sin(uT * 1.1 + position.y * 40.
   function updateWeather(dt, cp) {
     wxStep(dt); todStep(dt);
     const c = WX.c, ly = c.lyC, L = TOD.light;
-    const inL = sstep(c.lyBot - 40, c.lyBot + 40, cp.y) * (1 - sstep(c.lyTop - 40, c.lyTop + 40, cp.y)) * ly, up = sstep(c.lyTop - 40, c.lyTop + 60, cp.y);
+    const inL = lyIn(cp.y) * ly, up = lyUp(cp.y);
     const under = (1 - up) * Math.max(ly, c.dark * 0.7), gs = 0.8 - 0.47 * c.dark;
     // sky and fog colour: grey under the deck, white inside it, blue above it
     TOP.copy(TOD.top).lerp(_wc.setRGB(gs * 0.72, gs * 0.77, gs * 0.83).multiplyScalar(L), under);
@@ -2475,14 +2667,15 @@ void main() { vec3 p = dropPos(position); p.x += sin(uT * 1.1 + position.y * 40.
     // cumulus colour: white, greyer and darker with rain and storms
     csMat.uniforms.cAlb.value.setRGB(1 - 0.45 * c.dark, 1 - 0.43 * c.dark, 1 - 0.4 * c.dark);
     csMat.uniforms.cSunC.value.copy(sun.color).multiplyScalar(sun.intensity); csMat.uniforms.cSky.value.copy(hemi.color).multiplyScalar(hemi.intensity);
-    // deck planes
-    const R = 90000, vis = ly > 0.02 && inL < 0.5;
+    // deck planes: as far as the camera sees (from 10 km up it sees 190 km, and 90 km away the overcast ended in a straight
+    // line with sunlit land beyond), and they dissolve as the camera goes into the layer, while the mist closes in
+    const R = Math.max(90000, camera.far), fd = 1 - sstep(0.25, 0.5, inL), vis = ly > 0.02 && fd > 0;
     lyTop.visible = vis && c.lyTop > -1000; lyBot.visible = vis && c.lyBot > -1000 && cp.y < c.lyBot;
     const off = (performance.now() / 1000) * 1.5;
     for (const [m, y, top] of [[lyTop, c.lyTop, true], [lyBot, c.lyBot, false]]) {
       if (!m.visible) continue;
       m.position.set(cp.x, y, cp.z); m.scale.set(R * 2, 1, R * 2);
-      const u = m.material.uniforms; u.uCov.value = ly; u.uOff.value.set(c.we * off, -c.wn * off);
+      const u = m.material.uniforms; u.uCov.value = ly; u.uFade.value = fd; u.uOff.value.set(c.we * off, -c.wn * off);
       if (top) u.uCol.value.setRGB(1, 1, 1).multiplyScalar((c.lyBot < -1000 ? 0.97 : 1 - 0.3 * c.dark) * L);
       else u.uCol.value.setRGB(gs * 0.82, gs * 0.85, gs * 0.9).multiplyScalar(L);
     }
@@ -2568,6 +2761,9 @@ void main() { vec3 p = dropPos(position); p.x += sin(uT * 1.1 + position.y * 40.
     const la = S.lat ?? 46.1, lo = S.lon ?? 14.8;
     return AST(Date.now(), la, lo);
   }
+  // how the sun's disc is drawn at an elevation (degrees), into a vector: x the gain of the disc and y that of its aureole
+  // (a low sun is dim enough to look at; its colour comes from TKC), z how much flatter refraction makes it near the horizon
+  function sunLook(el, o) { const k = sstep(0, 14, el); return o.set(lerp(2, 16, k), lerp(1.2, 4, k), 0.2 * (1 - sstep(0, 6, el))); }
   function todStep(dt) {
     TOD.clk -= dt;
     if (!TOD.tgt || TOD.clk <= 0) { TOD.tgt = todTarget(); TOD.clk = 1; }
@@ -2589,10 +2785,17 @@ void main() { vec3 p = dropPos(position); p.x += sin(uT * 1.1 + position.y * 40.
     TOD.moon = sstep(-1, 3, TOD.mel) * (1 - 0.85 * TOD.day);
     TOD.top.lerp(MOONSKY, 0.45 * mk); TOD.hemiI += 0.05 * mk; TOD.light += 0.03 * mk;
     TOD.star = (1 - sstep(-11, -4, el)) * (1 - 0.55 * mk);
-    if (el > -3 || mk < 0.02) { keyDir.copy(sunDir); sun.color.copy(TOD.sunC); TOD.keyI = sunI; TU.uSpecC.value.copy(TOD.sunC).multiplyScalar(sunI / 3); }
-    else { keyDir.copy(moonDir); sun.color.copy(MOONC); TOD.keyI = 0.2 * mk; TU.uSpecC.value.copy(MOONC).multiplyScalar(0.35 * mk); }
+    // The key light is the sun, or with the sun down the moon. The moon takes over at -0.5 degrees, where the sun's light
+    // has gone, and comes in over the next 2.5 degrees. It took over at -3 degrees at full strength, a jump of the whole
+    // landscape, and not at all when the dusk preset was chosen in flight: eased down, the sun stops a hair above -3
+    // (uKy: the water's body takes the key light's height into its brightness. The moon stands high the moment it takes over,
+    // so its height comes in with it, or the water would jump brighter in that one frame)
+    const mIn = 1 - sstep(-3, -0.5, el), mKey = mk * mIn;
+    if (el > -0.5 || mk < 0.02) { keyDir.copy(sunDir); sun.color.copy(TOD.sunC); TOD.keyI = sunI; TU.uSpecC.value.copy(TOD.sunC).multiplyScalar(sunI / 3); TU.uKy.value = 1; }
+    else { keyDir.copy(moonDir); sun.color.copy(MOONC); TOD.keyI = 0.2 * mKey; TU.uSpecC.value.copy(MOONC).multiplyScalar(0.35 * mKey); TU.uKy.value = mIn; }
     TU.uLt.value = TOD.light;
     sky.material.uniforms.sunC.value.copy(TOD.sunC).lerp(_tc.setRGB(1, 0.93, 0.78), sstep(6, 20, el));
+    sunLook(el, sky.material.uniforms.sunP.value);
     renderer.toneMappingExposure = TOD.expo;
     NIGHT.value = TOD.night;
   }
@@ -2637,7 +2840,7 @@ void main() { vec4 wp = modelMatrix * vec4(position, 1.0); gl_Position = project
   vec3 wd = normalize(wp.xyz - cameraPosition);
   vA = uStar * (0.22 + 0.78 * sa) * smoothstep(0.0, 0.12, wd.y) * (0.82 + 0.18 * sin(uT * (2.0 + sa * 6.0) + position.x * 60.0));
   gl_PointSize = uPx * (1.0 + 1.7 * sa); if (vA < 0.01) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }`,
-    fragmentShader: 'varying float vA; void main() { float g = smoothstep(0.5, 0.05, length(gl_PointCoord - 0.5)); gl_FragColor = vec4(1.0, 0.97, 0.92, g * vA); }',
+    fragmentShader: 'varying float vA; void main() { float g = 1.0 - smoothstep(0.05, 0.5, length(gl_PointCoord - 0.5)); gl_FragColor = vec4(1.0, 0.97, 0.92, g * vA); }',
   });
   const stars = new THREE.Points(stG, starMat); stars.frustumCulled = false; stars.matrixAutoUpdate = false; stars.renderOrder = -9; scene.add(stars);
   const _sm = new THREE.Matrix4(), _sv = V3();
@@ -2669,7 +2872,7 @@ void main() {
   if (k == 0) lv = uRwy;
   else if (k == 1) on = gp.w > 0.5 ? 1.0 : step(fract(uT * 0.75 + gp.z), 0.45);
   else if (k == 2) { lv = 0.5 + 0.5 * uRwy; float a = atan(cameraPosition.y - position.y, length(cameraPosition.xz - position.xz)); vC = a > gp.w ? vec3(1.0, 0.95, 0.9) : vec3(1.0, 0.12, 0.06); }
-  else if (k == 3) { lv = uRwy; on = smoothstep(0.07, 0.0, fract(uT * 2.0 - gp.z)); }
+  else if (k == 3) { lv = uRwy; on = 1.0 - smoothstep(0.0, 0.07, fract(uT * 2.0 - gp.z)); }
   else if (k == 5) { lv = 0.4 + 0.6 * uNight; float t = fract(uT / 1.15 + gp.z); on = step(t, 0.045) + step(abs(t - 0.13), 0.022); }
   else if (k == 6) { lv = 0.3 + 0.7 * uNight; on = pow(max(sin((uT + gp.z) * 5.2), 0.0), 6.0); }
   else if (k == 7) lv = 0.15 + 0.85 * uNight;
@@ -5093,17 +5296,19 @@ void main() {
     }
     {
       const g = skin.clone(); g.setIndex(outI); add(new THREE.Mesh(g, paint));
-      // the lining: the skin moved 45 mm inwards, seen from inside; it takes the shadows the skin throws through the windows
+      // the lining: the skin moved 45 mm inwards, seen from inside. It and the two bulkheads cast as well as receive: into the
+      // shadow map three draws the faces turned away from the light, so the skin alone let the sun in through the roof and
+      // the wall towards it. With them the cabin is in shade and the sun comes in through the windows only
       const p = skin.attributes.position.array.slice(), n = nm.array;
       for (let i = 0; i < p.length; i++) p[i] -= n[i] * 0.045;
       const gi = new THREE.BufferGeometry(); gi.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); gi.setAttribute('normal', new THREE.Float32BufferAttribute(n.slice(), 3)); gi.setIndex(inI);
-      const lin = add(new THREE.Mesh(gi, new THREE.MeshLambertMaterial({ color: 0x3b3f41, side: THREE.BackSide })), ext, false); lin.receiveShadow = true;
+      const lin = add(new THREE.Mesh(gi, new THREE.MeshLambertMaterial({ color: 0x3b3f41, side: THREE.BackSide })), ext); lin.receiveShadow = true;
     }
     // bulkheads closing the lining: in front of the pedals, behind the cabin; the cockpit and cabin floor
     const secShape = (z, inset) => { const t = SF.tab(z), sh = new THREE.Shape(), q = V3(); for (let k = 0; k <= 48; k++) { SF.atL(t, (t.P * k) / 48, q); const f = 1 - inset / Math.max(t.r[1], 0.2); if (k) sh.lineTo(q.x * f, t.r[2] + (q.y - t.r[2]) * f); else sh.moveTo(q.x * f, t.r[2] + (q.y - t.r[2]) * f); } return sh; };
     const inner = new THREE.MeshLambertMaterial({ color: 0x2f3335 });
-    { const m = add(new THREE.Mesh(new THREE.ShapeGeometry(secShape(-3.6, 0.03)), inner), ext, false); m.position.z = -3.6; m.receiveShadow = true; }
-    { const m = add(new THREE.Mesh(new THREE.ShapeGeometry(secShape(1.92, 0.05)), inner), ext, false); m.position.z = 1.92; m.rotation.y = Math.PI; }
+    { const m = add(new THREE.Mesh(new THREE.ShapeGeometry(secShape(-3.6, 0.03)), inner), ext); m.position.z = -3.6; m.receiveShadow = true; }
+    { const m = add(new THREE.Mesh(new THREE.ShapeGeometry(secShape(1.92, 0.05)), inner), ext); m.position.z = 1.92; m.rotation.y = Math.PI; m.receiveShadow = true; }
     { const f = add(new THREE.Mesh(new THREE.PlaneGeometry(2.04, 5.5), LM(0x2b2e2f)), ext, false); f.rotation.x = -Math.PI / 2; f.position.set(0, -0.84, -0.85); f.receiveShadow = true; }
     // ---- glass: clear over the cockpit, dark over the cabin; a fresnel sheen, the seal around it opaque. The texture's alpha marks
     // glass (0.5) and seal (1)
@@ -5419,31 +5624,31 @@ void main() {
   const PTW = ['Krilo je zadelo tla.', 'Krilo je zadelo tla.', 'Nos letala je zadel tla.', 'Rep je zadel oviro.', 'Motor je zadel tla.', 'Motor je zadel tla.', 'Rep je zadel oviro.'];
   const PLANES = [
     { id: 'c172', name: 'Cessna 172 Skyhawk', note: 'Šolsko letalo z visokim krilom. Mirno in prizanesljivo.', stat: 'do 225 km/h', build: buildCessna,
-      m: 1050, S: 16.2, span: 11, cl0: 0.3, cla: 4.9, clmax: 1.55, cd0: 0.03, k: 0.055, tst: 2300, pw: 83000, gear: 1.25,
+      m: 1050, S: 16.2, span: 11, cl0: 0.3, cla: 4.9, clmax: 1.55, cd0: 0.03, k: 0.055, tst: 2300, pw: 83000, gear: 1.25, bnc: 0.38,
       flaps: [0, 10, 20, 30], fcl: [0, 0.25, 0.45, 0.6], fcm: [0, 0.2, 0.4, 0.5], fcd: [0, 0.008, 0.02, 0.04], appThr: 0.22,
       roll: 1.3, pitch: 1.1, yaw: 0.55, bank: 0.96, vsUp: 7, vsDn: 9, vne: 84, cam: 17, eye: [-0.27, 0.56, -0.62], snd: 'piston',
       pts: [[-5.5, 0.95, 0.8], [5.5, 0.95, 0.8], [0, -0.1, 3.4], [0, 1.9, -4.5]],
       asi: 200, arcs: [[40, 85, '#f4f4f4'], [48, 129, '#3cc45a'], [129, 163, '#f0c330']], g6: { lab: 'RPM', max: 3500, arcs: [[2100, 2700, '#3cc45a'], [2700, 2760, '#e33']], v: 'rpm' } },
     { id: 'virus', name: 'Pipistrel Virus SW 121', note: 'Slovensko letalo iz Ajdovščine. Lahko, hitro in odlično jadra.', stat: 'do 270 km/h', build: () => buildVirus(false),
-      m: 580, S: 9.51, span: 10.7, cl0: 0.35, cla: 5.39, clmax: 1.56, cd0: 0.02, k: 0.031, tst: 1600, pw: 50000, gear: 1.0,
+      m: 580, S: 9.51, span: 10.7, cl0: 0.35, cla: 5.39, clmax: 1.56, cd0: 0.02, k: 0.031, tst: 1600, pw: 50000, gear: 1.0, bnc: 0.36,
       flaps: [0, 10, 20], fcl: [0, 0.2, 0.38], fcm: [0, 0.2, 0.42], fcd: [0, 0.006, 0.018], appThr: 0.05,
       roll: 1.5, pitch: 1.2, yaw: 0.6, bank: 0.96, vsUp: 6.5, vsDn: 9, vne: 84, cam: 14, eye: [-0.26, 0.4, -0.38], snd: 'rotax',
       pts: [[-5.35, 0.72, 0.45], [5.35, 0.72, 0.45], [0, -0.1, 2.45], [0, 1.5, -3.8]],
       asi: 200, arcs: [[47, 81, '#f4f4f4'], [53, 120, '#3cc45a'], [120, 163, '#f0c330']], g6: { lab: 'RPM', max: 6000, arcs: [[1400, 5500, '#3cc45a'], [5500, 5800, '#e33']], v: 'rpm' } },
     { id: 'velis', name: 'Pipistrel Velis Electro', note: 'Električna različica Virusa. Skoraj tiha, baterija zdrži okoli 40 minut.', stat: 'do 180 km/h', build: () => buildVirus(true), electric: true, pmax: 57.6, bat: 24.8,
-      m: 600, S: 9.51, span: 10.7, cl0: 0.35, cla: 5.39, clmax: 1.47, cd0: 0.04, k: 0.031, tst: 1500, pw: 34000, gear: 1.0,
+      m: 600, S: 9.51, span: 10.7, cl0: 0.35, cla: 5.39, clmax: 1.47, cd0: 0.04, k: 0.031, tst: 1500, pw: 34000, gear: 1.0, bnc: 0.36,
       flaps: [0, 10, 20], fcl: [0, 0.2, 0.38], fcm: [0, 0.2, 0.41], fcd: [0, 0.006, 0.018], appThr: 0.2,
       roll: 1.4, pitch: 1.15, yaw: 0.6, bank: 0.96, vsUp: 5, vsDn: 8, vne: 55.6, cam: 14, eye: [-0.26, 0.4, -0.38], snd: 'electric',
       pts: [[-5.35, 0.72, 0.45], [5.35, 0.72, 0.45], [0, -0.1, 2.45], [0, 1.5, -3.8]],
       asi: 160, arcs: [[45, 65, '#f4f4f4'], [51, 90, '#3cc45a'], [90, 108, '#f0c330']], g6: { lab: 'kW', max: 70, arcs: [[0, 49, '#3cc45a'], [49, 57.6, '#f0c330']], v: 'kw' } },
     { id: 'glider', name: 'Elan DG-300', note: 'Jadralno letalo iz Elanove tovarne v Begunjah. Nima motorja: višino mu dajejo vzgorniki in veter ob pobočjih.', stat: 'drsnost 1 : 39', build: buildGlider, glider: true,
-      m: 360, S: 10.27, span: 15, cl0: 0.5, cla: 5.6, clmax: 1.5, cd0: 0.0095, k: 0.0162, cda: 0.25, tst: 0, pw: 0, gear: 0.61, tdBank: 0.17,
+      m: 360, S: 10.27, span: 15, cl0: 0.5, cla: 5.6, clmax: 1.5, cd0: 0.0095, k: 0.0162, cda: 0.25, tst: 0, pw: 0, gear: 0.61, bnc: 0.3, tdBank: 0.17,
       flaps: [0, 1], fcl: [0, 0], fcm: [0, 0], fcd: [0, 0],
       roll: 1.0, pitch: 1.0, yaw: 0.5, bank: 0.96, vsUp: 2.5, vsDn: 9, vne: 75, cam: 20, eye: [0, 0.4, -1.4], cpitch: -0.12, snd: 'glider',
       pts: [[-7.5, 0.66, 0.0], [7.5, 0.66, 0.0], [0, -0.1, 2.95], [0, 1.27, -3.85]],
       asi: 160, arcs: [[38, 97, '#3cc45a'], [97, 146, '#f0c330'], [146, 149, '#e33']], g6: { lab: 'm/s', max: 5, arcs: [], v: 'te' } },
     { id: 'pc9', name: 'Pilatus PC-9M Hudournik', note: 'Turbopropelersko šolsko letalo Slovenske vojske. Uvlačljiva kolesa in akrobacije.', stat: 'do 500 km/h', build: buildPC9, retract: true, turbo: true,
-      m: 2250, S: 16.29, span: 10.1, cl0: 0.15, cla: 4.77, clmax: 1.41, cd0: 0.021, gearCd: 0.018, k: 0.063, tst: 11000, pw: 580000, gear: 1.45, belly: 0.62,
+      m: 2250, S: 16.29, span: 10.1, cl0: 0.15, cla: 4.77, clmax: 1.41, cd0: 0.021, gearCd: 0.018, k: 0.063, tst: 11000, pw: 580000, gear: 1.45, bnc: 0.2, belly: 0.62,
       flaps: [0, 23, 50], fcl: [0, 0.2, 0.4], fcm: [0, 0.18, 0.35], fcd: [0, 0.012, 0.035], appThr: 0.17,
       roll: 2.8, pitch: 1.6, yaw: 0.7, bank: 1.31, vsUp: 18, vsDn: 20, vne: 165, cam: 22, eye: [0, 0.82, -1.35], cpitch: -0.25, snd: 'turbo',
       pts: [[-5.06, 0.06, 0.12], [5.06, 0.06, 0.12], [0, -0.1, 4.9], [0, 2.1, -5.0]],
@@ -5501,6 +5706,16 @@ void main() {
     p.vs = Math.sqrt((2 * p.m * G) / (1.225 * p.S * p.clmax)); p.qref = 0.5 * 1.225 * (1.2 * p.vs) ** 2; p.vr = Math.round((p.vs * 1.1 * 3.6) / 5) * 5;
     p.vapp = p.appFlap != null ? 1.27 * Math.sqrt((2 * p.m * G) / (1.225 * p.S * (p.clmax + p.fcm[p.appFlap]))) : 1.4 * Math.sqrt((2 * p.m * G) / (1.225 * p.S * (p.clmax + p.fcm[1])));
     if (p.toFlap != null) p.vr = Math.round((1.08 * Math.sqrt((2 * p.m * G) / (1.225 * p.S * (p.clmax + p.fcm[p.toFlap]))) * 3.6) / 5) * 5;
+    // vy: the indicated speed of a propeller aircraft's best climb (full power, sea level): where the thrust's power leaves the most
+    // over the drag's. The assist climbs at it when the stick is held back (airStep)
+    if (p.pw) {
+      let best = -Infinity;
+      for (let v = 1.1 * p.vs; v <= 2.2 * p.vs; v += 0.01 * p.vs) {
+        const qS = 0.5 * 1.225 * v * v * p.S, CL = (p.m * G) / qS, sa = Math.sin((CL - p.cl0) / p.cla);
+        const ex = (Math.min(p.tst, p.pw / v) - qS * (p.cd0 + p.k * CL * CL + (p.cda ?? 1.1) * sa * sa)) * v;
+        if (ex > best) { best = ex; p.vy = v; }
+      }
+    }
   }
   // a helicopter has no stall speed: vs is where the rotor leaves its own wake behind (translational lift), vapp the approach speed
   for (const p of PLANES) if (p.heli) { p.vs = 18; p.vapp = 36; p.vr = 0; p.qref = 0.5 * 1.225 * 40 ** 2; }
@@ -5531,11 +5746,27 @@ void main() {
     if (a > as) return Math.max(clmax - (a - as) * 4, 0.95 * Math.sin(2 * aa));
     return Math.min(-clmax * 0.75 + (an - a) * 4, 0.95 * Math.sin(2 * aa));
   }
-  const S = { pos: V3(), vel: V3(), q: new THREE.Quaternion(), w: V3(), pv: V3(0, 0, -1), thr: 0, flap: 0, flapT: 0, ground: true, crashed: false, alpha: 0, rpm: 700, prpm: 700, td: false, landed: false, engOut: false, agl: 0, stall: 0, rwy: null, surf: { h: 0, water: false }, gearDown: true, gearPos: 1, bat: 0, batOut: false, spool: 0, ab: 0, abLit: false, nz: 1, gl: 0, sonic: false, n1: 0.21, ias: 0, mach: 0, sig: 1, stalled: false, te: 0, eLast: null, T: 0, lw: 1, ball: 0, spin: 0, spinA: 0, spinT: 0, trim: null, cb: 0 };
+  const S = { pos: V3(), vel: V3(), q: new THREE.Quaternion(), w: V3(), pv: V3(0, 0, -1), thr: 0, flap: 0, flapT: 0, ground: true, crashed: false, alpha: 0, rpm: 700, prpm: 700, td: false, landed: false, engOut: false, agl: 0, stall: 0, rwy: null, surf: { h: 0, water: false }, gearDown: true, gearPos: 1, bat: 0, batOut: false, spool: 0, ab: 0, abLit: false, nz: 1, gl: 0, sonic: false, n1: 0.21, ias: 0, mach: 0, sig: 1, stalled: false, te: 0, eLast: null, T: 0, lw: 1, ball: 0, spin: 0, spinA: 0, spinT: 0, trim: null, cb: 0, hop: 0 };
   const inp = { pitch: 0, roll: 0, yaw: 0, brake: false };
   const _f = V3(), _u = V3(), _r = V3(), _vb = V3(), _qi = new THREE.Quaternion(), _F = V3(), _vd = V3(), _ld = V3(), _dq = new THREE.Quaternion(), _ax = V3(), _t = V3(), _e = new THREE.Euler(0, 0, 0, 'YXZ');
   const gearH = () => (AC.retract ? lerp(AC.belly, AC.gear, S.gearPos) : AC.gear);
   const stallW = () => (AC.fighter ? S.ias < AC.vs * 0.92 : S.stall < 0.05);
+  // ground effect: the share of its induced drag a wing keeps hb wingspans over the ground. Wieselsberger's theory, as the pilots'
+  // handbooks give it: 47.6 % less a tenth of a span up, 23.5 % less a quarter up, 1.4 % less a whole span up
+  const gePhi = (hb) => 1 - Math.exp(-2.48 * Math.pow(2 * hb, 0.768));
+  // The speed on the screen is the speed through the air. The light aircraft and the glider show the indicated airspeed, as their
+  // own instrument does: what the wing feels, so the stall, the take-off and the approach come at the same number in any wind and
+  // at any height. The jets show the true airspeed (shownAir turns one into what is shown), which goes with their Mach number.
+  // Standing or taxiing it is the speed of the wheels, up to where an airspeed indicator comes alive: parked in the wind it reads 0.
+  // The helicopter keeps the speed of its flight over the ground, which a hover needs
+  const shownAir = (tas) => (AC.jet ? tas : tas * Math.sqrt(S.sig || 1));
+  function hudSpeed() {
+    if (AC.heli) return S.vel.length();
+    const air = shownAir(S.ias / Math.sqrt(S.sig || 1));
+    return S.ground ? lerp(Math.hypot(S.vel.x, S.vel.z), air, clamp((S.ias / AC.vs - 0.3) / 0.15, 0, 1)) : air;
+  }
+  // the speed through the air with the gusts left out (the wind is turb.wind): the speed the autopilot holds
+  const airV = () => Math.hypot(S.vel.x - turb.wind.x, S.vel.y - turb.wind.y, S.vel.z - turb.wind.z);
   function basis() { _f.set(0, 0, -1).applyQuaternion(S.q); _u.set(0, 1, 0).applyQuaternion(S.q); _r.set(1, 0, 0).applyQuaternion(S.q); }
   function engineRpm(V) {
     if (AC.heli) { S.rpm = S.crashed ? 0 : (S.nr ?? 1) * 100; S.prpm = 0; return; }
@@ -5569,10 +5800,11 @@ void main() {
     const tb = Math.max(AC.trD || 1.07, thAt(y)), mil = AC.tst * d0 * (t0 > tb ? 1 - (3.8 * (t0 - tb)) / t0 : 1), wet = AC.tab * d0 * (t0 > 1.1 ? 1 - (3.5 * (t0 - 1.1)) / t0 : 1);
     return Math.max(0, mil * (0.035 + 0.965 * spool) + Math.max(0, wet - mil) * ab);
   }
-  // throttle that holds level flight at true airspeed V and height y
+  // throttle that holds level flight at true airspeed V and height y (flaps and gear up), against the drag that step() works out:
+  // of the airframe, of the lift, of the angle of attack that lift needs (al) and of the shock waves
   function thrFor(V, y) {
-    const sg = sigAt(y), qS = 0.5 * 1.225 * sg * V * V * AC.S, CL = (AC.m * G) / Math.max(qS, 1), M = V / sosAt(y);
-    const D = qS * (AC.cd0 + kAt(M) * CL * CL + waveCd(M));
+    const sg = sigAt(y), qS = 0.5 * 1.225 * sg * V * V * AC.S, CL = (AC.m * G) / Math.max(qS, 1), M = V / sosAt(y), al = (CL - AC.cl0) / AC.cla;
+    const D = qS * (AC.cd0 + kAt(M) * CL * CL + (AC.cda ?? 1.1) * Math.sin(al) ** 2 + waveCd(M));
     if (AC.fighter) {
       // below the gate dry power is enough; past it, the share of the reheat that is needed
       const mil = fgtT(1, 0, y, M);
@@ -5697,20 +5929,28 @@ void main() {
     const ws = Math.hypot(WX.c.we, WX.c.wn);
     return ws > 4 ? 'Vzgornikov zdaj ni (premalo sonca ali slabo vreme). Dviga pa ob pobočjih, v katera piha veter.' : 'Vzgornikov zdaj ni (premalo sonca ali slabo vreme). Za jadranje izberi Dan in Jasno.';
   }
-  // turbulence: smooth sums of sines, strongest low over the hills, fading with height
-  const turb = { t: Math.random() * 100, ph: Array.from({ length: 10 }, () => Math.random() * 6.283), gust: V3(), wind: V3(), roll: 0, sdir: 1 };
+  // turbulence: smooth sums of sines, strongest low over the hills, fading with height. The slow gusts come and go with time (t);
+  // the chop is bumps of a fixed length in the air, met by the distance flown through it (d): quicker in a fast aircraft
+  const turb = { t: Math.random() * 100, d: 0, ph: Array.from({ length: 14 }, () => Math.random() * 6.283), gust: V3(), wind: V3(), roll: 0, sdir: 1 };
   function updateGust(dt) {
-    turb.t += dt; const t = turb.t, ph = turb.ph, s = (i, f) => Math.sin(t * f + ph[i]);
-    let I = 0;
+    turb.t += dt; turb.d += Math.max((S.ias || 0) / Math.sqrt(S.sig || 1), 20) * dt;
+    const t = turb.t, ph = turb.ph, s = (i, f) => Math.sin(t * f + ph[i]), k = turb.d * 6.2832;
+    // I0: the strength of the turbulence here. Near the ground the air cannot move up or down, so the vertical gusts and the rolling
+    // die out over the last 40 m (I). The horizontal gusts keep four tenths of their strength down to the flare (Ih) and fade only
+    // over the last 3 m, to the still air the aircraft has on its wheels: nothing jolts it as it lifts off or touches down
+    let I0 = 0, I = 0, Ih = 0;
     if (settings.turb && !S.ground) {
       const agl = Math.max(S.agl, 0), th = S.surf ? S.surf.h : 0;
-      I = (agl < 1200 ? 1 : agl < 4500 ? 1 - (0.7 * (agl - 1200)) / 3300 : 0.3) * (th > 900 && agl < 2500 ? 1.3 : 1) * clamp(agl / 40, 0, 1) * WX.c.turb;
+      I0 = (agl < 1200 ? 1 : agl < 4500 ? 1 - (0.7 * (agl - 1200)) / 3300 : 0.3) * (th > 900 && agl < 2500 ? 1.3 : 1) * WX.c.turb;
+      I = I0 * clamp(agl / 40, 0, 1); Ih = Math.max(I, 0.4 * I0 * clamp(agl / 3, 0, 1));
     }
     wxWindAt(Math.max(S.agl, 0), S.pos.y, turb.wind);
     turb.lift = S.ground || S.crashed ? 0 : liftAt(S.pos.x, S.pos.y, S.pos.z, Math.max(S.agl, 0)); turb.wind.y = turb.lift * (AC.glider ? 1 : settings.turb ? 0.85 : 0);
     const gA = 1.2 + (0.25 * WX.c.gst) / Math.max(WX.c.turb, 0.2);
     const vz = (s(0, 0.31) + 0.7 * s(1, 0.83) + 0.35 * s(2, 2.1) + 0.2 * s(3, 4.3)) / 2.25;
-    turb.gust.set(((s(4, 0.23) + 0.5 * s(5, 0.71)) / 1.5) * gA * I, vz * 0.8 * I, ((s(6, 0.19) + 0.5 * s(7, 0.67)) / 1.5) * gA * I);
+    // the chop: bumps 140, 61 and 27 m long up and down, 75 and 90 m long sideways and along
+    const chop = (Math.sin(k / 140 + ph[10]) + 0.8 * Math.sin(k / 61 + ph[11]) + 0.6 * Math.sin(k / 27 + ph[12])) / 2.4;
+    turb.gust.set((((s(4, 0.23) + 0.5 * s(5, 0.71)) / 1.5) * gA + 0.3 * Math.sin(k / 75 + ph[13])) * Ih, (vz * 0.8 + 0.45 * chop) * I, (((s(6, 0.19) + 0.5 * s(7, 0.67)) / 1.5) * gA + 0.3 * Math.sin(k / 90 + ph[12])) * Ih);
     turb.roll = ((s(8, 0.47) + 0.6 * s(9, 1.37)) / 1.6) * I;
   }
   const _va = V3();
@@ -5726,9 +5966,10 @@ void main() {
   // HC: the control laws' state. tp the pitch trim flown by hand, tr0 the bank that balances the tail rotor's push by hand, ph0 the
   // bank that balances the side forces now, hdg the heading held, vT the speed held, hold the spot held in a hover, alt the height
   // held with the lever in its middle, ci the collective's integrator, thT and phT the pitch and bank asked for, yr
-  // the turn rate asked for (rad/s, to the right), mode what the lever means ('a' with the assist: the vertical speed; 'm' by hand:
-  // the collective), t a clock for the vortex ring's shaking. HA: the main rotor as heliRotor last found it
-  const HC = { tp: 0, tr0: 0, ph0: 0, hdg: 0, vT: 0, det: 0, hold: null, alt: null, ci: 0, thT: 0, phT: 0, yr: 0, mode: null, t: 0 },
+  // the turn rate asked for (rad/s, to the right), qf the torque the tail rotor is set against (by hand it lags the rotor's torque),
+  // mode what the lever means ('a' with the assist: the vertical speed; 'm' by hand: the collective), t a clock for the vortex
+  // ring's shaking. HA: the main rotor as heliRotor last found it
+  const HC = { tp: 0, tr0: 0, ph0: 0, hdg: 0, vT: 0, det: 0, hold: null, alt: null, ci: 0, thT: 0, phT: 0, yr: 0, qf: 0, mode: null, t: 0 },
     HA = { T: 0, vit: 0, P: 0, Pmr: 0, Q: 0, vrs: 0, ge: 0, dl: 0, n: V3(), vc: 0, u: 0, mu: 0, OR: 1 },
     _hp = V3();
   // the induced velocity in units of the hover's (vh) for a climb x and a speed in the disc's plane y, both in vh too: in a climb and
@@ -5800,7 +6041,9 @@ void main() {
     const auto = settings.assist || ap.on, m = AC.m, a = HA, V = S.vel;
     const hdg = Math.atan2(_f.x, -_f.z), th = Math.asin(clamp(_f.y, -1, 1)), bank = Math.atan2(-_r.y, _u.y);
     const fx = Math.sin(hdg), fz = -Math.cos(hdg), rx = -fz, rz = fx;   // forward and right, level
-    const vf = V.x * fx + V.z * fz, vr = V.x * rx + V.z * rz, af = _va.x * fx + _va.z * fz, tw = sstep(10, 20, af);
+    // tw: from the hover's laws (0) to those of forward flight (1). Those need air along the nose and speed over the ground: hovering
+    // into a strong wind has the first, but the spot it holds and the stop let go are matters of the ground
+    const vf = V.x * fx + V.z * fz, vr = V.x * rx + V.z * rz, af = _va.x * fx + _va.z * fz, tw = sstep(10, 20, af) * sstep(3, 9, Math.hypot(V.x, V.z));
     const lm = settings.assist ? 'a' : 'm';
     if (HC.mode !== lm) { if (HC.mode) { S.thr = lm === 'm' ? S.col : S.ground ? 0 : 0.5; setThrUI(); } HC.mode = lm; HC.tp = clamp(th, -0.2, 0.15); }
     // the nose: the pedals turn it, let go it holds its heading (the autopilot's in a hover); at speed it follows the bank's turn and
@@ -5809,6 +6052,10 @@ void main() {
     if (ap.on && ap.psiD != null) HC.hdg = ap.psiD;
     let yr = ped ? inp.yaw * 0.6 : clamp(wrapPi(HC.hdg - hdg) * 2, -0.4, 0.4);
     if (ped || (S.ground && S.lw > 0.6)) HC.hdg = hdg;
+    // by hand a change of the rotor's torque swings the nose: to the right with more of it (the rotor turns anticlockwise seen from
+    // above), to the left with less or when the engines stop, until the tail rotor is set against the new torque (within a second
+    // or two) and the pedals or the heading hold bring the nose back. At speed the fin holds it
+    if (!auto && !S.ground) { HC.qf += (S.trq - HC.qf) * Math.min(1, dt / 1.5); yr += 0.8 * (S.trq - HC.qf); } else HC.qf = S.trq;
     if (tw > 0) {
       const ct = (G * Math.tan(clamp(bank - HC.ph0, -1.2, 1.2))) / Math.max(af, 10) + 1.5 * wrapPi(Math.atan2(_va.x, -_va.z) - hdg);
       yr = yr * (1 - tw) + (ct + (ped ? inp.yaw * 0.2 : 0)) * tw;
@@ -5892,7 +6139,8 @@ void main() {
   }
   // on the wheels: the helicopter stands level; the stick tilts the disc (as if asking for the attitude it would fly at, up to 7°), the
   // pedals turn it once the rotor carries most of its weight, the wheels brake it to a stop (hard with the collective down or the brake
-  // held), and it lifts off when the rotor carries more than all of it
+  // held; sideways they do not roll but scrub), and it lifts off when the rotor carries more than all of it. The side of a heliport's
+  // platform is a wall to the wheels, and over the platform's edge the helicopter does not step down but falls
   function heliGround(dt) {
     const m = AC.m, a = HA, T = a.T * (1 - a.dl);
     _e.setFromQuaternion(S.q, 'YXZ');
@@ -5902,19 +6150,28 @@ void main() {
     S.lw = clamp(-up / (m * G), 0, 1);
     S.q.setFromEuler(_e.set(AC.gp || 0, yaw - HC.yr * (1 - sstep(0.45, 0.8, S.lw)) * dt, 0, 'YXZ')); S.w.set(0, 0, 0);
     let vx = S.vel.x + (Fx / m) * dt, vz = S.vel.z + (Fz / m) * dt;
-    const sp = Math.hypot(vx, vz), dec = (S.col < 0.2 || inp.brake ? 0.45 : 0.06) * G * S.lw;
-    if (sp > 0) { const k = Math.max(0, sp - dec * dt) / sp; vx *= k; vz *= k; }
+    let vf = vx * fx + vz * fz, vr = vx * rx + vz * rz;
+    vf = Math.sign(vf) * Math.max(0, Math.abs(vf) - (S.col < 0.2 || inp.brake ? 0.45 : 0.06) * G * S.lw * dt); vr = Math.sign(vr) * Math.max(0, Math.abs(vr) - 0.6 * G * S.lw * dt);
+    vx = vf * fx + vr * rx; vz = vf * fz + vr * rz;
     S.vel.x = vx; S.vel.z = vz; S.pos.x += vx * dt; S.pos.z += vz * dt;
-    const sf = surface(S.pos.x, S.pos.z);
+    let sf = surface(S.pos.x, S.pos.z);
+    if (sf.pad && sf.h > S.pos.y - AC.gear + 0.4) {
+      // into the platform's side: above taxiing speed that breaks the helicopter (as other obstacles do), below it stops it
+      if (Math.hypot(vx, vz) > 7) return crash('Zadel si rob ploščadi heliporta.');
+      S.pos.x -= vx * dt; S.pos.z -= vz * dt; S.vel.x = S.vel.z = 0; sf = surface(S.pos.x, S.pos.z);
+    }
     S.surf = sf; S.rwy = runwayAt(S.pos.x, S.pos.z); S.agl = 0;
     S.vel.y = Math.max(0, S.vel.y + (up / m) * dt);
-    if (S.vel.y > 0.3) { ldLift(); S.ground = false; return; }
+    if (S.vel.y > 0.3 || sf.h < S.pos.y - AC.gear - 0.5) { ldLift(); S.ground = false; return; }
     S.pos.y = sf.h + AC.gear;
     if (sf.water) crash('Helikopter je zapeljal v vodo.');
   }
-  // the wheels touch: too fast down, banked, nose down or high, sliding, on a steep slope or in water is a crash; else it stands
+  // the wheels touch: too fast down, banked, nose down or high, drifting sideways or backwards, rolling on too fast, on a steep slope
+  // or in water is a crash; else it stands. vf and vr: the speed over the ground along the nose and to the right of it. Rolling on
+  // straight ahead is a landing; drifting sideways the helicopter trips over its wheels, and its tail wheel takes no landing backwards
   function heliTouch(sf) {
-    const vs = S.vel.y, bank = Math.atan2(-_r.y, _u.y), pitch = Math.asin(clamp(_f.y, -1, 1)), hs = Math.hypot(S.vel.x, S.vel.z);
+    const vs = S.vel.y, bank = Math.atan2(-_r.y, _u.y), pitch = Math.asin(clamp(_f.y, -1, 1)), fh = Math.hypot(_f.x, _f.z) || 1;
+    const vf = (S.vel.x * _f.x + S.vel.z * _f.z) / fh, vr = (S.vel.z * _f.x - S.vel.x * _f.z) / fh;
     const rw = runwayAt(S.pos.x, S.pos.z), pd = padAt(S.pos.x, S.pos.z);
     let why = null;
     if (sf.water) why = 'Helikopter je pristal v vodi in se potopil.';
@@ -5922,7 +6179,9 @@ void main() {
     else if (Math.abs(bank) > AC.tdBank) why = 'Helikopter se je ob dotiku prevrnil na bok. Pristajaj vodoravno.';
     else if (pitch < -0.12) why = 'Helikopter je udaril z nosom ob tla.';
     else if (pitch > 0.2) why = 'Rep je udaril ob tla. Pri pristajanju ne dvigni nosu previsoko.';
-    else if (hs > (rw ? 30 : 12)) why = 'Prehitro ob tleh. Pred dotikom upočasni skoraj do lebdenja.';
+    else if (Math.abs(vr) > 3) why = 'Helikopter je ob dotiku drsel vstran in se prevrnil. Pred dotikom ustavi drsenje.';
+    else if (vf < -3) why = 'Helikopter se je tal dotaknil med letenjem nazaj, repno kolo se je zlomilo.';
+    else if (vf > (rw ? 30 : 16)) why = 'Prehitro ob tleh. Pred dotikom upočasni skoraj do lebdenja.';
     else if (!rw && !pd && slopeAt(S.pos.x, S.pos.z) > 0.27) why = 'Teren je prestrm za pristanek, helikopter se je prevrnil.';
     if (why) return crash(why);
     S.ground = true; S.td = true; S.landed = false; S.rwy = rw;
@@ -5997,14 +6256,18 @@ void main() {
     if (S.ground) { _va.set(0, 0, 0); S.sig = sigAt(Math.max(S.pos.y, 0)); heliRotor(1, 0, 0, AC.gear + AC.hub); S.pe = HA.P; S.thr = 0; HC.tp = AC.shaft; }
     else { heliTrim(); S.thr = settings.assist ? heliLever(S.vel.y) : S.col; }
     HC.mode = settings.assist ? 'a' : 'm';
-    S.trq = S.pe / AC.pxm; S.tw = HA.T / (AC.m * G); S.n1 = 0.62 + 0.4 * clamp(S.pe / AC.peng, 0, 1);
+    S.trq = HC.qf = S.pe / AC.pxm; S.tw = HA.T / (AC.m * G); S.n1 = 0.62 + 0.4 * clamp(S.pe / AC.peng, 0, 1);
   }
+  // the Airbus's alpha floor: too slow, the engines go to full thrust by themselves. Not in the last 30 m over the ground, where the
+  // aircraft is being flared and full thrust would send it round again (the real one inhibits it below 100 ft)
+  function alphaFloor() { if (S.agl > 30 && S.thr < 1 && !S.crashed) { S.thr = 1; setThrUI(); toast('Premajhna hitrost: motorja samodejno na polni potisk.', 3000); } }
   function step(dt) {
     if (AC.heli) return heliStep(dt);
     basis();
     const fr = AC.flapRate || AC.flaps[AC.flaps.length - 1] / (AC.jet ? 14 : 5);
     S.flap += clamp(S.flapT - S.flap, -fr * dt, fr * dt);
     if (AC.retract) S.gearPos = clamp(S.gearPos + (S.gearDown ? dt : -dt) * (AC.gearRate || (AC.jet ? 0.11 : 0.25)), 0, 1);
+    if (S.hop > 0) S.hop -= dt;
     updateGust(dt);
     _va.copy(S.vel).sub(turb.gust).sub(turb.wind);                 // air-relative velocity
     const V = _va.length(), alt = Math.max(S.pos.y, 0);
@@ -6014,15 +6277,16 @@ void main() {
     S.sig = sig; S.mach = M; S.ias = V * Math.sqrt(sig);
     const qd = 0.5 * rho * V * V, qS = qd * AC.S, f = flapIdx(S.flap);
     const cl0 = AC.cl0 + fInt(AC.fcl, f), clmax = AC.clmax + fInt(AC.fcm, f);
-    // ground effect: less induced drag and a little more lift within about a wingspan of the ground
-    const hge = (S.ground ? 0 : Math.max(S.agl, 0)) + AC.gear * 0.5, rr = (16 * hge) / (AC.span || 11), phi = (rr * rr) / (1 + rr * rr);
+    // ground effect: less induced drag and a little more lift within about a wingspan of the ground. hge is the wing's height over
+    // it: that of the aircraft's origin plus the wing tip's height above the origin (pts[0]), so a high wing feels less of it
+    const hge = (S.ground ? AC.gear : Math.max(S.agl, 0) + gearH()) + AC.pts[0][1], phi = gePhi(hge / (AC.span || 11));
     const CL = clC(alpha, cl0, clmax) * (1 + 0.1 * (1 - phi)) * (AC.glider ? 1 - 0.16 * S.thr : 1);
     const sa = Math.sin(alpha), sb = Math.sin(beta);
     // the gripen's canards tip nose-down after touchdown with the throttle back and brake like airbrakes (the model turns them the same way)
     if (AC.cbrk) S.cb += ((S.ground && S.td && !S.crashed && S.thr < 0.3 && V > 8 ? 1 : 0) - S.cb) * (1 - Math.exp(-dt * 4));
     const CD = AC.cd0 + fInt(AC.fcd, f) + (AC.cbrk ? AC.cbrk * S.cb : 0) + (AC.retract ? AC.gearCd * S.gearPos : 0) + kAt(M) * CL * CL * phi + (AC.cda ?? 1.1) * sa * sa + 0.5 * sb * sb + waveCd(M) + (AC.glider ? 0.085 * S.thr : 0);
     const on = !S.crashed && !S.engOut && !(AC.electric && S.bat <= 0);
-    let T;
+    let T, Tc = -Infinity;   // Tc: a jet's thrust once its engines have spooled up to where the throttle is
     if (AC.fighter) {
       // two EJ200: up to the gate the throttle sets the engines' speed (idle to full in about 3 s), past it the reheat, which lights
       // only once they run at full dry power
@@ -6031,14 +6295,14 @@ void main() {
       S.ab = clamp(S.ab + clamp(ag - S.ab, -dt * 2.5, dt * 1.4), 0, 1);
       if (S.ab > 0.04 && !S.abLit) { S.abLit = true; sfx.burst(0.8, 240, 0.34); } else if (S.ab < 0.01) S.abLit = false;
       S.n1 = on ? 0.21 + 0.79 * Math.pow(S.spool, 0.62) : Math.max(0, S.n1 - dt * 0.08);
-      T = on ? fgtT(S.spool, S.ab, alt, M) : 0;
+      T = on ? fgtT(S.spool, S.ab, alt, M) : 0; Tc = on ? fgtT(tg, S.thr > AC.abT ? (S.thr - AC.abT) / (1 - AC.abT) : 0, alt, M) : 0;
       if (!S.ground && !S.crashed) { if (M > 1 && !S.sonic) { S.sonic = true; toast('Mach 1: letiš hitreje od zvoka. Na tleh se sliši pok.', 3200); } else if (M < 0.96) S.sonic = false; }
     } else if (AC.jet) {
       // turbofans spool up slowly from idle and lose thrust with height and speed
       const tg = on ? S.thr : 0;
       S.spool = clamp(S.spool + (tg - S.spool) * dt * (tg > S.spool ? 0.16 + 0.6 * S.spool : 0.5), 0, 1);
       S.n1 = on ? 0.21 + 0.79 * Math.pow(S.spool, 0.62) : Math.max(0, S.n1 - dt * 0.08);
-      T = on ? jetT(S.spool, sig, M) : 0;
+      T = on ? jetT(S.spool, sig, M) : 0; Tc = on ? jetT(tg, sig, M) : 0;
     } else {
       const lap = AC.turbo ? Math.min(1, sig * 1.3) : AC.electric ? 1 : Math.pow(sig, 1.1);
       T = on ? Math.min(S.thr * AC.tst * sig, (S.thr * AC.pw * lap) / Math.max(V, 8)) : 0;
@@ -6059,33 +6323,38 @@ void main() {
       _F.addScaledVector(_r, -qS * 1.1 * sb);
     }
     _F.addScaledVector(_f, T);
+    // se: what the engines leave over the drag along the flight path, as a share of the weight: the climb angle they can hold at this
+    // speed (for a jet with the thrust that is coming, so that the assist does not wait for the engines to spool up)
+    const se = V > 1 ? (Math.max(T, Tc) * _f.dot(_vd) - qS * CD) / (AC.m * G) : 0;
     // load factor: the force of air and engines along the aircraft's up axis, in g
     { const nz = S.ground ? 1 : (_F.dot(_u) + AC.m * G * _u.y) / (AC.m * G); S.nz += (nz - S.nz) * Math.min(1, dt * 20); }
     // the weight left on the wheels (the wings carry the rest; an airliner's spoilers dump it) and the slip ball (sideways force)
     S.lw = AC.jet ? 1 : clamp(-_F.y / (AC.m * G), 0, 1);
     S.ball = V > 3 ? clamp(((qS * (1.1 + CD) * sb) / (AC.m * G)) * 4, -1, 1) : 0;
     S.alpha = alpha; S.stall = (clmax - cl0) / AC.cla - alpha;
-    if (AC.jet && !AC.fighter && !S.ground && !S.crashed && S.stall < 0.035 && S.thr < 1) { S.thr = 1; setThrUI(); toast('Premajhna hitrost: motorja samodejno na polni potisk.', 3000); }
+    if (AC.jet && !AC.fighter && !S.ground && S.stall < 0.035) alphaFloor();
     const ctrl = clamp(qd / AC.qref, 0, 1.4), stab = Math.min(ctrl, 1);
     S.vel.addScaledVector(_F, dt / AC.m);
     S.pos.addScaledVector(S.vel, dt);
     if (AC.glider) { const e = S.pos.y + (V * V) / (2 * G); if (S.eLast != null && !S.ground) S.te += ((e - S.eLast) / dt - S.te) * Math.min(1, dt / 0.9); S.eLast = e; }
     if (!AC.jet) {
       // the trim (the angle of attack flown hands off): at the start set for level flight at that speed, on the ground for the climb
-      // after take-off; flying by hand, holding the stick off centre slowly trims toward where it is held, as a pilot would
+      // after take-off; flying by hand, holding the stick off centre slowly trims toward where it is held, as a pilot would: in
+      // steady flight only (within 0.2 g of 1 and clear of the stall warning, not in a steep turn, a pull-up or a stall) and never
+      // for a speed below 1.3 times the stall speed, so that let go the aircraft does not rear up and stall by itself
       const amax = (clmax - cl0) / AC.cla - 0.06;
       if (S.trim == null) { const Vt = S.ground ? 1.35 * AC.vs : Math.max(V, 1.25 * AC.vs); S.trim = ((AC.m * G) / (0.5 * rho * Vt * Vt * AC.S) - cl0) / AC.cla; }
       if (settings.assist || ap.on) S.trim = alpha;
-      else if (Math.abs(inp.pitch) > 0.12 && !S.ground && !S.spin) S.trim += (Math.min(alpha, amax) - S.trim) * Math.min(1, dt / 4);
+      else if (Math.abs(inp.pitch) > 0.12 && !S.ground && !S.spin && Math.abs(S.nz - 1) < 0.2 && S.stall > 0.05) S.trim += (Math.min(alpha, (clmax / 1.69 - cl0) / AC.cla) - S.trim) * Math.min(1, dt / 4);
       S.trim = clamp(S.trim, -0.05, amax);
     }
-    if (S.ground) groundStep(dt, ctrl);
-    else { airStep(dt, ctrl, stab, alpha, beta, cl0, clmax, qS, V); contact(); }
+    if (S.ground) groundStep(dt, ctrl, _F.dot(_r) / AC.m);
+    else { airStep(dt, ctrl, stab, alpha, beta, cl0, clmax, qS, V, se); contact(); }
     obstacleCheck(dt);
     engineRpm(V);
     if (S.ground && S.td && !S.landed && S.vel.length() < 1.2) landedOk();
   }
-  function airStep(dt, ctrl, stab, alpha, beta, cl0, clmax, qS, V) {
+  function airStep(dt, ctrl, stab, alpha, beta, cl0, clmax, qS, V, se) {
     const bank = Math.atan2(-_r.y, _u.y), rs = AC.resp || [9, 6, 10], kp = AC.resp ? rs[0] * 0.55 : 5, kb = AC.resp ? rs[2] * 0.55 : 2.6;
     const Vi = S.vel.length();
     let tx, ty, tz;
@@ -6093,11 +6362,42 @@ void main() {
     if (Vi > 5) { _vd.copy(S.vel).multiplyScalar(1 / Vi); _ax.crossVectors(S.pv, _vd); ff = clamp(_ax.dot(_r) / dt, -1, 1); ffy = clamp(_ax.dot(_u) / dt, -1, 1); S.pv.copy(_vd); }
     if (settings.assist || ap.on) {
       const gam = Math.asin(clamp(Vi > 1 ? S.vel.y / Vi : 0, -1, 1)), cb = Math.max(Math.cos(bank), 0.3);
-      const vsT = ap.on ? ap.vs : AC.glider ? gliderVs(V, bank) : AC.fighter ? inp.pitch * clamp(Vi * 0.5, 25, AC.vsUp) : inp.pitch >= 0 ? inp.pitch * AC.vsUp : inp.pitch * AC.vsDn;
+      let vsT = ap.on ? ap.vs : AC.glider ? gliderVs(V, bank) : AC.fighter ? inp.pitch * clamp(Vi * 0.5, 25, AC.vsUp) : inp.pitch >= 0 ? inp.pitch * AC.vsUp : inp.pitch * AC.vsDn;
       const vp = 1.22 * Math.sqrt((2 * AC.m * G) / (1.225 * AC.S * clmax)), vmo = AC.vne * 0.97;
+      // The assist flies the speed (the glider has its own law, gliderVs): the stick asks for a vertical speed, but never for one
+      // that would cost the speed the wing needs
+      if (!AC.glider) {
+        // the stick held back may ask for more climb than the engines have. The climb asked for is whole down to the indicated speed
+        // vc and shrinks to an eighth over the 10 % below it, so the aircraft settles in the best climb it has instead of slowing
+        // down onto the stall warning. vc is 1.25 times the stall speed vsF up to 50 m over the ground and with the first notch of
+        // flaps or more (the steepest climb, to clear what stands beyond the runway); clean, it grows with the height to just above
+        // the speed of the fastest climb 250 m up (vy; for the jets a margin over the stall speed)
+        if (!ap.on && vsT > 0 && S.agl > 25) {
+          const vsF = vp / 1.22, vc = lerp(1.25 * vsF, AC.jet ? vsF * (AC.fighter ? 1.5 : 1.6) : Math.max(1.05 * (AC.vy || 0), 1.25 * vsF), clamp((S.agl - 50) / 200, 0, 1) * (1 - clamp((clmax - AC.clmax) / (AC.fcm[1] || 1), 0, 1)));
+          vsT *= clamp((S.ias - 0.9 * vc) / (0.1 * vc), 0.12, 1);
+        }
+        // Near vp, 1.22 times the stall speed, the stick gets no more climb (or no less descent) than the engines hold at this
+        // speed (se), less what wins the speed back (hold): with the engine at idle that is a glide at vp, whatever the stick asks
+        // for. Close to the ground this gives way to the landing. Below 25 m the speed kept falls with the height, to that of the
+        // stall warning 5 m up, so the aircraft can be flared, and under 5 m the stick alone decides; the speed in hand there buys
+        // less sink, but lower down less and less of a climb (flr), so a flare does not balloon. The nose is lowered at most
+        // 0.2 rad under the path that holds the speed (least), below 50 m less and from 25 m down not at all. And never is more
+        // sink asked for than can still be flared: 2 m/s at 5 m, 0.15 m/s more for each metre above. Rising or sinking air
+        // (turb.wind.y, turb.gust.y) carries the aircraft with it
+        const lo = clamp((S.agl - 5) / 20, 0, 1), hold = se + 3 * (S.ias / (vp * lerp(0.86, 1, lo)) - 1), least = Math.min(se, 0) - 0.2 * clamp((S.agl - 25) / 25, 0, 1);
+        const flr = lerp(Math.min(hold, Math.max(se, 0)), hold, lo);
+        if (lo > 0) vsT = Math.min(vsT, Math.max(V * Math.max(flr, least), -2 - 0.15 * (S.agl - 5)) + turb.wind.y + turb.gust.y);
+        // kept away from the angle of attack that sets off the Airbus's alpha floor, the assist sets it off itself: when the speed is
+        // down at vp, the engines do not hold it there and the stick still asks for a climb
+        if (AC.jet && !AC.fighter && !ap.on && inp.pitch > 0.1 && se < 0 && S.ias < 1.02 * vp) alphaFloor();
+        // for the 4 s after the landing gear has thrown the aircraft back into the air (S.hop) the assist does what a pilot should: it
+        // neither pulls nor pushes but lets the aircraft sink back onto its wheels at 1 m/s, unless the throttle is opened to go around
+        // (which a dead engine or an empty battery cannot)
+        if (S.hop > 0 && (S.thr < 0.6 || S.engOut || S.batOut)) vsT = -1;
+      }
       let gT = AC.gmax ? clamp(Math.asin(clamp(vsT / Math.max(Vi, 15), -1, 1)), -AC.gmax, AC.gmax) : Math.asin(clamp(vsT / Math.max(Vi, 15), -0.45, 0.45));
       // envelope protection on indicated airspeed (and Mach for the jet)
-      if (S.ias < vp && S.agl > 25) gT -= Math.min((vp - S.ias) * 0.025, 0.12);
+      if (AC.glider && S.ias < vp && S.agl > 25) gT -= Math.min((vp - S.ias) * 0.025, 0.12);
       if (S.ias > vmo) gT += Math.min((S.ias - vmo) * 0.02, 0.15);
       if (AC.mmo && S.mach > AC.mmo - 0.01) gT += Math.min((S.mach - AC.mmo + 0.01) * 4, 0.15);
       const gl = (4.5 * G) / Math.max(Vi, 50), gdot = AC.fighter ? clamp((gT - gam) * 1.2, -gl, gl) : clamp((gT - gam) * (AC.resp ? 0.55 : 0.9), -0.25, 0.25);
@@ -6172,7 +6472,8 @@ void main() {
     const ang = w.length() * dt;
     if (ang > 1e-9) { _ax.copy(w).normalize(); _dq.setFromAxisAngle(_ax, ang); S.q.multiply(_dq).normalize(); }
   }
-  function groundStep(dt, ctrl) {
+  // ay: the sideways acceleration the air gives the aircraft (a crosswind's push on the fuselage and fin), m/s2 to the right
+  function groundStep(dt, ctrl, ay = 0) {
     _e.setFromQuaternion(S.q, 'YXZ');
     let pitch = _e.x, yaw = _e.y;
     // the nose wheel comes up once the elevator (in the airflow and the propeller's slipstream) can lift it, and at a steady rate
@@ -6188,18 +6489,32 @@ void main() {
       yaw -= ((AC.wv * lat * Math.hypot(ax, az)) / (AC.vs * AC.vs)) * mv * dt;
       yaw += AC.pgy * (S.engOut ? 0 : S.thr) * clamp(1 - Math.abs(along) / (1.3 * AC.vs), 0, 1) * mv * dt;
     }
+    // the ground under the wheels: grass, a wet runway and snow brake worse and hold less against sliding sideways
+    const rw = runwayAt(S.pos.x, S.pos.z), hard = !!rw && rw.paved !== false, wc = WX.c, wet = wc.snowG > 0.5 ? 0.45 : 1 - 0.35 * clamp((wc.rain || 0) * 1.5, 0, 1);
+    // the tyres' grip against sliding sideways: about 0.7 of the weight on them on a dry runway, less on grass, in the wet and on
+    // snow (at least a quarter of the weight is taken to be on the wheels: just after a touchdown the wings still carry most of
+    // it). The push of a crosswind (ay) they hold as they always did, at a sideways speed of a tenth of it and a little (hold);
+    // what the aircraft slides beyond that it brought along itself, in a crab or a skid, and that is what the grip limits
+    const grip = (hard ? 0.7 : 0.5) * wet * G * Math.max(S.lw, 0.25), hold = ay / 10 + ay * dt;
+    // the main wheels stand behind the centre of gravity: while the aircraft slides sideways its tyres swing the nose toward where
+    // it is going, most of the way in a quarter of a second. A slip of a degree is left alone
+    {
+      const slip = Math.atan2(S.vel.x * Math.cos(yaw) - S.vel.z * Math.sin(yaw) - hold, Math.max(Math.abs(along), 3)) * (along < 0 ? -1 : 1);
+      yaw -= clamp(Math.sign(slip) * Math.max(Math.abs(slip) - 0.02, 0) * 4, -1.2, 1.2) * clamp(Math.abs(along) / 6, 0, 1) * dt;
+    }
     S.q.setFromEuler(_e.set(pitch, yaw, 0, 'YXZ'));
     S.w.set(0, 0, 0);
-    const nfx = -Math.sin(yaw), nfz = -Math.cos(yaw);
+    const nfx = -Math.sin(yaw), nfz = -Math.cos(yaw), rgx = Math.cos(yaw), rgz = -Math.sin(yaw);
     along = S.vel.x * nfx + S.vel.z * nfz;
-    const kl = Math.exp(-dt * 10), lx = (S.vel.x - nfx * along) * kl, lz = (S.vel.z - nfz * along) * kl;
-    // rolling and braking friction grow with the weight on the wheels; grass, a wet runway and snow brake worse
-    const rw = runwayAt(S.pos.x, S.pos.z), hard = !!rw && rw.paved !== false, wc = WX.c;
-    const mu = (hard ? 0.42 : 0.28) * (wc.snowG > 0.5 ? 0.45 : 1 - 0.35 * clamp(wc.rain * 1.5, 0, 1));
+    // the tyres stop the slide, 10 per second of it while it is slow (taxiing, steering), but with no more force than their grip
+    let lat = S.vel.x * rgx + S.vel.z * rgz - hold;
+    lat += ay / 10 - Math.sign(lat) * Math.min(Math.abs(lat) * (1 - Math.exp(-dt * 10)), grip * dt);
+    // rolling and braking friction grow with the weight on the wheels
+    const mu = (hard ? 0.42 : 0.28) * wet;
     let dec = (hard ? 0.02 : rw ? 0.04 : 0.06) * G * Math.max(S.lw, 0.3);
     if ((AC.glider ? S.thr > 0.85 : S.thr < 0.05) || inp.brake) dec += mu * G * S.lw * (AC.jet ? 0.7 : 1);
     along = Math.sign(along) * Math.max(0, Math.abs(along) - dec * dt);
-    S.vel.x = nfx * along + lx; S.vel.z = nfz * along + lz;
+    S.vel.x = nfx * along + rgx * lat; S.vel.z = nfz * along + rgz * lat;
     const sf = surface(S.pos.x, S.pos.z);
     S.surf = sf; S.rwy = rw; S.agl = 0;
     if (LND && !LND.done && LND.rw) { if (rw) LND.on = true; else if (LND.on && Math.hypot(S.vel.x, S.vel.z) > 12) LND.off = true; }
@@ -6217,6 +6532,8 @@ void main() {
       const x = p.x + _r.x * bx + _u.x * by + _f.x * bz, y = p.y + _r.y * bx + _u.y * by + _f.y * bz, z = p.z + _r.z * bx + _u.z * by + _f.z * bz;
       if (y < surface(x, z).h + 0.05) return crash(sf.water ? 'Strmoglavil si v vodo.' : S.vel.length() > 25 && y < p.y - 1 && !(AC.jet && S.agl < 15) ? 'Zadel si teren.' : msg[i]);
     }
+    // the side of a heliport's platform: the wheels cannot be under its top unless they came down through it in this step
+    if (sf.pad && S.agl < Math.min(S.vel.y, 0) * STEP - 0.4) return crash('Zadel si rob ploščadi heliporta.');
     if (p.y - gh * _u.y <= sf.h) touchdown(sf);
     else if (LND && !LND.done && LND.lift && turb.t - LND.lift >= 4) ldLift();   // no bounce after all: a touch-and-go
   }
@@ -6232,7 +6549,18 @@ void main() {
     else if (!rw && hs > Math.max(36, AC.vs * 1.15)) why = 'Prehitro na neravnem terenu.';
     else if (!rw && slopeAt(S.pos.x, S.pos.z) > 0.2) why = 'Teren je prestrm za pristanek.';
     if (why) return crash(why);
-    S.ground = true; S.td = true; S.landed = false; S.rwy = rw;
+    // the landing gear gives back part of a firm arrival (bnc: the spring legs of the light aircraft much of it, the oil struts of
+    // the trainer less; none on the jets, whose long struts swallow it and whose lift is taken to be dumped once they touch). The
+    // aircraft is in the air again, its wings still carrying most of its weight, and comes back down by itself. The lift-off is
+    // noted at once, so the next contact within 4 s counts as a bounce of the same landing
+    const up = -vs * (AC.bnc || 0);
+    if (-vs > 1.2 && up > 0.3) {
+      S.td = true; S.landed = false; S.hop = 4; S.pos.y = sf.h + gearH() * _u.y + 0.02; S.vel.y = up; S.pv.copy(S.vel).normalize();
+      toast(`Dotik tal: odskok (${fmt(vs, 1)} m/s)${rw ? '' : ', izven steze'}`);
+      sfx.thump(-vs); ldTouch(rw, vs); ldLift();
+      return;
+    }
+    S.ground = true; S.td = true; S.landed = false; S.rwy = rw; S.hop = 0;
     S.pos.y = sf.h + AC.gear; S.vel.y = 0; S.w.set(0, 0, 0);
     const q = -vs < (AC.fighter ? 1.5 : 1.2) ? 'mehak' : -vs < (AC.tdOk || (AC.fighter ? 3.1 : 2.5)) ? 'dober' : 'trd';
     toast(`Dotik tal: ${q} pristanek (${fmt(vs, 1)} m/s)${rw ? '' : ', izven steze'}`);
@@ -6309,7 +6637,28 @@ void main() {
   const startOk = (s) => (s.heli ? !!AC.heli : s.fighter ? !!AC.fighter : s.jet != null ? s.jet === !!AC.jet : !(AC.jet && s.kind === 'rwy' && s.r.len < 1800));
   function headingQuat(hdgRad, pitch = 0) { return new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch, -hdgRad, 0, 'YXZ')); }
   const trimA = (V, y) => clamp(((AC.m * G) / (0.5 * 1.225 * sigAt(y) * V * V * AC.S) - AC.cl0) / AC.cla, -0.05, 0.3);
-  function resetFlight() { S.w.set(0, 0, 0); S.crashed = false; S.td = false; S.cb = 0; S.landed = false; S.flap = S.flapT; rig.root.visible = true; inp.pitch = inp.roll = inp.yaw = 0; S.bat = AC.bat || 0; S.batOut = false; S.stalled = false; S.te = 0; S.eLast = null; S.engOut = false; S.spin = S.spinA = S.spinT = 0; S.ball = 0; S.lw = 1; S.trim = null; S.ab = 0; S.abLit = false; S.nz = 1; S.gl = 0; S.sonic = false; LND = null; if (boom) { scene.remove(boom.g); boom = null; } }
+  function resetFlight() { S.w.set(0, 0, 0); S.crashed = false; S.td = false; S.cb = 0; S.hop = 0; S.landed = false; S.flap = S.flapT; rig.root.visible = true; inp.pitch = inp.roll = inp.yaw = 0; S.bat = AC.bat || 0; S.batOut = false; S.stalled = false; S.te = 0; S.eLast = null; S.engOut = false; S.spin = S.spinA = S.spinT = 0; S.ball = 0; S.lw = 1; S.trim = null; S.ab = 0; S.abLit = false; S.nz = 1; S.gl = 0; S.sonic = false; LND = null; turb.gust.set(0, 0, 0); turb.roll = turb.lift = 0; if (boom) { scene.remove(boom.g); boom = null; } }
+  // What follows from where the aircraft is, how it moves and where its levers stand, at a start and when a flight is carried over
+  // a reload of the page: the ground under it and the wind there (not those the flight before ended in: the helicopter's trim and
+  // the first step go by them), the way it travels, the engines at the throttle's power, the rotor trimmed for this flight.
+  // resetFlight has stilled the gusts; the weather's clock and the distance flown through its chop (turb.t, turb.d) go on
+  function startState() {
+    S.surf = surface(S.pos.x, S.pos.z); S.rwy = S.ground ? runwayAt(S.pos.x, S.pos.z) : null; S.agl = S.ground ? 0 : S.pos.y - gearH() - S.surf.h;
+    wxWindAt(Math.max(S.agl, 0), S.pos.y, turb.wind);
+    S.pv.copy(S.vel).lengthSq() > 1 ? S.pv.copy(S.vel).normalize() : S.pv.set(0, 0, -1).applyQuaternion(S.q);
+    S.spool = AC.fighter ? Math.min(S.thr / AC.abT, 1) : S.thr; S.ab = AC.fighter && S.thr > AC.abT ? (S.thr - AC.abT) / (1 - AC.abT) : 0; S.abLit = S.ab > 0.04;
+    S.n1 = 0.21 + 0.79 * Math.pow(S.spool, 0.62); S.mach = S.vel.length() / sosAt(S.pos.y); S.sonic = S.mach > 1; S.alpha = 0; S.sig = sigAt(S.pos.y); S.ias = S.vel.length() * Math.sqrt(S.sig);
+    if (AC.heli) heliInit();
+    engineRpm(S.vel.length());
+  }
+  // a flight carried over a reload of the page (the snapshot at the end of main): its place, speed, attitude and levers are written
+  // over the start just placed
+  function hotRestore(h) {
+    S.pos.fromArray(h.p); S.vel.fromArray(h.v); S.q.fromArray(h.q); S.thr = h.thr; S.flapT = S.flap = h.flap; S.ground = !!h.ground;
+    if (AC.retract && h.gear === false) { S.gearDown = false; S.gearPos = 0; }
+    if (AC.electric && h.bat != null) S.bat = h.bat;
+    startState();
+  }
   function placeStart(st) {
     resetFlight();
     if (AC.glider && st.kind === 'rwy') {
@@ -6342,12 +6691,8 @@ void main() {
       S.thr = AC.glider ? 0 : st.thr ?? thrFor(spd, y); S.flapT = S.flap = AC.fighter ? 0 : st.flaps; S.ground = false;
       if (AC.retract) { S.gearDown = false; S.gearPos = 0; }
     }
-    S.pv.copy(S.vel).lengthSq() > 1 ? S.pv.copy(S.vel).normalize() : S.pv.set(0, 0, -1).applyQuaternion(S.q);
     cam.yaw = 0; cam.pitch = 0.1; cam.cyaw = 0; cam.cpitch = 0; cam.fly = null; cam.dist = AC.cam;
-    S.spool = AC.fighter ? Math.min(S.thr / AC.abT, 1) : S.thr; S.ab = AC.fighter && S.thr > AC.abT ? (S.thr - AC.abT) / (1 - AC.abT) : 0; S.abLit = S.ab > 0.04;
-    S.n1 = 0.21 + 0.79 * Math.pow(S.spool, 0.62); S.mach = S.vel.length() / sosAt(S.pos.y); S.sonic = S.mach > 1; S.alpha = 0; S.sig = sigAt(S.pos.y); S.ias = S.vel.length() * Math.sqrt(S.sig);
-    if (AC.heli) heliInit();
-    engineRpm(S.vel.length());
+    startState();
     setThrUI(); setFlapUI(); setGearUI(); primeTerrain(S.pos); wxAnchor();
     for (let i = 0; i < 8; i++) updateTrees(S.pos, S.ground ? 0 : 500);
   }
@@ -6403,7 +6748,7 @@ void main() {
   }
   function buffet(k) {
     if (state !== 'fly' || S.ground) return;
-    const u = AC.heli ? Math.hypot(S.vel.x, S.vel.z) : 0;
+    const u = AC.heli ? HA.u : 0;   // the air's speed in the rotor's disc: the shudder of translational lift comes with it, wind or not
     const b = AC.heli ? clamp((S.vrs || 0) * 0.8 + Math.max(0, 0.9 - (S.nr ?? 1)) * 3 + 0.18 * sstep(5, 8, u) * (1 - sstep(9, 13, u)) + 0.25 * sstep(72, 86, S.ias), 0, 1) : clamp((0.035 - S.stall) / 0.06, 0, 1);
     if (b > 0) camera.position.add(_t.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(b * k));
   }
@@ -7084,7 +7429,7 @@ void main() {
   function updateHUD(dt) {
     hudT += dt; if (hudT < 0.1) return; hudT = 0;
     const V = S.vel.length();
-    RD.spd.textContent = Math.round(V * 3.6); { const l = AC.fighter ? `km/h · M ${fmt(S.mach, 2)}` : 'Hitrost km/h'; if (RD.spdL.textContent !== l) RD.spdL.textContent = l; }
+    RD.spd.textContent = Math.round(hudSpeed() * 3.6); { const l = AC.fighter ? `km/h · M ${fmt(S.mach, 2)}` : 'Hitrost km/h'; if (RD.spdL.textContent !== l) RD.spdL.textContent = l; }
     RD.alt.textContent = Math.round(S.pos.y - AC.gear);
     { const vv = AC.glider ? S.te : S.vel.y; RD.vs.textContent = (vv >= 0.05 ? '+' : '') + fmt(vv, 1); } RD.thr.textContent = AC.electric ? Math.round((S.bat / AC.bat) * 100) : AC.heli ? Math.round((S.col || 0) * 100) : Math.round(S.thr * 100);
     RD.hdg.textContent = String(Math.round((heading() + conv + 360) % 360) % 360).padStart(3, '0'); RD.agl.textContent = Math.max(0, Math.round(S.agl));
@@ -7294,9 +7639,26 @@ void main() {
       R.flapL.rotation.x = R.flapR.rotation.x = THREE.MathUtils.degToRad(Math.min(S.flap, 40));
     }
     if (R.brk) for (const b of R.brk) b.scale.y = Math.max(0.01, S.thr);
-    if (R.gear) { const up = (1 - S.gearPos) * Math.PI / 2; for (const g of R.gear.main) g.rotation.z = g.userData.sx < 0 ? up : -up; R.gear.nose.rotation.x = -up * (R.gear.nd || 1); }
+    // the gear folds; folded away it is not drawn: the models have no wheel wells, and the A320's main wheels hung a metre below the wing roots
+    if (R.gear) { const up = (1 - S.gearPos) * Math.PI / 2, vis = S.gearPos > 0.02; for (const g of R.gear.main) { g.rotation.z = g.userData.sx < 0 ? up : -up; g.visible = vis; } R.gear.nose.rotation.x = -up * (R.gear.nd || 1); R.gear.nose.visible = vis; }
     const t = performance.now() / 1000; R.beacon.visible = t % 1.2 < 0.12;
-    sun.position.copy(S.pos).addScaledVector(keyDir, 3000); sun.target.position.copy(S.pos);
+  }
+  // The aircraft's shadow. three adds shadow.bias to the NORMALISED light depth, so over the old fixed 10..9000 m range
+  // -0.0004 meant 3.6 m along the ray: at the day preset nothing lower than 1.9 m above the ground cast a shadow, and the
+  // shadow fell apart in the flare. The light now sits just outside the shadow box and the depth range ends a little behind
+  // the place where the shadow lands, so the bias is 3 cm along the ray whatever the range. Only the aircraft casts, and of
+  // it only the Black Hawk's cabin lining and floor receive (45 mm inside the skin), so no more is needed and the shadow
+  // starts at the tyres.
+  // shadowReach: metres of depth needed behind the aircraft. e is the half size of the shadow box, agl the height of the
+  // aircraft over the ground, sy the sine of the light's elevation: the way along the ray from the highest part (taken as
+  // e / 2 above the origin) to flat ground, doubled and with 100 m to spare for ground that falls away, and never more than
+  // the old 6 km.
+  function shadowReach(e, agl, sy) { return Math.min((2 * Math.max(agl, 0) + 0.5 * e) / Math.max(sy, 0.02) + 2 * e + 100, 6000); }
+  function updateShadow() {
+    const c = sun.shadow.camera, d = c.right + 30, far = d + shadowReach(c.right, S.pos.y - groundH(S.pos.x, S.pos.z), keyDir.y);
+    sun.position.copy(S.pos).addScaledVector(keyDir, d); sun.target.position.copy(S.pos);
+    if (c.near !== 1 || c.far !== far) { c.near = 1; c.far = far; c.updateProjectionMatrix(); }
+    sun.shadow.bias = -0.03 / (far - 1);
   }
   function updateWorld(dt) {
     const cp = camera.position;
@@ -7327,9 +7689,10 @@ void main() {
     updateWeather(dt, cp);
     {
       const far = 80000 + clamp((cp.y - 1500) * 13, 0, 140000), c = WX.c, wv = Math.max(Math.exp(Math.log(Math.max(wxVisAt(cp.y), 60)) * (1 - CSI) + 4.5 * CSI), 60);
-      const inL = sstep(c.lyBot - 40, c.lyBot + 40, cp.y) * (1 - sstep(c.lyTop - 40, c.lyTop + 40, cp.y)) * c.lyC;
-      const even = Math.max(inL, 1 - sstep(2500, 6000, wv)), H = even > 0.5 ? 1e6 : HZK.h * (1 + 1.6 * c.lyC * (1 - sstep(c.lyBot - 50, c.lyBot + 50, cp.y)));
-      const A = H > 1e5 ? 1 : Math.exp(-Math.max(cp.y - (WX.ref || 0), 0) / H), fv = (wv * HZK.vis) / A, near = Math.min(HZK.near, wv * 0.04);
+      // in a layer and in thick air the fog is even, otherwise a haze that thins out with height; the scale height goes
+      // from the one to the other without a step (it jumped where `even` passed 0.5: a fifth more fog in one frame at a base)
+      const even = Math.max(lyIn(cp.y) * c.lyC, 1 - sstep(2500, 6000, wv)), H = (HZK.h * (1 + 1.6 * c.lyC * (1 - sstep(c.lyBot - 50, c.lyBot + 50, cp.y)))) / Math.max(1 - sstep(0.25, 0.75, even), 1e-3);
+      const A = Math.exp(-Math.max(cp.y - (WX.ref || 0), 0) / H), fv = (wv * HZK.vis) / A, near = Math.min(HZK.near, wv * 0.04);
       scene.fog.near = near; scene.fog.far = fv; HZ.p.x = H;
       const cf = Math.max(Math.min(far, near + fv * 1.8), 2500) + 3000;
       if (Math.abs(cf - camera.far) > Math.max(400, cf * 0.03)) { camera.far = cf; camera.updateProjectionMatrix(); }
@@ -7357,7 +7720,7 @@ void main() {
   }
 
   // ---------------------------------------------------------------- game state & UI
-  let state = 'menu', last = performance.now(), acc = 0, sel = settings.start, curStart = null, slowT = 0;
+  let state = 'menu', last = performance.now(), acc = 0, sel = settings.start, curStart = null;
   const planesEl = $('planes');
   planesEl.innerHTML = PLANES.map((p) => `<button class="st pl" data-k="${p.id}"><b></b><span></span><i></i></button>`).join('');
   [...planesEl.children].forEach((b, i) => { const p = PLANES[i]; b.querySelector('b').textContent = p.name; b.querySelector('span').textContent = p.note; b.querySelector('i').textContent = p.stat; });
@@ -7934,7 +8297,7 @@ void main() {
     const t = tgt && LIVE.get(tgt);
     if (!t) {
       if (planOn()) { planCard(); return; }
-      if (ap.on) { $('tgName').textContent = 'Avtopilot'; $('tgInfo').textContent = `Drži ${Math.round(ap.alt)} m, smer ${String(Math.round(THREE.MathUtils.radToDeg(ap.hdg) + conv + 360) % 360).padStart(3, '0')}°`; $('tgSpd').textContent = `${Math.round(ap.spd * 3.6)} km/h`; $('tgGo').hidden = true; }
+      if (ap.on) { $('tgName').textContent = 'Avtopilot'; $('tgInfo').textContent = `Drži ${Math.round(ap.alt)} m, smer ${String(Math.round(THREE.MathUtils.radToDeg(ap.hdg) + conv + 360) % 360).padStart(3, '0')}°`; $('tgSpd').textContent = `${Math.round((AC.heli ? ap.spd : shownAir(ap.spd)) * 3.6)} km/h`; $('tgGo').hidden = true; }
       return;
     }
     const d = tgtDist(t), dy = (t.ground ? surface(t.x, t.z).h : t.y + t.ey) - (S.pos.y - AC.gear);
@@ -7977,10 +8340,11 @@ void main() {
   // ---------------------------------------------------------------- autopilot: follows the chosen aircraft, otherwise holds height, heading and speed
   const ap = { on: false, mode: 'hold', bank: 0, vs: 0, hdg: 0, alt: 0, spd: 0, i: 0, thrUI: -1, along: 0 };
   const wrapPi = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-  // the helicopter in a hover holds the heading of its nose and no speed
+  // an aeroplane holds its speed through the air (in a wind the speed over the ground changes with the heading, and holding that
+  // one would stall it downwind); the helicopter holds its speed over the ground, and in a hover the heading of its nose and no speed
   function apHold() {
     const h = Math.hypot(S.vel.x, S.vel.z);
-    ap.hdg = AC.heli && h < 5 ? (basis(), Math.atan2(_f.x, -_f.z)) : Math.atan2(S.vel.x, -S.vel.z); ap.alt = S.pos.y; ap.spd = AC.heli ? (h < 3 ? 0 : h) : S.vel.length();
+    ap.hdg = AC.heli && h < 5 ? (basis(), Math.atan2(_f.x, -_f.z)) : Math.atan2(S.vel.x, -S.vel.z); ap.alt = S.pos.y; ap.spd = AC.heli ? (h < 3 ? 0 : h) : airV();
   }
   function apSet(on, why) {
     if (on && !ap.on) {
@@ -7997,31 +8361,32 @@ void main() {
     if (!ap.on) return;
     if (S.crashed || S.ground) { apSet(false); return; }
     if (Math.abs(inp.pitch) > 0.3 || Math.abs(inp.roll) > 0.3) { apSet(false, 'Avtopilot izklopljen, letiš sam.'); return; }
-    const t = tgt && LIVE.get(tgt), P = S.pos, y = P.y, V = Math.max(S.vel.length(), 1), rs = Math.sqrt(sigAt(y));
+    // Vg: the speed over the ground, for the geometry of the flight; V: the speed the autopilot holds, an aeroplane's through the air
+    const t = tgt && LIVE.get(tgt), P = S.pos, y = P.y, Vg = Math.max(S.vel.length(), 1), V = AC.heli ? Vg : Math.max(airV(), 1), rs = Math.sqrt(sigAt(y));
     let psiD, yD, vD, vsFF = 0, ff = 0;
     if (t && !t.ground) {
       ap.mode = 'follow';
       // station 450 m plus a few spans behind the target; close by, fly along its track, far behind, head for the station
       const h = t.hdg, fx = Math.sin(h), fz = -Math.cos(h), D = 450 + t.size * 6;
       const sx = t.x + t.ex - fx * D, sz = t.z + t.ez - fz * D, along = (sx - P.x) * fx + (sz - P.z) * fz;
-      const w = along > 0 ? clamp(1 - along / 15000, 0, 1) : 1, a = Math.max(1500, V * 12) - along * w;
+      const w = along > 0 ? clamp(1 - along / 15000, 0, 1) : 1, a = Math.max(1500, Vg * 12) - along * w;
       psiD = Math.atan2(sx + fx * a - P.x, -(sz + fz * a - P.z));
       yD = t.y + t.ey; vsFF = Math.abs(yD - y) < 300 ? t.vs : 0;
-      vD = t.sp + clamp(along * 0.02, -0.3 * t.sp, 70);
+      vD = t.sp + clamp(along * 0.02, -0.3 * t.sp, 70) + V - Vg;   // the target's speed is over the ground: V - Vg takes it through the air
       if (Math.hypot(sx - P.x, sz - P.z) < 3000) ff = Math.atan((t.sp * THREE.MathUtils.degToRad(t.trate)) / G);
       ap.along = along;
     } else if (planOn()) {
       // the plan: along the leg, at the held height or higher where the ground needs it, at cruise speed
       if (ap.mode === 'follow') apHold();
       ap.mode = 'nav'; yD = planAlt(); vD = Math.max(ap.spd, (AC.apIas || AC.vne * 0.62) / rs);
-      psiD = planOrbit(P, V) ? Math.atan2(S.vel.x, -S.vel.z) + 1.2 : planSteer(P, V);
+      psiD = planOrbit(P, Vg) ? Math.atan2(S.vel.x, -S.vel.z) + 1.2 : planSteer(P, Vg);
     } else {
       if (ap.mode === 'follow') { apHold(); toast(t ? `${t.name} je na tleh. Avtopilot zdaj drži višino in smer.` : 'Avtopilot zdaj drži višino in smer.', 3000); }
       else if (ap.mode === 'nav') apHold();
       ap.mode = 'hold'; psiD = ap.hdg; yD = ap.alt; vD = ap.spd;
     }
     // never lower than 300 m above the ground ahead (the slower helicopter: 150 m over the ground half as far ahead)
-    const hx = S.vel.x / V, hz = S.vel.z / V, hk = AC.heli ? 0.5 : 1; let floor = -1e9;
+    const hx = S.vel.x / Vg, hz = S.vel.z / Vg, hk = AC.heli ? 0.5 : 1; let floor = -1e9;
     for (const d of [0, 1200, 2800, 5000]) floor = Math.max(floor, surface(P.x + hx * d * hk, P.z + hz * d * hk).h);
     yD = Math.max(yD, floor + (AC.heli ? 150 : 300));
     // the helicopter: its control laws (heliCtl) fly the heading, the speed and the vertical speed asked for here
@@ -8122,7 +8487,7 @@ void main() {
     if (MIS.on) misBegin();
   }
   $('go').onclick = begin;
-  function pause() { if (state !== 'fly') return; $('pWx').hidden = $('pTod').hidden = !!MIS.on; state = 'pause'; $('pInfo').textContent = `${Math.round(S.vel.length() * 3.6)} km/h · ${Math.round(S.pos.y)} m n. m. · ${WX.info} · ${todInfo()}`; wxInfo(); $('dPause').classList.add('on'); }
+  function pause() { if (state !== 'fly') return; $('pWx').hidden = $('pTod').hidden = !!MIS.on; state = 'pause'; $('pInfo').textContent = `${Math.round(hudSpeed() * 3.6)} km/h · ${Math.round(S.pos.y)} m n. m. · ${WX.info} · ${todInfo()}`; wxInfo(); $('dPause').classList.add('on'); }
   function resume() { $('dPause').classList.remove('on'); state = 'fly'; last = performance.now(); }
   function toMenu() { apSet(false); for (const d of ['dPause', 'dCrash', 'dMis']) $(d).classList.remove('on'); document.body.classList.remove('fly'); state = 'menu'; if (MIS.on) misEnd(); else placeStart(curStart); $('menu').classList.remove('hide'); }
   function restart() { apSet(false); for (const d of ['dPause', 'dCrash', 'dMis']) $(d).classList.remove('on'); placeStart(curStart); curCtry = worldT = 0; state = 'fly'; last = performance.now(); setView(view); planBegin(); if (MIS.on) misBegin(); }
@@ -8196,7 +8561,8 @@ void main() {
     if (LND && !LND.done && LND.lift && turb.t - LND.lift < 4) { LND.bounce++; LND.vs = Math.max(LND.vs, -vs); LND.lift = 0; LND.tl = turb.t; return; }
     basis();
     if (AC.heli) {
-      const pd = rw0 && rw0.pad ? rw0 : null, rw = pd || rw0 || rwNear(S.pos.x, S.pos.z), o = { heli: true, rw, pad: pd, on: !!rw0, vs: -vs, tl: turb.t, lift: 0, bounce: 0, off: false, done: false, along: 0, cross: 0, crab: Math.abs(Math.atan2(-_r.y, _u.y)), hs: Math.hypot(S.vel.x, S.vel.z), end: '' };
+      // how level it touches (crab) is its bank beyond the bank the hover itself needs against the tail rotor's push and the wind
+      const pd = rw0 && rw0.pad ? rw0 : null, rw = pd || rw0 || rwNear(S.pos.x, S.pos.z), o = { heli: true, rw, pad: pd, on: !!rw0, vs: -vs, tl: turb.t, lift: 0, bounce: 0, off: false, done: false, along: 0, cross: 0, crab: Math.abs(Math.atan2(-_r.y, _u.y) - HC.ph0), hs: Math.hypot(S.vel.x, S.vel.z), end: '' };
       if (pd) o.cross = Math.hypot(S.pos.x - pd.x, S.pos.z - pd.z);
       else if (rw) { const fw = _f.x * rw.ux + _f.z * rw.uz >= 0; o.cross = Math.abs((S.pos.z - rw.az) * rw.ux - (S.pos.x - rw.ax) * rw.uz); o.end = (fw ? rw.ends[0] : rw.ends[1]).id; }
       LND = o; return;
@@ -8405,20 +8771,82 @@ void main() {
   selectPlane(hot && hot.plane ? hot.plane : settings.plane);
   selectStart(sel);
   if (hot && hot.st === 'fly' && Array.isArray(hot.p) && !hot.crashed) {
-    begin(); S.pos.fromArray(hot.p); S.vel.fromArray(hot.v); S.q.fromArray(hot.q); S.thr = hot.thr; S.flapT = S.flap = hot.flap; S.ground = !!hot.ground;
-    if (AC.retract && hot.gear === false) { S.gearDown = false; S.gearPos = 0; }
-    if (AC.electric && hot.bat != null) S.bat = hot.bat;
+    begin(); hotRestore(hot);
     setView(hot.view || 0); setThrUI(); setFlapUI(); setGearUI(); primeTerrain(S.pos);
   }
   window.__sim = { HC, HA, heliStep, heliRotor, heliTrim, heliInit, heliCtl, heliVz, heliLever, heliInflow, PADS, padAt, drawHeli, fgtT, thAt, dltAt, kAt, drawHud, get view() { return view; }, AIS, aisIngest, aisKind, updateAis, shipDraw, HZ, HZK, TKC, CSH, csSortT: (c) => csSort(c), cshUpdateT: (c) => cshUpdate(c), csMat, csMesh, csD, csGeo, hzRe: () => scene.traverse((o) => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; }), MIS, MISS, REC, misStart, misEnd, misBegin, misTick, misOpen, misWx, ldScore, ldTouch, rwNear, get LND() { return LND; }, get wxOver() { return wxOver; }, get todOver() { return todOver; }, TH, thCell, thLife, thAge, thPos, thermAt, ridgeAt, liftAt, updateThermals, thClouds, gliderVs, thTip, plan, planOrbit, planGo, planTick, planSafe, planAlt, planUI, planTap, planStop, get MSD() { return MSD; }, MST, brProf, brHit, brAt, brTiles, get brJob() { return brJob; }, brFar, brSetupMs, get obBr() { return obBr; }, brCollect, updateBridges, LMG, LMK, lmHit, get LIFE() { return LIFE; }, lifeHit, TOD, todSet, todInfo, AST, LST, DYN, GLOW, landL, NIGHT, keyDir, sunDir, updateLights, zgTiles, get zgJob() { return zgJob; }, SLQ, get slJob() { return slJob; }, stars, starMat, sky, sun, hemi, zgTile, zgOcc, ZGSKY, zgBase, get ZG() { return ZG; }, obHit, treeHit, treeCell, obstacleCheck, obCollect, get obNear() { return obNear; }, get obHouse() { return obHouse; }, get obAir() { return obAir; }, aptGroup, scene, WX, WXP, wxSet, wxApply, fromLive, wxVisAt, updateWeather, turb, roadAt, rdTile, rdChains, rdDraw, buildHouses, buildTrees, get RDS() { return RDS; }, RLN, RLF, ctryAt, toLL, convLL, get conv() { return conv; }, houses, treeChunks, TU, MC, treeAt, conAt, watAt, urbAt, cropAt, chAt, rockAt, leafH, tcol, lc4, X0, Z0, CELL, ap, apStep, apSet, pad, padPoll, tilt, onMotion, LIVE, trIngest, trClear, cam, mapXY: (x, z) => mapFit && [(mapFit.ox + ((x - X0) / MC) * mapFit.s) / mapFit.dpr, (mapFit.oy + ((z - Z0) / MC) * mapFit.s) / mapFit.dpr], get rig() { return rig; }, geo, setTarget, jumpBehind, myTrail, get tgt() { return tgt; }, S, inp, settings, get state() { return state; }, get AC() { return AC; }, begin, selectStart, selectPlane, setView, placeStart, STARTS, PLANES, surface, groundH, step, RW, renderer, camera, openMap, toggleGear, drawn: () => drawn.length, nodes: () => nodes.size };
+  // more for checks in the browser, kept off the long line above: the terrain shadows (tshNow sweeps at once), the shadow of
+  // the aircraft, the terrain levels, the runway heights, the governor of the pixel ratio (PRG), the sea state and the deck
+  // (by property descriptors, so that the getters stay getters: PRG is declared further down and must not be read here)
+  Object.defineProperties(window.__sim, Object.getOwnPropertyDescriptors({ TSH, tsSweep, tsPack, tsStrength, tshUpdate, tshNow: () => { TSH.ok = false; tshJob = null; for (let k = 0; k < 2000 && !TSH.ok; k++) tshUpdate(camera.position); return TSH.ok; }, get tshJob() { return tshJob; }, shadowReach, updateShadow, buildNode, getNode, tcolG, waterH, mipH, rwElev, poseAhead, poseBack, get PRG() { return PRG; }, prGovern, seaState, foamLevel, updateSea, lyIn, lyUp, sunLook }));
   setLoad('Pripravljeno', 1);
   $('load').classList.add('hide');
   if (state === 'menu') $('menu').classList.remove('hide');
 
   // ---------------------------------------------------------------- main loop
+  // The pixel ratio follows the frame rate. It was lowered only under 22 fps (frames of 45 ms and more, counted in the menu
+  // and while the ground loads too) and never raised again: one slow spell left the picture soft for the rest of the session.
+  // PRG: pr the ratio now, max what it started with and min 1 (never outside the two), ft the frame time smoothed over half
+  // a second, slow and fast the seconds of running under 38 and over 52 frames a second, hold the seconds not to judge (new
+  // ground is loading), up the seconds since the last raise, rw the seconds of fast running a raise waits for, chk, sum, n,
+  // ref, prev and prw the test whether the last step down helped, lock and lockT how long not to step down after one that
+  // did not; was, t, x, z what frame() saw last (flying, the time, the place)
+  const PRG = { pr, max: pr, min: Math.min(1, pr), ft: 1 / 60, slow: 0, fast: 0, hold: 8, up: 1e9, rw: 15, chk: 0, sum: 0, n: 0, ref: 0, prev: pr, prw: 15, lock: 0, lockT: 120, was: false, t: 0, x: 0, z: 0 };
+  // One frame of dt seconds (the real time, 0.1 at most). Returns whether the ratio changed (-1 down, 1 up, else 0).
+  // Not flying: nothing. A start, a resume or a jump: 8 s of nothing. Then only slowness that lasts is taken for the
+  // picture's fault: 20 s under 38 fps (a third of that under 24 fps) take a quarter off. A slow spell of some seconds, a
+  // cloud flown through or a town loading, moves nothing: such spells, taken for the picture's fault, walked the ratio down
+  // and kept it there. Over the 3 s after a step down the frames must be 7 % shorter on average, or the step is undone and
+  // none is taken for two minutes (then four, eight ...): the limit is something else then (a browser held at 30 fps, the
+  // processor). After a step that helped, the next one needs only 6 s more of running slow.
+  // 15 s over 52 fps give an eighth back, up to max. A raise that runs slow for 6 s within 20 s is taken back alone. After
+  // any step down within two minutes of a raise the next raise waits twice as long (up to 8 minutes), so the ratio does not
+  // swing with a load that comes and goes; a raise that holds for two minutes sets the wait back
+  function prGovern(g, dt, flying, jump) {
+    if (!flying) { g.was = false; return 0; }
+    if (!g.was || jump) { g.was = true; g.hold = 8; g.slow = g.fast = g.chk = 0; }
+    if (g.hold > 0) { g.hold -= dt; return 0; }
+    g.ft += (dt - g.ft) * Math.min(1, dt * 2); g.lock -= dt;
+    if (g.up < 120 && (g.up += dt) >= 120) g.rw = 15;
+    if (g.chk > 0) {
+      g.sum += dt; g.n++;
+      if ((g.chk -= dt) <= 0) {
+        if (g.sum / g.n > g.ref * 0.93) { g.lock = g.lockT; g.lockT *= 2; g.slow = 0; g.rw = g.prw; if (g.pr !== g.prev) { g.pr = g.prev; return 1; } }
+        else if (g.prev - g.pr > 0.2) g.slow = Math.max(g.slow, 14);
+      }
+    }
+    // (slow falls as fast as it grew, so that a spell is forgotten soon after it is over)
+    if (g.ft > 1 / 38) { g.slow = Math.min(g.slow + dt * (g.ft > 1 / 24 ? 3 : 1), 24); g.fast = 0; }
+    else { g.slow = Math.max(0, g.slow - dt); if (g.ft < 1 / 52) g.fast += dt; else g.fast = 0; }
+    if (g.slow > (g.up < 20 ? 6 : 20) && g.pr > g.min && !(g.chk > 0) && !(g.lock > 0)) {
+      g.prev = g.pr; g.prw = g.rw; g.ref = g.ft; g.chk = 3; g.sum = g.n = 0; g.slow = 0;
+      g.pr = Math.max(g.min, g.pr - (g.up < 20 ? 0.125 : 0.25));
+      if (g.up < 120) g.rw = Math.min(g.rw * 2, 480);
+      g.up = 1e9;
+      return -1;
+    }
+    if (g.fast > g.rw && g.pr < g.max && !(g.chk > 0)) { g.pr = Math.min(g.max, g.pr + 0.125); g.fast = 0; g.up = 0; return 1; }
+    return 0;
+  }
+  // The pose that is drawn. The flight advances in whole steps of 1/120 s and what is left of the frame's time (0 to 8 ms)
+  // waits in `acc`. Drawn as it stood after its last step, the aircraft moved one step in some frames and two in others
+  // (on a 90 Hz screen 0.75, 0.75 and 1.5 times the right distance, at 60 Hz a hitch whenever a frame came a little early or
+  // late): the ground juddered, and the horizon in a roll. poseAhead(ex) carries position and attitude ex seconds on, the
+  // way step() integrates them (position by the velocity, attitude turned by the body rates S.w; on the wheels the ground
+  // keeps the height and S.w is zero), so the aircraft, the camera, the HUD and the lights are all drawn at the frame's own
+  // time. poseBack() puts the stepped state back before anything else runs: the flight itself never sees the drawn pose
+  const _xp = V3(), _xq = new THREE.Quaternion();
+  function poseAhead(ex) {
+    _xp.copy(S.pos); _xq.copy(S.q);
+    S.pos.addScaledVector(S.vel, ex); if (S.ground) S.pos.y = _xp.y;
+    const a = S.w.length() * ex;
+    if (a > 1e-9) S.q.multiply(_dq.setFromAxisAngle(_ax.copy(S.w).normalize(), a)).normalize();
+  }
+  function poseBack() { S.pos.copy(_xp); S.q.copy(_xq); }
   function frame(now) {
     requestAnimationFrame(frame);
-    const dt = Math.min((now - last) / 1000, 0.05); last = now;
+    // never negative: begin(), resume() and restart() set `last` from the clock, which is later than the time of the frame that follows
+    const dt = clamp((now - last) / 1000, 0, 0.05); last = now;
     padFrame(dt);
     if (state === 'fly') {
       readKeys(dt);
@@ -8428,21 +8856,31 @@ void main() {
       bounds();
       if (MIS.on) misTick();
     } else if (state === 'menu') { engineRpm(0); }
-    updateBoom(dt);
-    if (state !== 'crash' || boom) updatePlane(dt);
-    updateCamera(dt);
-    drawHud(dt);
-    updateTerrain(camera.position, state === 'fly' ? 6 : 12);
-    updateAis();
-    updateWorld(dt);
-    updateTraffic(dt);
-    updateLights(dt, camera.position);
-    if (state === 'fly' || state === 'crash') updateHUD(dt);
-    sfx.update(state === 'fly');
-    renderer.render(scene, camera);
+    // paused or behind the map the flight stands as it was last drawn; window.__noEx switches the drawn pose off, to compare
+    const ex = (state === 'fly' || state === 'pause' || state === 'map') && !S.crashed && acc < STEP && !window.__noEx ? acc : 0;
+    if (ex) poseAhead(ex);
+    try {
+      updateBoom(dt);
+      if (state !== 'crash' || boom) updatePlane(dt);
+      updateShadow();
+      updateCamera(dt);
+      drawHud(dt);
+      updateTerrain(camera.position, state === 'fly' ? 6 : 12);
+      updateAis();
+      updateWorld(dt);
+      tshUpdate(camera.position); updateSea(dt);
+      updateTraffic(dt);
+      updateLights(dt, camera.position);
+      if (state === 'fly' || state === 'crash') updateHUD(dt);
+      sfx.update(state === 'fly');
+      renderer.render(scene, camera);
+    } finally { if (ex) poseBack(); }
     if (window.__fin) renderer.getContext().finish();
-    if (dt > 0.045) slowT += dt; else slowT = Math.max(0, slowT - dt * 0.5);
-    if (slowT > 3 && pr > 1) { pr = Math.max(1, pr - 0.25); renderer.setPixelRatio(pr); slowT = 0; }
+    // the pixel ratio follows the real frame time (not the clamped dt) while flying; a jump of the aircraft (a new start,
+    // 'Za njim', the map) loads new ground like a start does
+    const jump = Math.abs(S.pos.x - PRG.x) + Math.abs(S.pos.z - PRG.z) > 1500, rdt = clamp((now - PRG.t) / 1000, 0, 0.1);
+    PRG.t = now; PRG.x = S.pos.x; PRG.z = S.pos.z;
+    if (prGovern(PRG, rdt, state === 'fly', jump)) renderer.setPixelRatio(PRG.pr);
   }
   requestAnimationFrame(frame);
 }

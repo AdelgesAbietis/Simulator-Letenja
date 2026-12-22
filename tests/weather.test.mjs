@@ -138,8 +138,8 @@ test('a big weather change in flight re-shapes the cumulus where they are, at th
 test('the cloud deck pattern drifts with the wind', () => {
   const C = () => new THREE.Color();
   let now = 0;
-  const sim = load(['WXF', 'WXP', 'WX', 'wxTarget', 'wxStep', 'wxWindAt', 'lyMat', 'lyTop', 'updateWeather', 'clamp', 'sstep'], {
-    THREE, conv: 0, performance: { now: () => now }, todStep() {}, todSky() {}, strike() {}, state: 'fly', boltT: 0, bolt: {}, CSI: 0,
+  const sim = load(['WXF', 'WXP', 'WX', 'wxTarget', 'wxStep', 'wxWindAt', 'lyIn', 'lyMat', 'lyTop', 'updateWeather', 'clamp', 'sstep'], {
+    THREE, conv: 0, camera: { far: 84000 }, performance: { now: () => now }, todStep() {}, todSky() {}, strike() {}, state: 'fly', boltT: 0, bolt: {}, CSI: 0,
     TOD: { light: 1, top: C(), hor: C(), hemi: C(), sunVis: 1, keyI: 1, hemiI: 1 }, TOP: C(), HOR: C(), _wc: C(), _wv: new THREE.Vector3(),
     scene: { background: C(), fog: { color: C() } }, sky: { material: { uniforms: { sunV: { value: 0 } } } }, sun: { intensity: 1, color: C() }, hemi: { intensity: 1, color: C() },
     csMat: { uniforms: { cAlb: { value: C() }, cSunC: { value: C() }, cSky: { value: C() } } }, TU: { uSnow: {}, uSnowH: {} }, roofMat: { emissive: C() },
