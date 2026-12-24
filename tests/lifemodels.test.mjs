@@ -10,7 +10,8 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const ctx2d = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => { t[k] = v; return true; } });
 const document = { createElement: () => ({ width: 0, height: 0, getContext: () => ctx2d }) };
 // what the aircraft models are built with
-const KIT = ['newRig', 'hexa', 'P', 'sec', 'panel', 'LM', 'M', 'box', 'rod', 'wheel', 'pant', 'lightM', 'panelCv', 'panelTex', 'addReg', 'addPanel', 'addLights', 'addProp', 'YUP', 'V3'];
+const KIT = ['newRig', 'hexa', 'P', 'sec', 'panel', 'LM', 'M', 'box', 'rod', 'wheel', 'pant', 'lightM', 'panelCv', 'panelTex', 'addReg', 'addPanel', 'addLights', 'addProp', 'propMat', 'YUP', 'V3',
+  'panelM', 'dialM', 'CABF', '_cl', 'cabSh', 'cabM', 'CAB', 'cabTub', 'beaconOn'];
 const kit = () => ({ THREE, document, scene: { add() {} } });
 
 // The statements of the block of ground and water traffic from the declaration of `from` up to the declaration of `to`,
@@ -81,8 +82,8 @@ test('the A320 nose gear folds forward, towards the nose, when the gear comes up
 // below the wing roots for the whole flight and the PC-9's nose wheel 0.2 m below its nose
 test('retracted gear is not drawn (A320, PC-9); down or on its way it is, and fixed gear stays', () => {
   for (const build of ['buildAirliner', 'buildPC9']) {
-    const sim = load([...KIT, build, 'tubeGeo', 'prof', 'sampleSt', 'nacGeo', 'finSlab', 'updatePlane'], {
-      ...kit(), rig: null, S: null, inp: { roll: 0, pitch: 0, yaw: 0 }, view: 0,
+    const sim = load([...KIT, build, 'tubeGeo', 'prof', 'sampleSt', 'nacGeo', 'finSlab', 'updatePlane', 'spinProp'], {
+      ...kit(), state: 'fly', rig: null, S: null, inp: { roll: 0, pitch: 0, yaw: 0 }, view: 0,
     });
     const R = (sim.rig = sim[build]()), legs = [...R.gear.main, R.gear.nose];
     sim.S = { pos: V(0, 0, 0), q: new THREE.Quaternion(), prpm: 0, flap: 0, thr: 0, gearPos: 1 };
@@ -104,7 +105,120 @@ test('retracted gear is not drawn (A320, PC-9); down or on its way it is, and fi
   assert.equal(sim.buildCessna().gear, null);
 });
 
-// The Black Hawk's cabin lining, bulkheads and floor are the only parts of an aircraft that receive shadows. Only the skin
+// The same on the built models of all four aircraft with a retractable gear, the fighters' main legs and nose doors included
+test('all four retractable gears: up nothing is drawn or casts a shadow, half way and down all of it, down the tyres stand on the ground', () => {
+  for (const [id, build] of [['pc9', 'buildPC9'], ['a320', 'buildAirliner'], ['ef', 'buildTyphoon'], ['gr', 'buildGripen']]) {
+    const sim = skinSim(build, ['updatePlane', 'spinProp', 'PLANES'], {
+      state: 'fly', view: 0, rig: null, inp: { roll: 0, pitch: 0, yaw: 0 }, WX: { c: { rain: 0, lyC: 0 } }, hemi: new THREE.HemisphereLight(), sun: new THREE.DirectionalLight(),
+      S: { pos: V(0, 0, 0), q: new THREE.Quaternion(), prpm: 0, flap: 0, thr: 0, gearPos: 1, alpha: 0, ab: 0, cb: 0, mach: 0.3, nz: 1, crashed: false },
+      ...Object.fromEntries(SKINS.filter((s) => s[1] !== build).map((s) => [s[1], () => {}])),
+    });
+    const R = (sim.rig = sim[build](false)), AC = sim.PLANES.find((p) => p.id === id), legs = [...R.gear.main, ...(R.mainG || []), R.gear.nose, ...(R.ndoor || [])];
+    assert.ok(AC.retract, id); assert.equal(legs.length, id === 'gr' ? 5 : 3, id);
+    const at = (g) => { sim.S.gearPos = g; sim.updatePlane(0.016); R.root.updateMatrixWorld(true); const l = []; for (const q of legs) q.traverseVisible((m) => { if (m.isMesh) l.push(m); }); return l; };
+    const down = at(1), cast = down.filter((m) => m.castShadow).length;
+    // the lamp on a fighter's nose leg is the only part without a shadow
+    assert.ok(down.length >= 6 && cast >= down.length - 1, `${id}: ${cast} of ${down.length} parts cast`);
+    const bottom = (leg) => new THREE.Box3().setFromObject(leg).min.y;
+    for (const q of legs) if (!R.ndoor?.includes(q)) assert.ok(Math.abs(bottom(q) + AC.gear) < 0.02, `${id}: a wheel ends at ${bottom(q).toFixed(3)}, the ground is at ${-AC.gear}`);
+    assert.deepEqual(at(0), [], `${id}: gear up`);
+    for (const g of [0.05, 0.5, 1]) { const l = at(g); assert.deepEqual([l.length, l.filter((m) => m.castShadow).length], [down.length, cast], `${id}: gear at ${g}`); }
+  }
+});
+
+// The red box on the fin blinked every 1.2 s, its glow every 1.208 s: the two flashes at one place drifted through each other
+test("the beacon's red box is drawn exactly while its glow flashes", () => {
+  // the glow: the line of the vertex shader (plain arithmetic), its clock and the phase that updateLights really hands over
+  const { src } = index(), glsl = src.match(/k == 6\) \{[^}]*on = ([^;]+);/)[1];
+  const glow = new Function('uT', 'gp', 'pow', 'max', 'sin', `return ${glsl};`);
+  const sim = load(['updateLights', 'NAVP', 'navSet', '_lv', 'V3', 'DYN', 'glowPoints', 'clamp', 'sstep', 'beaconOn'], {
+    THREE, scene: { add() {} }, glowMat: new THREE.PointsMaterial(), performance: { now: () => 5000e3 },
+    GLOW: { uT: { value: 0 }, uScale: { value: 0 }, uMin: { value: 0 }, uVis: { value: 0 }, uRwy: { value: 0 } },
+    renderer: { domElement: { height: 800 }, getPixelRatio: () => 1 }, camera: { fov: 60 }, wxVisAt: () => 30000, TOD: { night: 1 }, LMKF: [],
+    updateStars() {}, updateStreetLights() {}, rig: { root: { visible: true } }, AC: { id: 'a320', jet: true, pts: [[0, 0, 5]] }, landOn: false, landL: { intensity: 0 }, settings: { traffic: false },
+    S: { crashed: false, ground: false, thr: 0, vel: V(0, 0, 0), agl: 1000, flap: 0, pos: V(0, 0, 0), q: new THREE.Quaternion(), ab: 0 },
+  });
+  sim.updateLights(0.016, V(0, 5, 30));
+  assert.equal(sim.GLOW.uT.value, 5000 % 3600);
+  const D = sim.DYN, k = [...Array(D.n).keys()].filter((i) => D.q[i * 4 + 1] === 6); assert.equal(k.length, 1);
+  const gp = { z: D.q[k[0] * 4 + 2] };
+  let on = 0, flashes = 0, was = false; const N = 60000;
+  for (let i = 0; i < N; i++) {   // ten minutes, over the hour at which the clock of the lights starts again
+    const t = 3300 + i / 100, g = glow(t % 3600, gp, Math.pow, Math.max, Math.sin), b = sim.beaconOn(t);
+    if (Math.abs(g - 0.25) > 1e-3) assert.equal(b, g > 0.25, `${t} s: glow ${g.toFixed(3)}`);
+    if (b) on++; if (b && !was) flashes++; was = b;
+  }
+  assert.ok(Math.abs(flashes - 600 / 1.2083) < 3 && on / N > 0.15 && on / N < 0.25, `${flashes} flashes, lit ${((100 * on) / N).toFixed(0)} % of the time`);
+  // and updatePlane puts it on the model, on the same clock
+  let ms = 0, seen = 0; const p = propSim('buildCessna', false, { performance: { now: () => ms } });
+  for (; ms < 3000; ms += 16) { p.updatePlane(0.016); assert.equal(p.rig.beacon.visible, sim.beaconOn(ms / 1000)); if (p.rig.beacon.visible) seen++; }
+  assert.ok(seen > 20);
+});
+
+// The blades were drawn up to 900 rpm, so at idle (650 rpm) they jumped 65 degrees a frame, a flickering cross; the propeller
+// turned the wrong way and went on turning in pause, and from the seat there was none at all under power
+const PROPS = [['buildCessna', false, 2, 0.95, 650], ['buildVirus', false, 2, 0.82, 1400 / 2.43], ['buildVirus', true, 3, 0.82, 418], ['buildPC9', false, 4, 1.2, 1200]];   // the idle (the Velis: at a tenth of its power)
+const propSim = (build, el, stubs = {}) => {
+  const sim = load([...KIT, build, 'updatePlane', 'spinProp', 'sstep', 'clamp'], {
+    ...kit(), rig: null, S: null, inp: { roll: 0, pitch: 0, yaw: 0 }, view: 0, state: 'fly',
+    hemi: new THREE.HemisphereLight(0xa9c8ec, 0x4a5236, 0.8), sun: new THREE.DirectionalLight(0xfff1dd, 3.2), ...stubs,
+  });
+  sim.rig = sim[build](el);
+  sim.S = { pos: V(0, 0, 0), q: new THREE.Quaternion(), prpm: 0, flap: 0, thr: 0, gearPos: 1 };
+  return sim;
+};
+test('a propeller at idle or faster is an even disc, also from the seat; slow or stopped it shows its blades', () => {
+  for (const [build, el, n, , idle] of PROPS) {
+    const sim = propSim(build, el), R = sim.rig, u = R.disc.material.uniforms, id = `${build} ${el}`;
+    assert.equal(R.blades.children.length, n); assert.equal(u.uN.value, n);
+    const at = (rpm, view = 0) => { sim.S.prpm = rpm; sim.view = view; sim.updatePlane(1 / 60); return [R.blades.visible, R.disc.visible]; };
+    for (const view of [0, 1, 2]) {
+      assert.deepEqual(at(0, view), [true, false], `${id}: stopped`);
+      for (const rpm of [idle, 2400]) { assert.deepEqual(at(rpm, view), [false, true], `${id} at ${rpm}`); assert.ok(u.uG.value < 0.05 && u.uA.value >= 0.7, id); }
+    }
+    assert.ok(at(2400, 1) && u.uA.value < 1, 'thinner from the seat');
+    // blades that are drawn move less than a sixth of the way to the next one in a 60th of a second, and the disc is there before they go
+    for (let rpm = 0, was = true; rpm < 900; rpm += 1) {
+      const [b, d] = at(rpm); assert.ok(b || d, 'nothing drawn'); assert.ok(was || !b, 'the blades came back'); was = b;
+      if (b) assert.ok((rpm / 60 / 60) * n < 1 / 6, `${id}: blades drawn at ${rpm} rpm`);
+      if (!b) assert.ok(u.uA.value === 1, `${id}: no full disc at ${rpm} rpm`);
+    }
+  }
+});
+test('the propeller turns clockwise seen from the seat, and not in pause or behind the map', () => {
+  const sim = propSim('buildCessna'), R = sim.rig; sim.S.prpm = 60;
+  const tip = () => { R.root.updateMatrixWorld(true); return R.blades.children[0].children[0].getWorldPosition(V(0, 0, 0)); };
+  const a = tip(); sim.updatePlane(0.05); const b = tip();
+  assert.ok(Math.abs(a.x) < 1e-9 && b.x > 0.1, 'the top blade goes to the right wing');   // the seat looks to -z: +x is on its right
+  for (const [state, turns] of [['pause', false], ['map', false], ['menu', true], ['fly', true]]) {
+    sim.state = state; sim.S.prpm = 2400; const z = R.prop.rotation.z; sim.updatePlane(0.016);
+    assert.equal(R.prop.rotation.z !== z, turns, state); assert.ok(R.disc.visible, `${state}: the blur stays`);
+  }
+});
+test("the propeller's disc: as dense as its blades cover, whatever the angle, thin at the rim, dark at night", () => {
+  const ss = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  for (const [build, el, n, rad] of PROPS) {
+    const sim = propSim(build, el), m = sim.rig.disc.material, u = m.uniforms; sim.S.prpm = 2400; sim.updatePlane(0.016);
+    // GLSL cannot run in node: the two lines that make the density are plain arithmetic
+    const code = m.fragmentShader.match(/float r = [\s\S]*?\* uA;/)[0].replace('length(vP)', 'r0').replaceAll('float ', 'let ');
+    const f = new Function('r0', 'vG', 'uK', 'uRad', 'uG', 'uA', 'smoothstep', 'min', 'max', `${code} return a;`);
+    const a = (q, vG = 0, uG = 0) => f(q * rad, vG, u.uK.value, u.uRad.value, uG, 1, ss, Math.min, Math.max);
+    // half way out: 1.6 times the blades' chord (their boxes are 0.11 m wide) over the way round; round the ring the mean stays
+    const cov = (1.6 * n * 0.11) / (2 * Math.PI * rad * 0.5);
+    assert.ok(Math.abs(a(0.5) - cov) < 1e-9 && cov < 0.25, `${build}: ${a(0.5)}`);
+    let mean = 0; for (let i = 0; i < 360; i++) mean += a(0.5, Math.cos((n * i * Math.PI) / 180), 1) / 360;
+    assert.ok(Math.abs(mean - cov) < 1e-9);
+    assert.ok(a(0.18) === 0 && a(1) === 0 && a(0.8) < a(0.5));
+    for (let q = 0; q <= 1.001; q += 0.01) for (const g of [-1, 1]) assert.ok(a(q, g, 1) >= 0 && a(q, g, 1) <= 0.8);
+    // the light: by day the blades are brighter than at night
+    const day = luma(u.uL.value.toArray()); sim.sun.intensity = 0; sim.hemi.intensity = 0.12; sim.updatePlane(0.016);
+    assert.ok(luma(u.uL.value.toArray()) < 0.1 * day);
+    // one draw call (three draws other two-sided see-through materials twice), over the clouds, no shadow
+    assert.ok(m.forceSinglePass && m.transparent && !m.depthWrite && sim.rig.disc.renderOrder === 8 && !sim.rig.disc.castShadow);
+  }
+});
+
+// The Black Hawk's cabin lining, bulkheads and floor take shadows, as the skin does. Only the skin
 // cast, and into the shadow map three draws the faces turned away from the light: the roof and the wall towards the sun
 // were not in it, so the sun shone into the cabin through them
 test("the Black Hawk's cabin is shaded by its own roof and walls: the lining and both bulkheads cast shadows", () => {
@@ -114,7 +228,7 @@ test("the Black Hawk's cabin is shaded by its own roof and walls: the lining and
   const recv = [], cast = [];
   R.ext.traverse((o) => { if (o.isMesh && o.receiveShadow) recv.push(o); if (o.isMesh && o.castShadow) cast.push(o); });
   // the lining (drawn from inside), the bulkhead in front of the pedals, the one behind the cabin, and the floor
-  assert.deepEqual(recv.map((m) => m.geometry.type).sort(), ['BufferGeometry', 'PlaneGeometry', 'ShapeGeometry', 'ShapeGeometry']);
+  assert.ok(recv.some((m) => m.geometry.type === 'PlaneGeometry' && m.material.color.getHex() === 0x2b2e2f), 'the floor');
   const lining = recv.find((m) => m.material.side === THREE.BackSide), bulkheads = recv.filter((m) => m.geometry.type === 'ShapeGeometry');
   assert.ok(lining && lining.castShadow, 'the lining casts');
   assert.deepEqual(bulkheads.map((m) => m.castShadow), [true, true], 'both bulkheads cast');
@@ -125,6 +239,204 @@ test("the Black Hawk's cabin is shaded by its own roof and walls: the lining and
   const above = (list) => rc.intersectObjects(list, false).map((h) => h.object);
   assert.ok(above(cast).includes(lining), 'no roof over the cabin floor in the shadow map');
   assert.equal(above(cast.filter((m) => m !== lining)).length, 0, 'the skin alone already shaded the floor: this test checks nothing');
+});
+
+// ------------------------------------------------------------------ the aircraft shades itself
+const SKINS = [['c172', 'buildCessna', 14], ['virus', 'buildVirus', 14], ['glider', 'buildGlider', 14], ['pc9', 'buildPC9', 14], ['a320', 'buildAirliner', 26.85], ['ef', 'buildTyphoon', 14], ['gr', 'buildGripen', 14], ['uh60', 'buildBlackHawk', 14]];
+const skinSim = (build, more = [], stubs = {}) => {
+  const grad = { addColorStop() {} }, c2 = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => grad), set: (t, k, v) => { t[k] = v; return true; } });
+  const fighter = build === 'buildTyphoon' || build === 'buildGripen';
+  return load([...KIT, build, 'tubeGeo', 'prof', 'sampleSt', 'nacGeo', 'finSlab', 'bhSurf', 'BH_FUS', 'panelLines', 'bhDense', 'pchipAt', 'clamp', 'bhSec', 'bhRound', 'zRange', 'mixHex', '_gc1', 'sstep', 'inPoly',
+    'canvasTex', 'loftGeo', 'tintG', 'foilGeo', 'nacaT', ...(fighter ? ['mergeG', 'decalMesh', 'flameMat', 'vaporMat', '_vc', 'nozFaceTex', 'skinX', 'loftD'] : []), ...more], {
+    ...kit(), document: { createElement: () => ({ width: 0, height: 0, getContext: () => c2 }) }, isTouch: false, renderer: { capabilities: { getMaxAnisotropy: () => 1 } }, state: 'menu', S: { crashed: false }, ...stubs,
+  });
+};
+const skinRig = (build) => {
+  const R = skinSim(build)[build](false);
+  R.root.visible = true; if (R.disc) R.disc.visible = false; if (R.brk) for (const b of R.brk) b.scale.y = 0.01;
+  return R;
+};
+const mats = (m) => [m.material].flat();
+test('what casts a shadow takes one too, but for thin two-sided parts; markings take the skin\'s, clear glass, lights and cabins none', () => {
+  for (const [id, build] of SKINS) {
+    const R = skinRig(build); let body = 0, marks = 0;
+    R.ext.traverse((m) => {
+      if (!m.isMesh) return;
+      const q = mats(m), two = q.some((k) => k.side === THREE.DoubleSide), what = `${id}: ${m.geometry.type} ${q[0].type} ${q[0].color?.getHexString()}`;
+      if (two || q.some((k) => k.isShaderMaterial || k.isMeshBasicMaterial || (k.transparent && k.isMeshPhongMaterial))) return assert.ok(!m.receiveShadow, what);
+      // the turning blades of the helicopter are thin and stay out
+      if (m.castShadow && !(R.tblades && q[0].vertexColors && !q[0].map)) { assert.ok(m.receiveShadow, what); body++; }
+      if (q[0].transparent) { assert.ok(m.receiveShadow && !m.castShadow, what); marks++; }
+    });
+    assert.ok(body >= 20 && marks >= 2, `${id}: ${body} parts, ${marks} markings`);
+    R.cockpit.traverse((m) => assert.ok(!m.receiveShadow && !m.castShadow, `${id}: a part of the cabin in the shadow map`));
+  }
+});
+
+// The shadow map as three makes it, in software: the triangles of the casting meshes that are turned away from the light (of
+// two-sided ones all), the nearest depth per texel and the mesh it belongs to; lit(k, u, v) reads it at a point of triangle k with
+// three's 17 taps, bias and normal bias. The receiver's side is worked out in 32 bits, as the vertex shader does.
+const tris = (R, pick) => {
+  const out = [], v = V(0, 0, 0), nm = new THREE.Matrix3();
+  R.ext.traverse((m) => {
+    if (!m.isMesh || !pick(m)) return;
+    for (let p = m; p; p = p.parent) if (!p.visible) return;
+    const { position: P, normal: N } = m.geometry.attributes, ix = m.geometry.index, n = ix ? ix.count : P.count, flip = m.matrixWorld.determinant() < 0; nm.getNormalMatrix(m.matrixWorld);
+    for (let k = 0; k < n; k += 3) {
+      const c = [0, 1, 2].map((q) => (ix ? ix.getX(k + q) : k + q)); if (flip) c.reverse();
+      out.push({ id: m.id, side: mats(m)[0].side, p: c.map((i) => v.fromBufferAttribute(P, i).applyMatrix4(m.matrixWorld).toArray()), n: c.map((i) => v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize().toArray()) });
+    }
+  });
+  return out;
+};
+const mapper = (e, az, el, normalBias, n = 1024) => {
+  // far from the origin, at the edge of the map, where 32 bits are coarsest (16 mm)
+  const r = (d) => (d * Math.PI) / 180, key = V(Math.sin(r(az)) * Math.cos(r(el)), Math.sin(r(el)), -Math.cos(r(az)) * Math.cos(r(el))), pos = V(170000.123, 500.4, -130000.77);
+  const sun = new THREE.DirectionalLight(); { const c = sun.shadow.camera; c.left = c.bottom = -e; c.right = c.top = e; }
+  load(['shadowReach', 'updateShadow'], { sun, S: { pos }, keyDir: key, groundH: () => 490 }).updateShadow();
+  sun.updateMatrixWorld(true); sun.target.updateMatrixWorld(true); sun.shadow.updateMatrices(sun);
+  const M = sun.shadow.matrix.elements, F = M.map(Math.fround), f = Math.fround, D = new Float64Array(n * n).fill(9), I = new Int32Array(n * n), range = sun.shadow.camera.far - 1;
+  const at = (x, y, z, E, o) => [0, 1, 2].map((q) => o(o(o(o(E[q] * x) + o(E[q + 4] * y)) + o(E[q + 8] * z)) + E[q + 12])), L = key.toArray(), P = pos.toArray();
+  const draw = (T) => {
+    for (const t of T) {
+      const [a, b, c] = t.p.map((p) => { const s = at(p[0] + P[0], p[1] + P[1], p[2] + P[2], M, (w) => w); return [s[0] * n, s[1] * n, s[2]]; }), w = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]);
+      if (!w || (t.side === THREE.FrontSide && w > 0) || (t.side === THREE.BackSide && w < 0)) continue;
+      const lo = (q) => Math.max(0, Math.ceil(Math.min(a[q], b[q], c[q]) - 0.5)), hi = (q) => Math.min(n - 1, Math.floor(Math.max(a[q], b[q], c[q]) - 0.5));
+      for (let j = lo(1), j1 = hi(1); j <= j1; j++) for (let i = lo(0), i1 = hi(0); i <= i1; i++) {
+        const x = i + 0.5, y = j + 0.5, u = ((b[0] - x) * (c[1] - y) - (c[0] - x) * (b[1] - y)) / w, q = ((c[0] - x) * (a[1] - y) - (a[0] - x) * (c[1] - y)) / w, k = 1 - u - q;
+        if (u >= 0 && q >= 0 && k >= 0) { const d = u * a[2] + q * b[2] + k * c[2]; if (d < D[j * n + i]) { D[j * n + i] = d; I[j * n + i] = t.id; } }
+      }
+    }
+  };
+  const TAPS = [[0, 0]]; for (const s of [1, 0.5]) for (const x of [-s, 0, s]) for (const y of [-s, 0, s]) if (x || y) TAPS.push([x, y]);
+  assert.equal(TAPS.length, 17);
+  // the share of light, and of the taps that are shaded from less than 10 cm away by the triangle's own mesh
+  const look = (t, u, v) => {
+    t.s ??= t.p.map((p, i) => at(...[0, 1, 2].map((q) => f(f(f(p[q]) + f(P[q])) + f(f(t.n[i][q]) * (t.side === THREE.BackSide ? -normalBias : normalBias)))), F, f));
+    const k = 1 - u - v, s = [0, 1, 2].map((q) => t.s[0][q] * k + t.s[1][q] * u + t.s[2][q] * v), z = s[2] + sun.shadow.bias; let lit = 0, own = 0;
+    for (const [x, y] of TAPS) { const c = Math.floor(s[1] * n + y) * n + Math.floor(s[0] * n + x); if (D[c] >= z) lit++; else if (I[c] === t.id && (s[2] - D[c]) * range < 0.1) own++; }
+    return [lit / 17, own / 17];
+  };
+  return { draw, look, L };
+};
+const normalBias = Number(index().src.match(/sun\.shadow\.normalBias = ([\d.]+);/)[1]);
+
+test('no sunlit skin shades itself (stripes), at any height of the sun, with the shadow map of a phone', () => {
+  assert.equal(normalBias, 0.03, 'the shadow on the ground is as it was');
+  for (const [id, build, e] of SKINS) {
+    const R = skinRig(build); R.root.updateMatrixWorld(true);
+    const cast = tris(R, (m) => m.castShadow), recv = tris(R, (m) => m.receiveShadow && m.castShadow);
+    const area = recv.map(({ p: [a, b, c] }) => V(...b).sub(V(...a)).cross(V(...c).sub(V(...a))).length()), step = area.reduce((a, b) => a + b, 0) / 15000;
+    for (const [az, el] of [[95, 2], [20, 8], [250, 15], [140, 32], [300, 60], [200, 85]]) {
+      const map = mapper(e, az, el, normalBias); map.draw(cast); for (const t of recv) t.s = null;
+      let acc = 0, sum = 0, own = 0, seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      recv.forEach((t, k) => { for (acc += area[k]; acc > step; acc -= step) {
+        let u = rnd(), v = rnd(); if (u + v > 1) { u = 1 - u; v = 1 - v; }
+        const n = [0, 1, 2].map((q) => t.n[0][q] * (1 - u - v) + t.n[1][q] * u + t.n[2][q] * v), d = ((n[0] * map.L[0] + n[1] * map.L[1] + n[2] * map.L[2]) / Math.hypot(...n)) * (t.side === THREE.BackSide ? -1 : 1);
+        if (d > 0) { sum += d; own += d * map.look(t, u, v)[1]; }
+      } });
+      assert.ok(sum > 1000 && own / sum < 0.003, `${id}, sun ${el} deg: ${((100 * own) / sum).toFixed(2)} % of the sunlit skin shades itself`);
+    }
+  }
+});
+
+test('the wing shades the cabin of the Cessna, the fuselage the wing of the A320, the fin the tailplane; the tops stay in the sun', () => {
+  const spot = (build, e, az, el, from) => {   // the light on the skin where a ray from outside meets it
+    const R = skinRig(build); R.root.updateMatrixWorld(true); const map = mapper(e, az, el, normalBias); map.draw(tris(R, (m) => m.castShadow));
+    return from.map(([o, d]) => {
+      const list = []; R.ext.traverse((m) => { if (m.isMesh && m.visible && !mats(m)[0].transparent && !mats(m)[0].isMeshBasicMaterial) list.push(m); });
+      const h = new THREE.Raycaster(V(...o), V(...d).normalize()).intersectObjects(list, false)[0], n = h.face.normal.clone().transformDirection(h.object.matrixWorld).toArray(), p = h.point.toArray();
+      assert.ok(n[0] * map.L[0] + n[1] * map.L[1] + n[2] * map.L[2] > 0.05, `the skin at (${p.map((q) => q.toFixed(2))}) is turned away from the sun`);
+      return h.object.receiveShadow ? map.look({ id: h.object.id, side: 0, p: [p, p, p], n: [n, n, n] }, 0, 0)[0] : 1;
+    });
+  };
+  // the sun on the right at 50 degrees: the door under the wing, the tail boom behind it, the top of the wing
+  assert.deepEqual(spot('buildCessna', 14, 90, 50, [[[3, 0.2, -0.2], [-1, 0, 0]], [[3, 0.15, 3], [-1, 0, 0]], [[2, 5, -0.7], [0, -1, 0]]]), [0, 1, 1]);
+  // a low sun on the right: the left wing lies behind the fuselage, the left tailplane behind the fin; the right ones do not
+  assert.deepEqual(spot('buildAirliner', 26.85, 90, 20, [[[-4, 9, 0], [0, -1, 0]], [[-2, 9, 16.6], [0, -1, 0]], [[4, 9, 0], [0, -1, 0]], [[2, 9, 16.6], [0, -1, 0]]]), [0, 0, 1, 1]);
+});
+
+// The cabins were painted 0x24272b and lit by the hemisphere alone, and what the neutral tone mapping leaves of a radiance below
+// 0.01 is black: the pillars, the panel and all below it came out at 0 to 12 of 255 by day
+const LIGHTS = {   // hemisphere (colour, strength), key light (colour, strength), exposure, night: rows of TKC; the overcast as updateWeather makes it
+  day: [0xa9c8ec, 0.8, 0xfff1dd, 3.2, 0.9, 0], overcast: [0xdde0e3, 1.03, 0xfff1dd, 0.48, 0.9, 0], night: [0x3c4a6c, 0.12, 0xff7a3a, 0, 1.6, 1],
+};
+const CABINS = [['buildCessna', 'c172'], ['buildVirus', 'virus'], ['buildVirus', 'velis', true], ['buildGlider', 'glider'], ['buildPC9', 'pc9'], ['buildAirliner', 'a320']];
+const cabinSim = (build, light) => {
+  const [hc, hi, sc, si, expo, night] = LIGHTS[light];
+  return load([...KIT, build, 'cabinLight', 'panelDim', ...(build === 'buildAirliner' ? ['tubeGeo', 'prof', 'sampleSt', 'nacGeo', 'finSlab'] : [])], {
+    ...kit(), hemi: { color: new THREE.Color(hc), groundColor: new THREE.Color(0x4a5236), intensity: hi }, sun: { color: new THREE.Color(sc), intensity: si },
+    renderer: { toneMappingExposure: expo }, TOD: { night },
+  });
+};
+// a colour on screen, 0 to 255: three's neutral tone mapping below its compression, then sRGB
+const onScreen = (c, expo) => {
+  const e = c.map((v) => v * expo), x = Math.min(...e), o = x < 0.08 ? x - 6.25 * x * x : 0.04;
+  return e.map((v) => 255 * Math.min(1, new THREE.Color(v - o, 0, 0).convertLinearToSRGB().r));
+};
+const luma = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+
+test('the cabins are not black by day, in the sun or under an overcast, and dark at night', () => {
+  const nm = new THREE.Matrix3(), n = V(0, 0, 0);
+  for (const [build, id, el] of CABINS) for (const light in LIGHTS) {
+    const sim = cabinSim(build, light), R = sim[build](el), { hemi, renderer: { toneMappingExposure: expo } } = sim;
+    sim.cabinLight(); R.root.updateMatrixWorld(true);
+    let seen = 0;
+    R.cockpit.traverse((m) => {
+      if (!m.isMesh || m.material.isMeshBasicMaterial) return;
+      const a = m.geometry.attributes, q = m.material;
+      assert.equal(q.emissive, sim.CABF, `${id}: a part of the cabin without the light of the cabin (${q.color.getHexString()})`);
+      for (let i = 0; i < a.position.count; i++) {
+        // the side away from the sun: the sky, the ground and the light in the cabin, at every corner
+        n.fromBufferAttribute(a.normal, i).applyMatrix3(nm.getNormalMatrix(m.matrixWorld)).normalize(); if (q.side === THREE.BackSide) n.negate();
+        const w = 0.5 * n.y + 0.5, ao = a.color ? a.color.getX(i) : 1;
+        const c = ['r', 'g', 'b'].map((k) => q.color[k] * ao * (((hemi.groundColor[k] * (1 - w) + hemi.color[k] * w) * hemi.intensity) / Math.PI + q.emissive[k]));
+        const l = luma(onScreen(c, expo)); seen++;
+        if (light === 'night') assert.ok(l < 12, `${id}, night: ${q.color.getHexString()} shows at ${l.toFixed(0)} of 255`);
+        // the foot of the tub and the control grips may be darker than the rest
+        else assert.ok(l > (ao < 1 || q === sim.CAB.knob ? 12 : 25), `${id}, ${light}: ${q.color.getHexString()} shows at ${l.toFixed(0)} of 255`);
+      }
+    });
+    assert.ok(seen > 100, id);
+  }
+  // the paints: the glare shield the darkest, so that it does not mirror in the windscreen, then the panel, then the trim
+  const { CAB } = cabinSim('buildCessna', 'day'), l = (m) => luma(m.color.toArray());
+  assert.ok(l(CAB.shield) < 0.6 * l(CAB.panel) && l(CAB.shield) < 0.7 * l(CAB.blue) && l(CAB.panel) < 0.6 * l(CAB.trim));
+});
+
+test("the cabin's light is multiplied by the paint in three's own Lambert shader", () => {
+  const sh = { fragmentShader: THREE.ShaderLib.lambert.fragmentShader }, at = (t) => sh.fragmentShader.indexOf(t);
+  load(['cabSh'], {}).cabSh(sh);
+  const k = at('totalEmissiveRadiance *= diffuseColor.rgb;');
+  assert.ok(at('totalEmissiveRadiance = emissive;') > 0 && k > at('totalEmissiveRadiance = emissive;'), 'after the emissive colour is set');
+  assert.ok(k > at('#include <color_fragment>') && k < at('#include <lights_fragment_begin>'), "after the corners' colours, before the lights");
+});
+
+test('the instruments keep the level of the day at every exposure and are dimmed at night', () => {
+  const { panelDim } = load(['panelDim'], {});
+  assert.equal(panelDim(0.9, 0), 1);
+  assert.ok(Math.abs(panelDim(1.6, 1) - 0.28125) < 1e-9);
+  for (const [e, n] of [[0.8, 0], [0.94, 0.2], [1.12, 0.6], [1.3, 0.95], [1.6, 1]]) assert.ok(panelDim(e, n) <= 1 && panelDim(e, n) * e <= 0.9 + 1e-9, `exposure ${e}`);
+  // on the panels of all aircraft: the displays that fill it and the round dials
+  const sim = cabinSim('buildCessna', 'night'); sim.cabinLight();
+  for (const m of [sim.panelM, sim.dialM]) assert.ok(Math.abs(m.color.r - 0.28125) < 1e-9 && m.map === sim.panelTex);
+  assert.ok(!sim.panelTex.generateMipmaps && sim.panelTex.minFilter === THREE.LinearFilter, 'a panel without mipmaps');
+});
+
+test('between the round dials the panel canvas is clear, so that the lit panel behind it shows', () => {
+  for (const id of ['c172', 'glider']) {
+    const calls = [], pg = new Proxy({}, { get: (t, k) => (k in t ? t[k] : (...a) => { calls.push([k, ...a]); }), set: (t, k, v) => { t[k] = v; return true; } });
+    const sim = load(['drawPanel', 'dial', 'ticks', 'needle', 'label', 'PLANES', 'clamp', 'fmt'], {
+      THREE, pg, panelTex: {}, basis() {}, heading: () => 0, conv: 0, _r: V(1, 0, 0), _u: V(0, 1, 0), _f: V(0, 0, -1), AC: null, S: { ias: 40, pos: V(0, 500, 0), vel: V(0, 0, -40), ball: 0, te: 0, rpm: 2300, thr: 0.6 },
+      buildCessna() {}, buildVirus() {}, buildGlider() {}, buildPC9() {}, buildAirliner() {}, buildTyphoon() {}, buildGripen() {}, buildBlackHawk() {},
+    });
+    sim.AC = sim.PLANES.find((p) => p.id === id); sim.drawPanel();
+    assert.deepEqual(calls[0], ['clearRect', 0, 0, 1024, 300], id);
+    assert.ok(!calls.some(([k, , , w, h]) => k === 'fillRect' && w >= 1024 && h >= 300), `${id}: the whole canvas painted over`);
+    assert.equal(sim.panelTex.needsUpdate, true);
+  }
+  const sim = cabinSim('buildCessna', 'day'), R = sim.buildCessna(), face = R.cockpit.children.find((m) => m.material.map === sim.panelTex);
+  assert.ok(face.material.transparent, 'the clear parts of the canvas are see-through');
 });
 
 // D4: on motorways and expressways the lorry range (r < 0.17) hid the bus range (r < 0.025), so no bus was ever made there

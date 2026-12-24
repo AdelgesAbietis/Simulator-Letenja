@@ -1,5 +1,5 @@
 // The UH-60M Black Hawk: its power against the published figures, the assist's control laws (lift-off, height and speed hold, a
-// coordinated turn, a soft landing), an autorotation, the vortex ring and its recovery, the touchdown's crash rules, the heliport
+// coordinated turn, a soft landing), autorotations by hand and with the assist and the mission of one, the vortex ring and its recovery, the touchdown's crash rules, the heliport
 // starts and the landing score on a heliport. Runs the simulator's own code from app/assets/index.html (through harness.mjs) over
 // flat ground in calm air, with the scene, the HUD and the sound stubbed out.
 import { test } from 'node:test';
@@ -21,13 +21,14 @@ function after(name, scope) {
 }
 
 // The flight model with the Black Hawk, over flat ground at height elev; log keeps the toasts, the first crash, the sink rates of
-// the touchdowns (as ldTouch gets them) and how often landedOk() was called
-function heli({ elev = 0, assist = true } = {}) {
+// the touchdowns (as ldTouch gets them) and how often landedOk() was called. names: more of the game's own code to load, in place of
+// its stub where it has one; stubs: more stubs
+function heli({ elev = 0, assist = true, names = [], stubs = {} } = {}) {
   const log = { toasts: [], crash: null, touch: [], landed: 0 };
-  const sim = load(['G', 'PTW', 'PLANES', 'MECH', 'AC', 'fInt', 'flapIdx', 'clC', 'S', 'inp', '_f', 'gearH', 'basis', 'engineRpm', 'thAt', 'sigAt', 'dltAt', 'sosAt',
+  const sim = load(['G', 'PTW', 'PLANES', 'MECH', 'AC', 'fInt', 'flapIdx', 'clC', 'S', 'inp', '_f', 'gearH', 'basis', 'airV', 'engineRpm', 'thAt', 'sigAt', 'dltAt', 'sosAt',
     'waveCd', 'kAt', 'jetT', 'fgtT', 'thrFor', 'turb', 'updateGust', '_va', 'step', 'airStep', 'contact', 'touchdown', 'gliderVs', 'headingQuat', 'trimA',
-    'resetFlight', 'placeStart', 'startState', 'hotRestore', 'V3', 'wxWindAt', 'ap', 'clamp', 'lerp', 'sstep', 'fmt', 'settings', 'cam', 'RW', 'STARTS', 'rwyStart', 'startOk',
-    'PADS', 'padTop', 'padAt', 'HC', 'heliInflow', 'heliRotor', 'heliForces', 'heliVz', 'heliLever', 'heliCtl', 'heliAtt', 'heliGround', 'heliTouch', 'heliStep', 'heliTrim', 'heliInit', 'wrapPi'], {
+    'resetFlight', 'airStart', 'YUP', 'placeStart', 'startState', 'hotRestore', 'V3', 'wxWindAt', 'ap', 'clamp', 'lerp', 'sstep', 'fmt', 'settings', 'cam', 'RW', 'STARTS', 'rwyStart', 'startOk',
+    'PADS', 'padTop', 'padAt', 'HC', 'heliInflow', 'heliRotor', 'heliForces', 'heliVz', 'heliLever', 'heliCtl', 'heliAtt', 'HW', 'heliWheels', 'heliGround', 'heliTouch', 'heliStep', 'heliTrim', 'heliInit', 'wrapPi', ...names], Object.fromEntries(Object.entries({
     THREE, D, Math: Object.assign(Object.create(Math), { random: () => 0.3 }),
     buildCessna() {}, buildGlider() {}, buildPC9() {}, buildAirliner() {}, buildTyphoon() {}, buildGripen() {}, buildBlackHawk() {},
     WX: { c: { we: 0, wn: 0, gst: 0, turb: 0 } }, conv: 0, liftAt: () => 0, groundH: () => elev,
@@ -35,8 +36,8 @@ function heli({ elev = 0, assist = true } = {}) {
     sfx: { burst() {}, thump() {}, boom() {} }, toast: (m) => log.toasts.push(m), crash: (why) => { log.crash ??= why; },
     setThrUI() {}, setFlapUI() {}, setGearUI() {}, primeTerrain() {}, wxAnchor() {}, updateTrees() {}, obstacleCheck() {}, landedOk() { log.landed++; },
     ldTouch(rw, vs) { log.touch.push(vs); }, ldLift() {},
-    groundStep() { throw new Error('the helicopter took the aeroplanes\' ground roll'); }, LND: null, boom: null, scene: { remove() {} },
-  });
+    groundStep() { throw new Error('the helicopter took the aeroplanes\' ground roll'); }, LND: null, boom: null, scene: { remove() {} }, ...stubs,
+  }).filter(([k]) => !names.includes(k))));
   after('PLANES', { PLANES: sim.PLANES, G: sim.G });
   after('MECH', { PLANES: sim.PLANES, MECH: sim.MECH });
   after('rwyStart', { STARTS: sim.STARTS, rwyStart: sim.rwyStart, RW: sim.RW, D, PADS: sim.PADS });
@@ -378,6 +379,17 @@ test('a slow vertical descent from a hover gets into the vortex ring, and flying
   assert.ok(y0 - S.pos.y < 200, `the recovery took ${(y0 - S.pos.y).toFixed(0)} m`);
 });
 
+// A meadow under it that rises `tilt` m per metre toward the compass direction `deg`, at height 0 at the origin
+function meadow(sim, tilt, deg) {
+  const e = tilt * Math.sin((deg * Math.PI) / 180), n = tilt * Math.cos((deg * Math.PI) / 180), h = (x, z) => e * x - n * z;
+  sim.groundH = h; sim.surface = (x, z) => ({ h: h(x, z), water: false });
+}
+// How high each of its three wheels is over the ground under it, m
+function wheels(sim) {
+  const { S, AC } = sim; sim.basis();
+  return AC.whl.map(([bx, by, bz]) => { const at = (k) => S.pos[k] + sim._r[k] * bx + sim._u[k] * by + sim._f[k] * bz; return at('y') - sim.surface(at('x'), at('z')).h; });
+}
+
 // heliTouch looked only at the size of the speed over the ground: touching down at 11 m/s sideways or backwards stood (and slid
 // 20 m), while 14 m/s straight ahead on a meadow was a crash. A wheeled helicopter drifting sideways trips over its wheels, its
 // tail wheel takes no landing backwards, and a landing rolling on straight ahead is normal for the type
@@ -402,6 +414,14 @@ test('a touchdown too fast down, banked, nose down, drifting sideways or backwar
     { vs: -1, fwd: 35, rwy: true, why: /Prehitro ob tleh/ },
     { vs: -1, side: 5, rwy: true, why: /drsel vstran in se prevrnil/ },
     { vs: -1, slope: 0.4, why: /prestrm/ },
+    { vs: -1, slope: 0.21, why: null, stands: [12, 0] },               // 12° nose up the slope, and across it either way
+    { vs: -1, slope: 0.21, hdg: 270, why: null, stands: [0, -12] },
+    { vs: -1, slope: 0.21, hdg: 90, why: null, stands: [0, 12] },
+    { vs: -1, slope: 0.21, hdg: 90, bank: 0.21, why: null, stands: [0, 12] },   // leant into the slope is right too
+    { vs: -1, slope: 0.21, hdg: 90, bank: -0.2, why: /prevrnil na bok/ },
+    { vs: -1, slope: 0.287, hdg: 90, why: /prestrm/ },                 // 16° across
+    { vs: -1, slope: 0.087, hdg: 180, why: null, stands: [-5, 0] },    // nose down the slope: 5° stands, 8° tips over
+    { vs: -1, slope: 0.14, hdg: 180, why: /na strmini prevrnil naprej/ },
     { vs: -1, water: true, why: /v vodi/ },
     { vs: -1, slope: 0.4, pad: true, why: null },
     { vs: -0.5, why: null, toast: /mehak pristanek/ },
@@ -414,7 +434,9 @@ test('a touchdown too fast down, banked, nose down, drifting sideways or backwar
     const h = ((c.hdg || 0) * Math.PI) / 180, fwd = c.fwd || 0, side = c.side || 0;
     S.q.setFromEuler(new THREE.Euler(c.pitch || 0, -h, -(c.bank || 0), 'YXZ'));
     S.vel.set(Math.sin(h) * fwd + Math.cos(h) * side, c.vs, -Math.cos(h) * fwd + Math.sin(h) * side);
-    if (c.slope) sim.slopeAt = () => c.slope;
+    S.pos.y = sim.AC.gear; sim.HC.hdg = h;
+    if (c.slope && !c.pad) meadow(sim, c.slope, 0);
+    if (c.slope && c.pad) sim.groundH = (x, z) => -c.slope * z;   // a platform on a steep slope is level
     if (c.rwy) sim.runwayAt = () => ({ name: 'Test', icao: 'TEST' });
     if (c.pad) sim.PADS.push({ pad: true, x: 0, z: 0, r: 11, name: 'Test', icao: 'H:TEST' });
     sim.basis();
@@ -422,9 +444,14 @@ test('a touchdown too fast down, banked, nose down, drifting sideways or backwar
     const label = JSON.stringify(c, (k, v) => (v instanceof RegExp ? String(v) : v));
     if (c.why) { assert.match(sim.log.crash || '', c.why, label); continue; }
     assert.equal(sim.log.crash, null, label);
-    assert.ok(S.ground && S.pos.y === sim.AC.gear && S.vel.y === 0, `${label}: standing on the ground`);
+    assert.ok(S.ground && S.vel.y === 0, `${label}: on the ground`);
     assert.equal(sim.log.touch.length, 1, label);
     if (c.toast) assert.match(sim.log.toasts.at(-1), c.toast, label);
+    // a second later it has settled on its three wheels, on level ground exactly level
+    assert.ok(sim.run(1.5, () => { S.thr = 0; }) && S.ground && sim.log.touch.length === 1, `${label}: ${sim.log.crash}`);
+    const a = sim.att(), [th, ph] = c.stands || [0, 0];
+    if (c.stands) assert.ok(Math.abs(a.th - th) < 0.5 && Math.abs(a.ph - ph) < 0.5 && wheels(sim).every((w) => Math.abs(w) < 1e-3), `${label}: stands at ${a.th.toFixed(1)}° and ${a.ph.toFixed(1)}°`);
+    else assert.ok(S.pos.y === sim.AC.gear && a.th === 0 && a.ph === 0, `${label}: standing level on the ground`);
   }
 });
 
@@ -494,7 +521,7 @@ test('the side of a heliport\'s platform is a wall and its edge a drop', () => {
   for (const [vs, why] of [[-3.4, null], [-5, /^Pretrd pristanek/], [-60, /^Pretrd pristanek/]]) {
     const sim = heli({ assist: false }), { S } = sim; platform(sim, 3);
     sim.air(3.05 + sim.AC.gear, 0); S.vel.set(0, vs, 0); S.thr = 0.5;
-    sim.run(0.1);
+    sim.run(0.5, () => { if (S.ground) S.thr = 0; });   // it touches with its tail wheel first and needs a moment to stand level
     if (why) assert.match(sim.log.crash || '', why, `${vs} m/s`);
     else assert.ok(!sim.log.crash && S.ground && sim.log.touch.length === 1 && Math.abs(S.pos.y - 3 - sim.AC.gear) < 1e-9, `${vs} m/s: ${sim.log.crash}`);
   }
@@ -529,16 +556,17 @@ test('the side of a heliport\'s platform is a wall and its edge a drop', () => {
 // 1.41 times steeper than the same slope along an axis. The Black Hawk's limit of 0.27 was 15.1° on a slope facing north and
 // 10.8° on one facing north-east
 test('how steep a slope is does not depend on the way it faces', () => {
-  // a meadow rising `tilt` m per metre toward the compass direction `deg`
-  const meadow = (tilt, deg) => load(['slopeAt'], { groundH: (x, z) => tilt * (x * Math.sin((deg * Math.PI) / 180) - z * Math.cos((deg * Math.PI) / 180)) }).slopeAt;
+  const slope = (tilt, deg) => load(['slopeAt'], { groundH: (x, z) => tilt * (x * Math.sin((deg * Math.PI) / 180) - z * Math.cos((deg * Math.PI) / 180)) }).slopeAt;
   for (const deg of [0, 30, 45, 90, 135, 200]) {
-    const s = meadow(0.2, deg)(100, -50);
+    const s = slope(0.2, deg)(100, -50);
     assert.ok(Math.abs(s - 0.2) < 1e-9, `a slope of 0.2 facing ${deg}° counts as ${s.toFixed(4)}`);
-    // the Black Hawk stands on 14° (0.25) and rolls over on 16° (0.287), whichever way the meadow faces
-    for (const [tilt, why] of [[0.25, null], [0.287, /prestrm/]]) {
+    // the Black Hawk (its nose north) stands on 14° (0.25) and rolls over on 16° (0.287), whichever way the meadow faces, but for
+    // one it faces down: there more than 6° along the nose tips it over
+    const down = Math.cos((deg * Math.PI) / 180) < -0.42;
+    for (const [tilt, why] of [[0.25, down ? /na strmini prevrnil naprej/ : null], [0.287, /prestrm/]]) {
       const sim = heli(), { S } = sim;
-      sim.slopeAt = meadow(tilt, deg);
-      sim.air(10, 0); S.vel.set(0, -1, 0); sim.basis();
+      meadow(sim, tilt, deg);
+      sim.air(sim.AC.gear, 0); S.vel.set(0, -1, 0); sim.basis();
       sim.heliTouch({ h: 0, water: false });
       if (why) assert.match(sim.log.crash || '', why, `${tilt} facing ${deg}°`); else assert.ok(!sim.log.crash && S.ground, `${tilt} facing ${deg}°: ${sim.log.crash}`);
     }
@@ -650,4 +678,531 @@ test('a gentle, level touchdown in the middle of a heliport scores full marks; a
     assert.equal(sim.ldStop(null), false);
     assert.deepEqual(toasts, []);
   }
+});
+
+// ---------------------------------------------------------------- after the review of 2.10
+
+// The platforms of the two airfield heliports stand 0.25 m over the HIGHEST ground under their 30 m disc: on the low side
+// the step at the rim is 0.59 m at Lučko and 0.73 m at Brnik (straight ahead of the start at both). Over a step of more than 0.5 m
+// the wheels fell: the stick that was tilting the disc for the taxi became an attitude of -20° and the nose hit the ground, and with
+// the collective down the fall alone (0.7 m, 3.7 m/s) broke the landing gear
+test('the wheels roll off an airfield heliport\'s platform on its low side too (0.75 m): taxiing with the stick forward, and rolling out with the collective down', () => {
+  const from = (S) => Math.hypot(S.pos.x, S.pos.z);
+  for (const [top, lever, stick] of [[0.6, 0.4, 1], [0.75, 0.4, 1], [0.75, 0.3, 1], [0.75, 0.4, 0.6], [0.9, 0.4, 1]]) {
+    const sim = heli(), { S, inp } = sim; platform(sim, top); standing(sim, 0, 0);
+    const ok = sim.run(20, () => { S.thr = lever; inp.pitch = -stick; });
+    assert.ok(ok && S.ground && from(S) > 15 && S.pos.y === sim.AC.gear, `a step of ${top} m, lever ${lever}, stick ${-stick}: ${sim.log.crash}, ${from(S).toFixed(1)} m from the middle`);
+  }
+  {
+    // rolling out of a run-on landing 3 m before the rim at 6 m/s, the collective down, the stick let go
+    const sim = heli(), { S } = sim; platform(sim, 0.75); standing(sim, 0, -8); S.vel.set(0, 0, -6);
+    const ok = sim.run(5, () => { S.thr = 0; });
+    // (it stops 1 m past the rim: the main wheels are down, the tail wheel, 7.4 m behind the mast, is still on the platform)
+    const w = wheels(sim), th = sim.att().th;
+    assert.ok(ok && S.ground && from(S) > 11 && w.every((h) => Math.abs(h) < 1e-3) && Math.abs(th + 4.8) < 0.1 && sim.hs() === 0, `rolling out over a step of 0.75 m: ${sim.log.crash}, ${from(S).toFixed(1)} m from the middle`);
+  }
+  {
+    // and back up onto it from the low side: rolling on the wheels, and in a hover-taxi with the wheels a hand over the ground
+    const sim = heli(), { S, inp } = sim; platform(sim, 0.75); standing(sim, 0, 25);
+    assert.ok(sim.run(14, () => { S.thr = 0.35; inp.pitch = -1; }) && S.ground && S.pos.z < 0, `rolling onto a platform 0.75 m high and across: ${sim.log.crash}, z ${S.pos.z.toFixed(1)}`);
+    const tx = heli(), T = tx.S; platform(tx, 0.75);
+    tx.air(0.15 + tx.AC.gear, 0); T.pos.x = -30;
+    assert.ok(tx.run(30, () => { tx.inp.roll = 0.3; }), `a hover-taxi into the side of a platform 0.75 m high: ${tx.log.crash}`);
+    // a side of 1.5 m is still a wall to the wheels
+    const hi = heli(), H = hi.S; platform(hi, 1.5); standing(hi, 0, 25);
+    assert.ok(hi.run(20, () => { H.thr = 0.35; hi.inp.pitch = -1; }) && H.ground && from(H) >= 11 && from(H) < 11.2 && hi.hs() === 0, `rolling into a side 1.5 m high: stands ${from(H).toFixed(2)} m from the middle, ${hi.log.crash}`);
+  }
+  {
+    // a real drop (Kredarica, 3 m and more) is still a fall
+    const sim = heli(), { S, inp } = sim; platform(sim, 3); standing(sim, 0, 0);
+    let air = null;
+    sim.run(40, () => { S.thr = 0.35; inp.pitch = -1; }, () => { if (air == null && !S.ground) air = from(S); });
+    assert.ok(sim.log.crash && air > 11 && air < 11.2, `a 3 m drop: in the air ${air?.toFixed(2)} m from the middle, ${sim.log.crash}`);
+  }
+});
+
+// placeStart() took the wind and trimmed the helicopter (startState) BEFORE wxAnchor() had set the weather of this start:
+// at the first start of a session, at a mission's start and back in the menu after a mission the helicopter was trimmed for the
+// wind of the weather before. wxAnchor() is stubbed here as what the real one does to the wind: it puts the start's weather in WX.c
+test('a helicopter start in the air is trimmed for the wind of the weather that start sets, not of the one before', () => {
+  const st = { kind: 'air', x: 0, z: 0, alt: 900, hdg: 169, spd: 52, thr: 0.68, flaps: 0 };
+  for (const assist of [true, false]) {
+    // before: the crosswind mission's 11 m/s; the start's own weather: 3 m/s from the south-west
+    const game = heli({ assist }), ref = heli({ assist });
+    Object.assign(game.WX.c, { we: -10.5, wn: -3.9 });
+    game.wxAnchor = () => Object.assign(game.WX.c, { we: 2.6, wn: 1.5 });
+    Object.assign(ref.WX.c, { we: 2.6, wn: 1.5 });
+    game.placeStart(st); ref.placeStart(st);
+    assert.deepEqual(stateOf(game), stateOf(ref), assist ? 'with the assist' : 'by hand');
+    assert.ok(Math.abs(game.turb.wind.length() - Math.hypot(2.6, 1.5)) < 0.2, `the wind of the start: ${game.turb.wind.length().toFixed(1)} m/s`);
+  }
+});
+
+// By hand the bank trim (HC.tr0: the bank that balances the tail rotor's push) was worked out against the rotor's thrust of
+// the moment, floored at 1000 N: standing with the collective down it wound up to -38°, and a lift-off with the lever raised in half
+// a second banked 15° to the left and drifted 40 m with the stick let go (22° and 65 m with the lever pushed up at once)
+test('by hand, standing with the collective down leaves the bank trim at a hover\'s few degrees, and a brisk lift-off stays level', () => {
+  for (const ramp of [0.05, 0.5, 2]) {
+    const sim = heli({ assist: false }), { S } = sim; standing(sim, 0, 0);
+    sim.run(5, () => { S.thr = 0; });
+    const tr0 = (sim.HC.tr0 * 180) / Math.PI;
+    let bank = 0, t = 0;
+    const ok = sim.run(6, () => { t += 1 / 120; S.thr = Math.min(0.6, (0.6 * t) / ramp); }, () => { if (!S.ground) bank = Math.max(bank, Math.abs(sim.att().ph)); });
+    assert.ok(ok && !S.ground && Math.abs(tr0) < 5 && bank < 6, `lever up in ${ramp} s: bank trim on the wheels ${tr0.toFixed(1)}°, largest bank after the lift-off ${bank.toFixed(1)}°, ${Math.hypot(S.pos.x, S.pos.z).toFixed(0)} m off the spot after 6 s${sim.log.crash ? ', ' + sim.log.crash : ''}`);
+  }
+});
+
+// on its wheels the helicopter does not roll sideways: a drift within the touchdown's limit is scrubbed off within a
+// metre or two (no test touched the scrub: with none at all every test passed)
+test('a touchdown drifting sideways within the limit scrubs to a stop on the wheels within two metres', () => {
+  for (const side of [2.5, -2.5]) {
+    const sim = heli({ elev: 0, assist: false }), { S } = sim;
+    sim.air(10, 0);
+    S.pos.y = sim.AC.gear; S.vel.set(side, -1, 0); sim.basis();
+    sim.heliTouch({ h: 0, water: false });
+    assert.ok(S.ground && !sim.log.crash, String(sim.log.crash));
+    const x0 = S.pos.x; let stop = null;
+    sim.run(4, () => { S.thr = 0; }, () => { if (stop == null && sim.hs() < 0.01) stop = Math.abs(S.pos.x - x0); });
+    assert.ok(!sim.log.crash && stop != null && stop < 2 && sim.hs() === 0, `drifting ${side} m/s: ${stop == null ? `still sliding at ${sim.hs().toFixed(2)} m/s after 4 s, ${Math.abs(S.pos.x - x0).toFixed(1)} m on` : `stopped after ${stop.toFixed(2)} m`}`);
+  }
+});
+
+// ------------------------------------------------------------------ the assist at the engines' limit and in a wind
+// Found by the review of 2.10; all but the last two had been in the game since the helicopter came (2.9).
+// the wind from compass direction `from` at spd m/s (as WX.c has it: the wind above the ground layer; lower down it is less)
+const blow = (sim, from, spd) => { const to = ((from + 180) * Math.PI) / 180; sim.WX.c.we = Math.sin(to) * spd; sim.WX.c.wn = Math.cos(to) * spd; };
+// in the air as sim.air() puts it, trimmed for the wind there
+const airIn = (sim, y, v) => { const { S } = sim; sim.resetFlight(); S.pos.set(0, y, 0); S.vel.set(0, 0, -v); S.q.set(0, 0, 0, 1); S.ground = false; S.agl = y - sim.elev - sim.AC.gear; sim.wxWindAt(Math.max(S.agl, 0), S.pos.y, sim.turb.wind); sim.heliInit(); };
+const noseOf = (sim) => { const hd = sim.att().hd; return hd > 180 ? hd - 360 : hd; };
+
+// The collective's integrator wound up in a climb the engines could not quite give (the rotor's speed limit held the collective
+// down, so it did nothing) and could not come off afterwards: it works only within 1.2 m/s of the vertical speed asked for, and
+// its 0.08 of collective is worth more than the 2 m/s2 the law may ask downward. The helicopter climbed on at full power with the
+// lever in its middle or fully down, for minutes
+test('after a climb at the engines\' limit the lever\'s middle holds the height again and the lever down brings the helicopter down', () => {
+  const sim = heli(), { S } = sim; sim.air(400, 70);
+  assert.ok(sim.run(45, () => { S.thr = 1; }), String(sim.log.crash));
+  const up = S.vel.y;
+  assert.ok(sim.run(30, () => { S.thr = 0.5; }), String(sim.log.crash));
+  const y1 = S.pos.y, v1 = S.vel.y;
+  assert.ok(sim.run(30, () => { S.thr = 0.5; }), String(sim.log.crash));
+  const held = S.pos.y - y1;
+  assert.ok(sim.run(20, () => { S.thr = 0; }), String(sim.log.crash));
+  assert.ok(up > 8 && Math.abs(v1) < 0.3 && Math.abs(held) < 3 && S.vel.y < -5 && Math.abs(sim.HC.ci) < 0.02,
+    `climbed at ${up.toFixed(1)} m/s; 30 s after the lever went to its middle ${v1.toFixed(1)} m/s, ${held.toFixed(0)} m in the 30 s after that; lever down: ${S.vel.y.toFixed(1)} m/s, integrator ${sim.HC.ci.toFixed(3)}`);
+});
+
+// The speed asked for with the stick was capped at the top speed over the GROUND, and at the engines' limit the stick's 3 m/s2
+// beat the 2 m/s2 by which the speed gave way: with the stick held forward the laws took the height for the speed. Into the
+// 3 m/s of the default weather the helicopter sank into the ground with the lever in its middle
+test('with the stick held forward the height is kept: at the engines\' limit the speed gives way, into a headwind too', () => {
+  for (const [y, w] of [[300, 0], [300, 3], [300, 10], [600, 20], [2700, 10], [3200, 0]]) {
+    const sim = heli(), { S, inp } = sim; blow(sim, 0, w); airIn(sim, y, 50);
+    let lo = 0, fast = 0;
+    const ok = sim.run(180, () => { inp.pitch = -1; S.thr = 0.5; }, () => { lo = Math.min(lo, S.pos.y - y); fast = Math.max(fast, S.ias / Math.sqrt(S.sig)); });
+    assert.ok(ok && lo > -15 && fast > 78 && Math.abs(S.pos.y - y) < 5, `${y} m, headwind ${w} m/s: ${sim.log.crash || `lowest ${lo.toFixed(0)} m, at the end ${(S.pos.y - y).toFixed(0)} m, fastest ${fast.toFixed(1)} m/s through the air`}`);
+  }
+  // and a climb asked for with the lever is flown: from the top speed the helicopter gives up speed for it
+  const sim = heli(), { S, inp } = sim; sim.air(300, 80);
+  assert.ok(sim.run(40, () => { inp.pitch = -1; S.thr = 0.5; }), String(sim.log.crash));
+  assert.ok(sim.run(40, () => { inp.pitch = -1; S.thr = 1; }), String(sim.log.crash));
+  assert.ok(S.vel.y > 6 && sim.hs() > 38, `stick forward and the lever full up: climbing ${S.vel.y.toFixed(1)} m/s at ${sim.hs().toFixed(0)} m/s`);
+});
+
+// 2.10 kept the hover's laws in a strong wind by the WHOLE speed over the ground: a sideways hover-taxi (which only the hover's
+// laws control) switched them off once it passed 3 m/s, and the helicopter swerved and flew off. And the stop with the stick held
+// back never stood in a wind across the track: its clock counted on the speed along the nose alone
+test('into a strong wind a long sideways push stays a hover-taxi, and the stop with the stick held back stands in a wind across the track', () => {
+  for (const w of [15, 22]) {
+    const sim = heli(), { S, inp, HC } = sim; blow(sim, 0, w / 0.8354); sim.air(80, 0);
+    assert.ok(sim.run(30), String(sim.log.crash));
+    const p0 = S.pos.clone(); let fast = 0, nose = 0;
+    const see = () => { fast = Math.max(fast, sim.hs()); nose = Math.max(nose, Math.abs(noseOf(sim))); };
+    assert.ok(sim.run(5, () => { inp.roll = 1; }, see), String(sim.log.crash));
+    inp.roll = 0;
+    assert.ok(sim.run(25, null, see), String(sim.log.crash));
+    assert.ok(fast < 9 && nose < 3 && sim.hs() < 0.2 && HC.hold && Math.hypot(S.pos.x - p0.x, S.pos.z - p0.z) < 60,
+      `wind ${w} m/s on the nose, stick right for 5 s: fastest ${fast.toFixed(1)} m/s, nose up to ${nose.toFixed(0)}° off, 25 s after letting go ${sim.hs().toFixed(1)} m/s, ${Math.hypot(S.pos.x - p0.x, S.pos.z - p0.z).toFixed(0)} m away`);
+  }
+  for (const [w, from] of [[15, 45], [22, 90]]) {
+    const sim = heli(), { S, inp, HC } = sim; blow(sim, from, w / 0.9); airIn(sim, 300, 40);
+    assert.ok(sim.run(10), String(sim.log.crash));
+    let t = 0;
+    while (t < 60 && sim.hs() >= 0.5 && sim.run(1 / 120, () => { inp.pitch = 1; })) t += 1 / 120;
+    sim.run(1, () => { inp.pitch = 1; }); inp.pitch = 0;
+    const p0 = S.pos.clone();
+    assert.ok(sim.run(20), String(sim.log.crash));
+    assert.ok(t < 35 && sim.hs() < 0.2 && HC.hold && Math.hypot(S.pos.x - p0.x, S.pos.z - p0.z) < 5, `wind ${w} m/s from ${from}°: ${t < 60 ? `stopped after ${t.toFixed(1)} s` : 'no stop in 60 s'}; 20 s after letting go ${sim.hs().toFixed(2)} m/s`);
+  }
+});
+
+// At speed the nose follows the air, so in a crosswind the helicopter flies crabbed, and the speed across its nose is the
+// crosswind: with 2.10's limit of 3 m/s across the nose every landing rolling on in more than that was a rollover. Near the
+// ground the nose now lines up with the track. And between about 54 and 68 km/h, where the heading hold has let go but the
+// speed across the nose was still being held, the track followed the nose into the wind (59° in a minute)
+test('a landing rolling on in a crosswind stands, and the track holds hands off at every speed', () => {
+  for (const [v, c] of [[15, 5], [20, 4], [20, 7], [25, 7]]) {
+    const sim = heli(), { S } = sim; sim.runwayAt = () => ({ name: 'Test', icao: 'TEST', paved: true });
+    blow(sim, 270, c / 0.7); airIn(sim, 40, v);
+    sim.run(8);
+    let across = 0;
+    const ok = sim.run(60, () => { S.thr = 0.25; if (!S.ground) { const h = (sim.att().hd * Math.PI) / 180; across = S.vel.x * Math.cos(h) + S.vel.z * Math.sin(h); } });
+    assert.ok(ok && S.ground && Math.abs(across) < 1, `${v} m/s over the ground, ${c} m/s across: ${sim.log.crash || `${across.toFixed(1)} m/s across the nose at the touchdown`}`);
+  }
+  for (const v of [12, 14, 15, 16, 17, 18, 20, 30]) {
+    const sim = heli(), { S } = sim; blow(sim, 270, 3 / 0.85); airIn(sim, 100, v);
+    assert.ok(sim.run(60), String(sim.log.crash));
+    const trk = (Math.atan2(S.vel.x, -S.vel.z) * 180) / Math.PI;
+    assert.ok(Math.abs(trk) < 8, `${v} m/s north, 3 m/s from the west, hands off for a minute: track ${trk.toFixed(0)}°`);
+  }
+});
+
+// On the wheels the speed asked for stayed what it was at the touchdown: after a landing rolling on at 12 m/s the next lift-off,
+// the stick untouched, flew off ahead at 12 m/s
+test('after a landing rolling on, the next lift-off goes straight up', () => {
+  for (const v of [5, 12]) {
+    const sim = heli(), { S } = sim; sim.runwayAt = () => ({ name: 'Test', icao: 'TEST', paved: true });
+    sim.air(15, v);
+    assert.ok(sim.run(60, () => { S.thr = S.ground ? 0 : 0.3; }) && S.ground && sim.hs() < 0.05, String(sim.log.crash));
+    const p0 = S.pos.clone();
+    assert.ok(sim.run(10, () => { S.thr = 0; }) && sim.run(12, () => { S.thr = 0.8; }), String(sim.log.crash));
+    assert.ok(!S.ground && sim.agl() > 20 && Math.hypot(S.pos.x - p0.x, S.pos.z - p0.z) < 3 && sim.hs() < 0.5, `rolled on at ${v} m/s: 12 s after the lever went up ${sim.agl().toFixed(0)} m up, ${Math.hypot(S.pos.x - p0.x, S.pos.z - p0.z).toFixed(0)} m from where it stood, ${sim.hs().toFixed(1)} m/s`);
+  }
+});
+
+// With the lever fully down at speed the helicopter sinks 8.5 m/s, and the assist slowed the descent only in the last 12 m, which
+// 2.5 m/s2 cannot do: above about 70 km/h it arrived at 4 m/s and broke its landing gear
+test('with the assist the lever fully down is a soft touchdown at any speed a landing rolling on allows', () => {
+  for (const v of [0, 10, 15, 20, 25, 28]) {
+    const sim = heli(), { S } = sim; sim.runwayAt = () => ({ name: 'Test', icao: 'TEST', paved: true });
+    sim.air(150, v);
+    const ok = sim.run(120, () => { S.thr = 0; });
+    assert.ok(ok && S.ground && sim.log.touch.length === 1 && -sim.log.touch[0] < 1, `${v} m/s: ${sim.log.crash || `touchdown at ${(-sim.log.touch[0]).toFixed(2)} m/s`}`);
+  }
+});
+
+// At the engines' limit the speed asked for creeps down to the speed flown. In thin air the rotor droops in every climb with the
+// lever fully up, also out of a hover: the creep pulled the speed asked for a hair under nothing, the stick pushed forward then
+// started the clock of the stop, again in every step, and the helicopter climbed straight up as long as the lever was up
+test('at Kredarica\'s height, the lever fully up, the stick forward flies ahead', () => {
+  for (const [wait, stick, want] of [[5, -1, 25], [8, -1, 25], [20, -1, 25], [8, -0.5, 15]]) {
+    const sim = heli({ elev: 2502 }), { S, inp } = sim; standing(sim, 0, 0); sim.settings.assist = true; sim.heliInit();
+    assert.ok(sim.run(wait, () => { S.thr = 1; }) && !S.ground, String(sim.log.crash));
+    assert.ok(sim.run(15, () => { S.thr = 1; inp.pitch = stick; }), String(sim.log.crash));
+    assert.ok(-S.vel.z > want && S.vel.y > 3, `stick ${stick} after ${wait} s: 15 s later ${(-S.vel.z).toFixed(1)} m/s ahead, climbing ${S.vel.y.toFixed(1)} m/s`);
+  }
+});
+
+// The clock of the stop waited for the whole speed over the ground to be under 1 m/s, also while the stick asked for speed across
+// the nose: after backing up a diagonal stick never flew ahead, and slowing down on one it never backed up
+test('after a stop a stick held diagonally goes on ahead, or backs up', () => {
+  for (const roll of [0.15, 0.3, -0.7]) {
+    const sim = heli(), { S, inp } = sim; sim.air(100, 0);
+    const ahead = () => { const h = (noseOf(sim) * Math.PI) / 180; return S.vel.x * Math.sin(h) - S.vel.z * Math.cos(h); };
+    assert.ok(sim.run(4, () => { inp.pitch = 1; }), String(sim.log.crash));
+    const v0 = ahead();
+    assert.ok(sim.run(12, () => { inp.pitch = -0.8; inp.roll = roll; }), String(sim.log.crash));
+    assert.ok(v0 < -3 && ahead() > 10, `backing up at ${v0.toFixed(1)} m/s, then 12 s of stick 0.8 forward and ${roll} to the side: ${ahead().toFixed(1)} m/s ahead`);
+    sim.air(100, 6);
+    assert.ok(sim.run(15, () => { inp.pitch = 0.8; inp.roll = roll; }), String(sim.log.crash));
+    assert.ok(ahead() < -4, `ahead at 6 m/s, then 15 s of stick 0.8 back and ${roll} to the side: ${ahead().toFixed(1)} m/s ahead`);
+  }
+});
+
+// The nose lines up with the track near the ground for a landing rolling on; in a slow hover-taxi flown diagonally into a wind the
+// same rule swung it 42° out of that wind
+test('a diagonal hover-taxi low over the ground keeps the nose near the wind', () => {
+  for (const w of [10, 15, 20]) for (const [roll, most] of [[0.5, 20], [0.2, 10]]) {
+    const sim = heli(), { S, inp } = sim; sim.air(3 + sim.AC.gear, 0); blow(sim, 0, w / 0.7); sim.wxWindAt(3, S.pos.y, sim.turb.wind); sim.heliInit();
+    let nose = 0; const see = () => { nose = Math.max(nose, Math.abs(noseOf(sim))); };
+    assert.ok(sim.run(5, () => { S.thr = 0.5; inp.pitch = -0.5; inp.roll = roll; }, see), String(sim.log.crash));
+    inp.pitch = inp.roll = 0;
+    assert.ok(sim.run(10, null, see), String(sim.log.crash));
+    assert.ok(nose < most, `${w} m/s on the nose, 5 s of stick 0.5 forward and ${roll} right: the nose swung ${nose.toFixed(0)}°`);
+  }
+});
+
+// The hover-taxi's exception to that rule must not reach a landing: under about 10 m/s the nose turned into a quartering wind down to
+// the wheels, 20 to 44° off the track, and the landing rolling on was a rollover with the stick centred
+test('a slow landing rolling on in a quartering wind comes down along its track and stands', () => {
+  const sim = heli(), { S, inp } = sim; sim.runwayAt = () => ({ name: 'Test', icao: 'TEST', paved: true });
+  for (const y of [3, 14]) for (const v of [7, 9, 10]) for (const w of [10, 14]) for (const from of [-60, -45, 45, 60]) {
+    sim.log.crash = null; blow(sim, from, w / 0.7); airIn(sim, y + sim.AC.gear, v); inp.pitch = inp.roll = 0;
+    let across = 0, ok = sim.run(3, () => { S.thr = 0.5; });
+    ok = ok && sim.run(60, () => { S.thr = 0.2; if (!S.ground) { const h = (noseOf(sim) * Math.PI) / 180; across = S.vel.x * Math.cos(h) + S.vel.z * Math.sin(h); } });
+    assert.ok(ok && S.ground && Math.abs(across) < 1.5, `${v} m/s from ${y} m, ${w} m/s of wind from ${from}°: ${sim.log.crash || `${across.toFixed(1)} m/s across the nose at the touchdown`}`);
+  }
+  // the gentlest descents too: with the lever only just under its middle (a sink of under 0.1 m/s) the nose stayed in the wind
+  // right down to the wheels
+  for (const [w, from, v] of [[12, -60, 8], [12, 60, 8], [10, -60, 9], [14, 60, 7], [14, 45, 10]]) for (const sink of [0.03, 0.05, 0.08]) {
+    sim.log.crash = null; blow(sim, from, w / 0.7); sim.air(0.8 + sim.AC.gear, v); sim.startState(); inp.pitch = inp.roll = 0;
+    let t = 0, ok = true;
+    while (ok && !S.ground && t < 60) { S.thr = t < 3 ? 0.5 : 0.46 - (sink / sim.AC.vsDn) * 0.46; ok = sim.run(1 / 120); t += 1 / 120; }
+    assert.ok(ok && S.ground, `${v} m/s, sinking ${sink} m/s from 0.8 m, ${w} m/s of wind from ${from}°: ${sim.log.crash || 'still in the air'}`);
+  }
+});
+
+// The same exception acted on the wheels: by hand a rolling take-off without pedals turned 26 to 42° into the wind and left the runway
+test('by hand a rolling take-off in a quartering wind keeps near its line without the pedals', () => {
+  for (const [w, from] of [[7, 45], [10, 45], [10, -60], [14, -60]]) {
+    const sim = heli({ assist: false }), { S, inp } = sim; sim.runwayAt = () => ({ name: 'Test', icao: 'TEST', paved: true });
+    blow(sim, from, w / 0.7); standing(sim, 0, 0); sim.settings.assist = false; sim.wxWindAt(0, S.pos.y, sim.turb.wind); sim.heliInit();
+    assert.ok(sim.run(1, () => { S.thr = 0; }) && S.ground, String(sim.log.crash));
+    let nose = 0, side = 0;
+    for (let t = 0; t < 25 && S.ground; t += 1 / 120) {
+      assert.ok(sim.run(1 / 120, () => { S.thr = Math.min(0.4, S.thr + 0.3 / 120); inp.pitch = -0.6; }), String(sim.log.crash));
+      nose = Math.max(nose, Math.abs(noseOf(sim))); side = Math.max(side, Math.abs(S.pos.x));
+    }
+    assert.ok(sim.hs() > 15 && nose < 22 && side < 45, `${w} m/s of wind from ${from}°: rolled to ${sim.hs().toFixed(0)} m/s, the nose up to ${nose.toFixed(0)}° off, ${side.toFixed(0)} m to the side`);
+  }
+});
+
+// With the assist off only the autopilot touched its own ceiling on the speed (HC.cap): one brought down in a climb was still there
+// after a while flown by hand, and the autopilot, switched on again, braked to it
+test('flying by hand clears the ceiling the autopilot put on its speed', () => {
+  const sim = heli({ assist: false }), { S, HC, ap } = sim; airIn(sim, 500, 75);
+  Object.assign(ap, { on: true, vs: 0, vD: 75, psiD: 0 }); HC.cap = 57;
+  sim.step(1 / 120); assert.ok(HC.cap < 58, 'the autopilot keeps its ceiling');
+  ap.on = false; assert.ok(sim.run(1, () => { S.thr = S.col; }), String(sim.log.crash));
+  ap.on = true; assert.ok(sim.run(10), String(sim.log.crash));
+  assert.ok(sim.hs() > 72, `asked for 75 m/s again, after 10 s it flies ${sim.hs().toFixed(1)} m/s`);
+});
+
+// ------------------------------------------------------------------ three wheels
+// The helicopter stood on one point 1.6 m under its origin, always level: a flared touchdown was noticed with the tail wheel 1 m under
+// the ground and snapped level in one step, a tail a little lower was a crash of the tail boom, and on a slope of 15° one end of the
+// 8.9 m between the wheels stood 2 m in the air or in the ground
+test('on a slope the helicopter settles with all three wheels on the ground, whichever way it faces, and lifts off again without a second touchdown', () => {
+  for (const hdg of [0, 45, 90, 135, 225]) {
+    // the meadow rises 0.2 to the east and 0.1 to the south: 12.6°
+    const sim = heli(), { S } = sim; meadow(sim, Math.hypot(0.2, 0.1), (Math.atan2(0.2, -0.1) * 180) / Math.PI);
+    sim.air(4, 0); S.q.setFromEuler(new THREE.Euler(0, (-hdg * Math.PI) / 180, 0, 'YXZ')); sim.heliInit();
+    let deep = 0, up = 0, y = 0;
+    const see = () => { deep = Math.min(deep, ...wheels(sim)); if (S.ground) up = Math.max(up, Math.abs(S.pos.y - y)); };
+    assert.ok(sim.run(25, () => { S.thr = S.ground ? 0 : 0.3; y = S.pos.y; }, see) && S.ground, `heading ${hdg}°: ${sim.log.crash}`);
+    const w = wheels(sim), a = sim.att(), say = `heading ${hdg}°: pitch ${a.th.toFixed(1)}°, bank ${a.ph.toFixed(1)}°, wheels ${w.map((h) => (h * 1000).toFixed(1)).join(', ')} mm over the ground, at most ${(-deep * 100).toFixed(1)} cm under it, ${(up * 100).toFixed(1)} cm in a step`;
+    assert.ok(w.every((h) => Math.abs(h) < 2e-3) && deep > -0.02 && up < 0.03 && sim.hs() < 0.01, say);
+    assert.ok(sim.log.touch.length === 1 && -sim.log.touch[0] < 0.6, `${say}; touchdowns ${sim.log.touch}`);
+    const y0 = S.pos.y;
+    assert.ok(sim.run(12, () => { S.thr = 0.7; }, see), String(sim.log.crash));
+    assert.ok(S.pos.y > y0 + 20 && sim.log.touch.length === 1 && deep > -0.02, `heading ${hdg}°, the lift-off: ${(S.pos.y - y0).toFixed(0)} m up, ${sim.log.touch.length - 1} more touchdowns, wheels at most ${(-deep * 100).toFixed(1)} cm under the ground`);
+  }
+});
+
+test('a flared touchdown is caught by the tail wheel and the nose comes down in half a second', () => {
+  for (const deg of [8, 11]) {
+    const sim = heli({ assist: false }), { S } = sim; sim.air(3 + sim.AC.gear, 0);
+    S.q.setFromEuler(new THREE.Euler((deg * Math.PI) / 180, 0, 0, 'YXZ'));
+    sim.heliAtt = () => {};   // held at that attitude and sink until it touches
+    let deep = 0, step = 0, y = 0, at = null, t = 0, level = null;
+    const ok = sim.run(5, () => { y = S.pos.y; if (S.ground) S.thr = 0; else S.vel.set(0, -1, 0); }, () => {
+      deep = Math.min(deep, ...wheels(sim)); step = Math.max(step, Math.abs(S.pos.y - y));
+      if (S.ground) { at ??= y; t += 1 / 120; if (level == null && sim.att().th === 0) level = t; }
+    });
+    const tail = sim.AC.gear * Math.cos((deg * Math.PI) / 180) + 7.37 * Math.sin((deg * Math.PI) / 180);
+    assert.ok(ok && sim.log.touch.length === 1 && Math.abs(at - tail) < 0.02, `${deg}° nose up: ${sim.log.crash || `touched with the origin ${at?.toFixed(2)} m up, the tail wheel is on the ground at ${tail.toFixed(2)} m`}`);
+    assert.ok(deep > -0.02 && step < 0.03 && level > 0.3 && level < 0.8 && S.pos.y === sim.AC.gear, `${deg}° nose up: wheels at most ${(-deep * 100).toFixed(1)} cm under the ground, ${(step * 100).toFixed(1)} cm in a step, level after ${level?.toFixed(2)} s`);
+  }
+});
+
+// Lifting off the nose comes up to the hover's attitude, 3°, faster than the helicopter climbs at first, and the tail wheel goes back to
+// the ground: that is no landing
+test('a lift-off is not taken for a touchdown when the tail wheel brushes the ground', () => {
+  for (const assist of [true, false]) for (const thr of [0.6, 0.8, 1]) {
+    const sim = heli({ assist }), { S } = sim; standing(sim, 0, 0); sim.settings.assist = assist; sim.heliInit();
+    assert.ok(sim.run(2, () => { S.thr = 0; }) && S.ground);
+    let deep = 0;
+    const ok = sim.run(8, () => { S.thr = thr; }, () => { deep = Math.min(deep, ...wheels(sim)); });
+    assert.ok(ok && !S.ground && sim.agl() > 5 && sim.log.touch.length === 0 && deep > -1e-3, `${assist ? 'with the assist' : 'by hand'}, lever ${thr}: ${sim.log.crash || `${sim.log.touch.length} touchdowns, ${sim.agl().toFixed(1)} m up, wheels ${(-deep * 100).toFixed(1)} cm under the ground`}`);
+  }
+});
+
+// With the stick held over, the helicopter tilts to the attitude it asks for just after the lift-off, and a wheel goes back to the
+// ground while it climbs away. The limits of a landing (bank, nose down, sideways, 16 m/s on grass) were applied to that too: with
+// the stick back and to the left every take-off was a rollover, and by hand a rolling take-off from a meadow "too fast"
+test('a lift-off with the stick held over flies, and so does a rolling take-off on grass; no touchdown is counted', () => {
+  for (const [p, r, thr] of [[1, -1, 0.56], [1, -1, 0.7], [1, -1, 1], [0, -0.5, 0.58], [0, 1, 0.57], [-1, 0, 0.57], [-1, -1, 0.6], [0.5, -0.3, 0.57]]) {
+    const sim = heli(), { S, inp } = sim; standing(sim, 0, 0); sim.settings.assist = true; sim.heliInit();
+    assert.ok(sim.run(2, () => { S.thr = 0; }) && S.ground);
+    let t = 0;
+    const ok = sim.run(12, () => { t += 1 / 120; S.thr = thr * Math.min(1, t); inp.pitch = p; inp.roll = r; });
+    assert.ok(ok && !S.ground && sim.agl() > 3 && sim.log.touch.length === 0, `stick ${p}/${r}, lever ${thr}: ${sim.log.crash || `${sim.agl().toFixed(1)} m up, ${sim.log.touch.length} touchdowns`}`);
+  }
+  for (const v of [18, 25]) {
+    const sim = heli({ assist: false }), { S, inp } = sim; standing(sim, 0, 0); S.vel.set(0, 0, -v); S.thr = 0.4;
+    const ok = sim.run(12, () => { S.thr = Math.min(0.6, S.thr + 0.3 / 120); inp.pitch = 0.2; });
+    assert.ok(ok && !S.ground && sim.agl() > 20 && sim.log.touch.length === 0, `rolling at ${v} m/s on grass: ${sim.log.crash || `${sim.agl().toFixed(0)} m up`}`);
+  }
+});
+
+// In a low hover the assist banked up to 17° to start moving sideways, and a main wheel, lower than that hover, touched at more
+// than the 9.7° a touchdown stands: half the stick back and to the side was a rollover
+test('with the assist a low hover with the stick back and to the side is at worst a touchdown that stands', () => {
+  for (const h of [0.5, 0.6, 0.7, 0.8, 0.9, 1.2]) for (const [p, r] of [[0.5, -0.5], [0.5, 0.5], [1, -1], [1, 1], [1, -0.5], [0, 1]]) {
+    const sim = heli(), { S, inp } = sim; sim.air(h + sim.AC.gear, 0);
+    assert.ok(sim.run(5, () => { S.thr = 0.5; }) && Math.abs(sim.agl() - h) < 0.1, `hovering ${sim.agl().toFixed(2)} m up`);
+    assert.ok(sim.run(6, () => { inp.pitch = p; inp.roll = r; S.thr = 0.5; }), `${h} m up, stick ${p}/${r}: ${sim.log.crash}`);
+  }
+});
+
+// Over a kerb each wheel goes for itself; over a platform's high edge, where a wheel has nothing under it, the helicopter stands on the
+// platform as long as its mast is over it. The three wheels cost three look-ups of the ground a step, and in the air only near it
+test('set down with one wheel over a platform\'s rim it leans on a kerb and stands level at a high edge; the wheels cost three look-ups a step', () => {
+  const down = (x, top) => { const sim = heli(), { S } = sim; platform(sim, top); sim.air(top + 6, 0); S.pos.x = x; assert.ok(sim.run(40, () => { S.thr = S.ground ? 0 : 0.3; }) && S.ground && sim.log.touch.length === 1, `x ${x}, ${top} m: ${sim.log.crash}`); return sim; };
+  for (const top of [0.25, 0.75]) {
+    const sim = down(11.5, top), a = sim.att(), lean = (Math.atan(top / 2.7) * 180) / Math.PI;
+    assert.ok(wheels(sim).every((h) => Math.abs(h) < 2e-3) && Math.abs(a.ph - lean) < 1.5, `the left main wheel on a kerb of ${top} m: bank ${a.ph.toFixed(1)}°`);
+  }
+  for (const x of [10.5, 7]) { const sim = down(x, 3), a = sim.att(); assert.ok(sim.S.pos.y === 3 + sim.AC.gear && a.th === 0 && a.ph === 0, `${x} m from the middle of a platform 3 m high: ${sim.S.pos.y.toFixed(2)} m, ${a.th.toFixed(1)}°, ${a.ph.toFixed(1)}°`); }
+  const sim = heli(), { S } = sim; let n = 0; sim.surface = () => { n++; return { h: 0, water: false }; };
+  const looks = () => { n = 0; sim.step(1 / 120); return n; };
+  standing(sim, 0, 0); const ground = looks(); sim.air(5, 0); const low = looks(); sim.air(50, 0); const high = looks();
+  assert.ok(ground === 4 && low === high + 3 && high === sim.AC.pts.length + 1, `look-ups a step: ${ground} on the ground, ${low} near it, ${high} in the air`);
+});
+
+// ---------------------------------------------------------------- both engines out: the assist's autorotation, and the mission
+// The assist had no law for it: hands off the collective swung between 0 and 25 %, nothing flared, and the helicopter hit the
+// ground at 10 m/s
+test('with the assist and both engines out it glides with the rotor at 100 %, flares by itself and rolls on softly, whatever the lever says', () => {
+  for (const [elev, h, v, lever] of [[0, 300, 70, 0.5], [0, 150, 97, 0], [373, 600, 80, 1], [2500, 300, 70, 0.5], [2500, 150, 62, 0.3]]) {
+    const sim = heli({ elev }), { S } = sim, at = `${h} m over ground at ${elev} m, ${v} kt, lever ${lever}`;
+    sim.runwayAt = () => ({});
+    sim.air(elev + h + sim.AC.gear, v * KT);
+    S.engOut = true; S.thr = lever;
+    let t = 0, lo = 9, hi = 0, td = null;
+    sim.run(70, null, () => {
+      t += 1 / 120;
+      if (!S.ground && t > 8 && S.agl > 60) { lo = Math.min(lo, S.nr); hi = Math.max(hi, S.nr); }
+      if (S.ground && !td) { td = { v: sim.hs(), nr: S.nr }; S.thr = 0; }
+    });
+    assert.equal(sim.log.crash, null, at);
+    assert.equal(sim.log.touch.length, 1, `${at}: ${sim.log.touch.length} touchdowns`);
+    assert.ok(-sim.log.touch[0] < 2.5, `${at}: touched at ${(-sim.log.touch[0]).toFixed(1)} m/s`);
+    assert.ok(td.v > 12 && td.v < 29, `${at}: rolled on at ${td.v.toFixed(1)} m/s`);
+    assert.ok(td.nr > 0.65, `${at}: the rotor at ${pc(td.nr)} at the touchdown`);
+    if (hi) assert.ok(lo > 0.95 && hi < 1.05, `${at}: the rotor between ${pc(lo)} and ${pc(hi)} in the glide`);
+    assert.ok(sim.hs() < 0.5 && sim.log.landed > 0, `${at}: it stands`);
+  }
+});
+
+test('gliding with the engines out the stick sets the speed within 32 to 50 m/s, and it stays when let go', () => {
+  const sim = heli(), { S, inp } = sim;
+  sim.air(2500, 41); S.engOut = true;
+  sim.run(20);
+  assert.ok(Math.abs(sim.hs() - 41) < 2, `hands off ${sim.hs().toFixed(1)} m/s`);
+  inp.pitch = 1; sim.run(30);
+  assert.ok(sim.hs() > 28 && sim.hs() < 35, `the stick held back ${sim.hs().toFixed(1)} m/s`);
+  inp.pitch = -1; sim.run(30);
+  assert.ok(sim.hs() > 44 && sim.hs() < 52, `the stick held forward ${sim.hs().toFixed(1)} m/s`);
+  assert.ok(S.nr > 0.95 && S.nr < 1.05, `the rotor at ${pc(S.nr)}`);
+  // slower than that when the engines stop, the stick held fully back does not keep it there (it cancelled the pull to 32 m/s:
+  // the helicopter came down at 14 m/s and had nothing left for the flare)
+  for (const v of [14, 20]) {
+    const slow = heli(); slow.air(2500, v); slow.S.engOut = true; slow.inp.pitch = 1; slow.run(30);
+    assert.ok(slow.hs() > 28 && slow.hs() < 35, `from ${v} m/s with the stick held back ${slow.hs().toFixed(1)} m/s`);
+  }
+});
+
+// The mission with its own start, weather and gusts, the failure by misTick(), the landing scored and judged by the game's own code,
+// over flat ground at Brnik's height with the runway where it is. pos(): along runway 30 from its threshold, to the right of its
+// centre line (m), and the track against the runway's (rad)
+function autorotation(assist) {
+  const dom = {}, $ = (id) => (dom[id] ??= { textContent: '', classList: { add() {}, remove() {} } }), rec = { n: 0 };
+  const sim = heli({ elev: 373, assist, names: ['LND', 'MIS', 'MISS', 'rwc', 'misStartObj', 'misTick', 'misLand', 'misRec', 'mmss', 'runwayAt', 'landedOk', 'ldTouch', 'ldLift', 'ldStop', 'ldScore', 'ldLine', 'ldWhere', 'ldFor',
+    'rwNear', 'grade', 'nTock', 'WXP', 'WXN', 'WX', 'wxTarget', 'misWx'],
+  stubs: { $, tgtEl: { style: {} }, REC: { L: {}, M: {} }, recSave() { rec.n++; }, misCards() {}, misBar() {}, apSet() {}, performance: { now: () => 0 }, state: 'fly' } });
+  after('MISS', { MISS: sim.MISS, rwc: sim.rwc, D, PADS: sim.PADS });
+  const m = sim.MISS.find((q) => q.id === 'avtorot'), r = m.goals[0].r, ux = -r.ux, uz = -r.uz, { S } = sim;
+  sim.WX.c = sim.wxTarget(sim.misWx(m), 373); sim.settings.turb = true; gustSet(sim);
+  sim.placeStart(sim.misStartObj(m));
+  Object.assign(sim.MIS, { on: m, i: 0, t0: sim.turb.t, done: false });
+  const pos = () => { const x = S.pos.x - r.bx, z = S.pos.z - r.bz; return { a: x * ux + z * uz, c: -x * uz + z * ux, trk: sim.wrapPi(Math.atan2(S.vel.x, -S.vel.z) - Math.atan2(ux, -uz)) }; };
+  // flown until the result is shown, a crash or 120 s; fly() before each step in the air, the levers let go on the ground
+  const go = (fly) => {
+    let td = null;
+    for (let i = 0; i < 120 * 120 && !sim.log.crash && !sim.MIS.done; i++) {
+      sim.misTick();
+      if (S.ground) { td ??= { ...pos(), v: sim.hs() }; sim.inp.pitch = sim.inp.roll = 0; S.thr = Math.max(0, S.thr - 1 / 120); } else fly(i / 120, pos());
+      sim.step(1 / 120);
+    }
+    return td;
+  };
+  return { sim, m, S, pos, go, rec, dom };
+}
+// what a pilot does with the stick to line up: on the start's heading until 2 s after the failure, then towards the centre line
+const lim = (x, m) => Math.max(-m, Math.min(m, x));
+const lineUp = (t, p, gain) => lim(((t < 12 ? Math.PI / 4 : lim(-p.c / 220, 0.8)) - p.trk) * gain, 1);
+
+test('the autorotation mission starts 600 m over Brnik flying towards the line of runway 30, and both engines stop after 10 s', () => {
+  const { sim, m, S, pos } = autorotation(true), p = pos();
+  assert.equal(m.plane, 'uh60');
+  assert.ok(Math.abs(p.a + 1000) < 1 && Math.abs(p.c + 900) < 1, `${p.a.toFixed(0)} m along the runway, ${p.c.toFixed(0)} m to its right`);
+  assert.ok(Math.abs(p.trk - Math.PI / 4) < 0.01 && Math.abs(sim.hs() - 41) < 0.1 && Math.abs(S.vel.y) < 0.01);
+  assert.ok(Math.abs(S.pos.y - 973) < 1 && !S.ground && !S.engOut);
+  let t = 0;
+  while (!S.engOut && t < 20) { sim.misTick(); sim.step(1 / 120); t += 1 / 120; }
+  assert.ok(Math.abs(t - 10) < 0.1, `the engines stopped after ${t.toFixed(1)} s`);
+  assert.equal(sim.log.toasts.at(-1), m.failMsg);
+  assert.ok(Math.abs(S.pos.y - 973) < 15 && pos().c < -400, 'still at its height and left of the line');
+  const hand = autorotation(false);
+  hand.go((q) => { if (q > 10.2) hand.sim.log.crash = 'enough'; });
+  assert.ok(hand.sim.log.toasts.includes(m.failHand), 'without the assist the message says what to do with the collective');
+  for (const x of [m.brief, m.tipA, m.tipM, m.go, m.failMsg, m.failHand, m.sub, m.name]) assert.doesNotMatch(x, /[\u2013\u2014]/);
+});
+
+test('with the assist, lined up with the runway, the mission is done with a good score, and the run-on costs nothing', () => {
+  const { sim, S, go, rec, dom } = autorotation(true);
+  const td = go((t, p) => { sim.inp.roll = lineUp(t, p, 2); });
+  assert.equal(sim.log.crash, null);
+  assert.equal(dom.mrT.textContent, 'Naloga opravljena');
+  assert.ok(td.a > 300 && td.a < 2000 && Math.abs(td.c) < 10, `touched ${td.a.toFixed(0)} m past the threshold, ${td.c.toFixed(1)} m off the line`);
+  assert.ok(td.v > 12 && td.v < 27, `at ${td.v.toFixed(1)} m/s`);
+  assert.ok(sim.LND.auto && sim.LND.sc >= 85, `score ${sim.LND.sc}`);
+  assert.equal(sim.REC.M.avtorot.s, sim.LND.sc);
+  assert.equal(rec.n, 1);
+  assert.match(dom.mrP.textContent, /^Pristanek na stezi 30: \d+ točk.*\nspuščanje .* · dotik pri \d+ km\/h/);
+  assert.ok(S.engOut);
+});
+
+test('by hand: collective down, 130 km/h, the nose 16 degrees up at 40 m, level and the collective slowly up from 10 m lands it too', () => {
+  const { sim, S, go, dom } = autorotation(false), q = [];
+  const td = go((t, p) => {
+    q.push([S.agl, S.vel.y]);
+    sim.inp.roll = lineUp(t, p, 1.1);
+    // the attitude asked for, through the force trim, and the collective: 1.5 s after the failure down to 6 % (14 % while the rotor
+    // is fast) and left there in the flare, in the end after the sink rate as seen a quarter of a second ago
+    const [h, vy] = q[Math.max(0, q.length - 31)], low = S.engOut && S.agl < 40;
+    const th = !low ? lim((sim.hs() - 36) * 0.02 + 0.03, 0.15) : S.agl > 5 ? 0.29 : 0.08;
+    sim.inp.pitch = lim((th - sim.HC.tp) / 0.35, 1);
+    if (low && S.agl < 10) S.thr += lim(0.1 * (-(0.6 + 0.4 * h) - vy), 0.5) / 120;
+    else if (!low && t > 11.5) S.thr += lim((S.nr > 1.03 ? 0.14 : 0.06) - S.thr, 0.6 / 120);
+  });
+  assert.equal(sim.log.crash, null);
+  assert.equal(dom.mrT.textContent, 'Naloga opravljena');
+  assert.ok(td.a > 100 && td.a < 2000 && td.v < 27, `touched ${td.a.toFixed(0)} m past the threshold at ${td.v.toFixed(1)} m/s`);
+  assert.ok(sim.LND.vs < 3 && sim.LND.sc >= 60, `${sim.LND.vs.toFixed(1)} m/s, score ${sim.LND.sc}`);
+});
+
+test('nobody steering, it comes down in the fields beside the runway too fast: a crash, no result and no record', () => {
+  const { sim, go, rec } = autorotation(true);
+  go(() => {});
+  assert.match(sim.log.crash, /^Prehitro ob tleh/);
+  assert.equal(sim.MIS.done, false);
+  assert.equal(rec.n, 0);
+  assert.deepEqual(sim.REC.M, {});
+});
+
+test('a landing somewhere else does not complete the mission, and the reason names the runway; at a heliport goal it names the heliport', () => {
+  const off = autorotation(true), at = (o) => { off.sim.MIS.done = false; off.sim.misLand(o); return [off.dom.mrT.textContent, off.dom.mrP.textContent]; };
+  assert.deepEqual(at({ rw: null, sc: 60 }), ['Naloga ni uspela', 'Helikopter stoji zunaj steze. Cilj je pristanek na stezi na Brniku.']);
+  assert.deepEqual(at({ rw: off.sim.PADS.find((p) => p.icao === 'H:BRNIK'), sc: 90 })[0], 'Naloga ni uspela');
+  assert.equal(off.rec.n, 0);
+  off.sim.MIS.on = off.sim.MISS.find((q) => q.id === 'kred');
+  assert.deepEqual(at({ rw: null, sc: 60 }), ['Naloga ni uspela', 'Helikopter stoji zunaj heliporta. Cilj je pristanek na heliportu Kredarica.']);
+});
+
+test('rolling on costs points with the engines running, but not out of an autorotation', () => {
+  const sc = (engOut) => { const { sim } = padLanding({ hs: 20 }); sim.S.engOut = engOut; sim.ldTouch(PAD, -0.4); sim.ldStop(PAD); return sim.LND.sc; };
+  assert.equal(sc(true), 100);
+  assert.equal(sc(false), 80);
 });

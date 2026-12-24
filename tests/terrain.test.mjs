@@ -57,20 +57,20 @@ test('the ground height the physics uses is the height of the drawn terrain mesh
   assert.ok(worst.d < 1e-3, `at (${x}, ${z}) groundH gives ${g.toFixed(2)} m, but the drawn mesh is at ${m.toFixed(2)} m`);
 });
 
-// a small map, 3600 m by 4000 m: from its middle the tree chunks beyond all four edges are within TREE_R (3000 m);
+// a small map, 3600 m by 4000 m: from its middle the tree chunks beyond all four edges are within TREE_R (3400 m);
 // the east edge cuts a chunk of 800 m in two, as the south edge of the real map does
 const MAP = { X0: -2000, Z0: 1000, W: 36, H: 40, CELL: 100 };
 
 // B7: updateTrees built chunks beyond the map edges (updateHouses does not), where no terrain is drawn west and north
 test('tree chunks are built only on the map', () => {
   const { X0, Z0, W, H, CELL } = MAP, built = [];
-  const sim = load(['TREE_CH', 'treeChunks', 'tDL', 'updateTrees'], {
+  const sim = load(['clamp', 'sstep', 'TREE_CH', 'TRU', 'treeChunks', 'tDL', 'updateTrees'], {
     isTouch: false, X0, Z0, W, H, CELL, TREE_LOD: 920, scene: { remove() {} },
     // builds nothing, only notes which chunk it was asked for
     treeGen: function* (ci2, cj2) { built.push([ci2, cj2]); return [0, 1, 2, 3].map(() => ({ visible: false, dispose() {} })); },
   });
   const p = { x: X0 + (W * CELL) / 2, z: Z0 + (H * CELL) / 2 };
-  for (let k = 0; k < 300; k++) sim.updateTrees(p, 100);
+  for (let k = 0; k < 300; k++) sim.updateTrees(p, 100, 1 / 60);
   assert.equal(sim.tJob, null, 'every chunk in reach is built');
   const onMap = ([ci2, cj2]) => ci2 >= 0 && cj2 >= 0 && ci2 * sim.TREE_CH < W * CELL && cj2 * sim.TREE_CH < H * CELL;
   const off = built.filter((c) => !onMap(c)).map(([ci2, cj2]) => `(${ci2}, ${cj2})`);
@@ -105,6 +105,89 @@ test('trees grow only inside the map, and none can be hit beyond its edges', () 
   for (const [x0, z0] of [[X0 + 1000, Z0 - 150], [X0 - 150, Z0 + 1000], [XM + 50, Z0 + 1000], [X0 + 1000, ZM + 50]]) {
     assert.equal(hits(x0, z0), 0, `tree hits beyond the map edge in the square at (${x0}, ${z0})`);
   }
+});
+
+// A chunk of trees appeared whole in the frame it was built, 1.5 to 3 km away, and all trees went in one frame at 1500 m.
+// Now they grow in on a circle round the camera (TRU.r) that never reaches into a chunk that is not built yet
+for (const isTouch of [true, false]) test(`trees grow in on a circle that holds only built chunks (${isTouch ? 'phone' : 'desktop'})`, () => {
+  const sim = load(['clamp', 'sstep', 'TREE_CH', 'TRU', 'treeSize', 'treeChunks', 'tDL', 'updateTrees'], {
+    isTouch, X0: 0, Z0: 0, W: 400, H: 400, CELL: 100, TREE_LOD: 1000, scene: { remove() {} }, camera: { position: { x: 0, z: 0 } },
+    treeGen: function* () { for (let k = 0; k < 4; k++) yield; return [0, 1, 2, 3].map(() => ({ visible: false, dispose() {} })); },
+  });
+  const { TREE_CH: CH, TREE_V, TRU } = sim, p = sim.camera.position, dt = 1 / 60;
+  // distance from the camera to the nearest point of a chunk
+  const near = (i, j) => Math.hypot(Math.max(i * CH - p.x, 0, p.x - (i + 1) * CH), Math.max(j * CH - p.z, 0, p.z - (j + 1) * CH));
+  const check = (what) => {
+    const r = TRU.r.value, n = Math.ceil(TREE_V / CH) + 1, i0 = Math.floor(p.x / CH), j0 = Math.floor(p.z / CH);
+    for (let j = j0 - n; j <= j0 + n; j++) for (let i = i0 - n; i <= i0 + n; i++) {
+      const t = sim.treeChunks.get(i * 10000 + j), d = near(i, j);
+      if (!t) { assert.ok(d >= r - 1 - 1e-6, `${what}: chunk (${i}, ${j}) is not built, ${d.toFixed(0)} m away, with trees shown to ${r.toFixed(0)} m`); continue; }
+      assert.equal(t.ims.filter((m) => m.visible).length, d < r ? 2 : 0, `${what}: chunk (${i}, ${j}), ${d.toFixed(0)} m away, trees shown to ${r.toFixed(0)} m`);
+    }
+  };
+  p.x = 20300; p.z = 20450;
+  let was = TRU.r.value;
+  for (let k = 0; k < 900; k++) {
+    sim.updateTrees(p, 100, dt); check(`frame ${k}`);
+    assert.ok(TRU.r.value - was <= 800 * dt + 1e-6, 'the circle widens smoothly'); was = TRU.r.value;
+  }
+  assert.equal(TRU.r.value, TREE_V, 'standing still, the circle opens fully');
+  assert.ok(TREE_V > 1700, 'at least 1.7 km of trees');
+  assert.equal(sim.treeSize(p.x + 1000, p.z), 1); assert.equal(sim.treeSize(p.x, p.z + TREE_V), 0);
+  // a fast flight: a new chunk only touches the circle, it does not close it
+  for (let k = 0; k < 1800; k++) { p.x += 250 * dt; p.z += 90 * dt; sim.updateTrees(p, 100, dt); check(`flying, frame ${k}`); assert.ok(TRU.r.value > TREE_V - 250, `trees shown to ${TRU.r.value}`); }
+  // a jump (a new start): no tree over ground that is not built, then all that is built at once with dt = Infinity
+  p.x += 12000; sim.updateTrees(p, 100, dt); check('after a jump'); assert.equal(TRU.r.value, 1); assert.equal(sim.treeSize(p.x + 20, p.z), 0);
+  for (let k = 0; k < 900; k++) sim.updateTrees(p, 100, 0);
+  assert.equal(TRU.r.value, 1); sim.updateTrees(p, 100, Infinity); assert.equal(TRU.r.value, TREE_V);
+  // with height they shrink away before they are switched off
+  for (const [agl, k] of [[1000, 1], [1350, 0.5], [1499, 0], [1600, 0]]) { sim.updateTrees(p, agl, dt); assert.ok(Math.abs(TRU.k.value - k) < 1e-3, `${TRU.k.value} at ${agl} m`); }
+  assert.ok([...sim.treeChunks.values()].every((t) => t.ims.every((m) => !m.visible)), 'none is drawn at 1600 m');
+});
+
+// The tree shader: what it draws is what treeSize() says, and in snow weather the tops are white in both levels of detail
+test('trees shrink on the graphics card as treeSize says, and carry snow on top', async () => {
+  const THREE = await three(), TU = { uSnow: { value: 0 }, uSnowH: { value: 4000 } };
+  const sim = load(['clamp', 'sstep', 'treeGeo', 'trunkTo', 'firGeo', 'oakGeo', 'TRU', 'treeSize', 'treeMat'], { THREE, TU, camera: { position: { x: 100, z: -50 } } });
+  const { src } = index(), head = 'treeMat.onBeforeCompile = ', a = src.indexOf(head) + head.length, sh = { uniforms: {}, vertexShader: THREE.ShaderLib.lambert.vertexShader, fragmentShader: THREE.ShaderLib.lambert.fragmentShader };
+  new Function('THREE', 'TRU', 'TU', `return ${src.slice(a, src.indexOf('\n  };', a) + 4)}`)(THREE, sim.TRU, TU)(sh);
+  assert.equal(sh.uniforms.uTreeR, sim.TRU.r); assert.equal(sh.uniforms.uTreeK, sim.TRU.k); assert.equal(sh.uniforms.uSnow, TU.uSnow); assert.equal(sh.uniforms.uSnowH, TU.uSnowH);
+  for (const s of [sh.vertexShader, sh.fragmentShader]) assert.equal(s.split('varying vec2 vTS;').length, 2);
+  assert.ok(sh.fragmentShader.includes('+ 0.3 ) / 1.3'), 'the light still wraps round the crown');
+  // run the shader's own expressions
+  const V = sh.vertexShader, F = sh.fragmentShader, ss = (e0, e1, x) => { const t = Math.min(Math.max((x - e0) / (e1 - e0), 0), 1); return t * t * (3 - 2 * t); };
+  const at = V.indexOf('transformed *= '); assert.ok(at > V.indexOf('#include <begin_vertex>') && at < V.indexOf('#include <project_vertex>'));
+  const size = new Function('smoothstep', 'distance', 'uTreeR', 'uTreeK', `return ${/transformed \*= (.*);/.exec(V)[1].replace('distance(cameraPosition.xz, instanceMatrix[3].xz)', 'distance')};`);
+  for (const r of [1, 400, sim.TREE_V ?? 1790]) for (const k of [0, 0.4, 1]) for (const d of [0, 0.5 * r, 0.8 * r, 0.9 * r, r, 2 * r]) {
+    sim.TRU.r.value = r; sim.TRU.k.value = k;
+    assert.ok(Math.abs(size(ss, d, r, k) - sim.treeSize(100 + d * 0.6, -50 + d * 0.8)) < 1e-9, `at ${d} m of ${r}`);
+  }
+  const m = /vTS = vec2\(color\.r \+ ([\d.]+) \* position\.y, (.*)\);/.exec(V), up = Number(m[1]), [, e0, e1] = /vTS\.y \* smoothstep\(([\d.]+), ([\d.]+), vTS\.x\)/.exec(F).map(Number);
+  const lie = new Function('smoothstep', 'uSnow', 'uSnowH', 'y', `return ${m[2].replace('instanceMatrix[3].y', 'y')};`);
+  assert.equal(lie(ss, 0, 4000, 500), 0, 'no snow in summer'); assert.equal(lie(ss, 1, -400, 0), 0.85); assert.equal(lie(ss, 1, 900, 700), 0); assert.equal(lie(ss, 1, 900, 1100), 0.85);
+  // the share of a model that is white, seen from above: drawn from the top down on a grid
+  const white = (g) => {
+    const P = g.attributes.position, C = g.attributes.color, I = g.index; let sum = 0, n = 0;
+    for (let z = -0.95; z < 1; z += 0.1) for (let x = -0.95; x < 1; x += 0.1) {
+      let y = -1, w = 0;
+      for (let t = 0; t < I.count; t += 3) {
+        const [a, b, c] = [0, 1, 2].map((k) => I.getX(t + k)), ax = P.getX(a), az = P.getZ(a), bx = P.getX(b), bz = P.getZ(b), cx = P.getX(c), cz = P.getZ(c), det = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);
+        if (Math.abs(det) < 1e-9) continue;
+        const l1 = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / det, l2 = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / det, l3 = 1 - l1 - l2;
+        if (l1 < 0 || l2 < 0 || l3 < 0) continue;
+        const py = l1 * P.getY(a) + l2 * P.getY(b) + l3 * P.getY(c);
+        if (py > y) { y = py; w = ss(e0, e1, l1 * C.getX(a) + l2 * C.getX(b) + l3 * C.getX(c) + up * py); }
+      }
+      if (y > -1) { sum += w; n++; }
+    }
+    return sum / n;
+  };
+  const fir = white(sim.firGeo(true)), firL = white(sim.firGeo(false)), oak = white(sim.oakGeo(true)), oakL = white(sim.oakGeo(false));
+  const all = `fir ${fir.toFixed(2)} and ${firL.toFixed(2)}, broadleaf ${oak.toFixed(2)} and ${oakL.toFixed(2)}`;
+  assert.ok(Math.abs(fir - firL) < 0.12 && Math.abs(oak - oakL) < 0.12, `near and far models are about as white: ${all}`);
+  assert.ok(fir > 0.25 && firL > 0.25 && oak > 0.6 && fir < 0.7, all);
+  // trunks and undersides stay bare
+  for (const g of [sim.firGeo(true), sim.oakGeo(true)]) for (let i = 0; i < 10; i++) assert.equal(ss(e0, e1, g.attributes.color.getX(i) + up * g.attributes.position.getY(i)), 0);
 });
 
 // The real map: teren.json and the rasters of teren.bin, unpacked as main() does it (heights in whole metres by planar
@@ -253,4 +336,66 @@ test('two terrain nodes of one level meet without a seam: the same heights, colo
       }
     }
   }
+});
+
+// ------------------------------------------------------------------ the relief texture
+// The decoded texel (I, J) of relData(), as the shader reads it: the ground's unit normal
+const relNormal = (r, I, J) => { const k = (J * r.w + I) * 2, x = (r.D[k] - 128) / 127, z = (r.D[k + 1] - 128) / 127; return [x, Math.sqrt(Math.max(1 - x * x - z * z, 0)), z]; };
+test('a relief texel holds the unit normal of the four cells under it, level ground exactly, and no slope across the rim', () => {
+  const rel = (f) => { const map = synthMap(40, 30, f); return load(['relData'], map).relData(); };
+  const flat = rel(() => 300);
+  assert.equal(flat.w, 20); assert.equal(flat.h, 15); assert.equal(flat.D.length, 600);
+  assert.ok(flat.D.every((v) => v === 128), 'level ground is not 128, 128');
+  // 50 m up per cell eastwards and 30 m down per cell southwards; a cliff of 700 m per cell stays within the bytes
+  for (const [gx, gz] of [[50, -30], [-120, 80], [700, 700], [-700, 0]]) {
+    const r = rel((i, j) => gx * i + gz * j), sx = gx / 100, sz = gz / 100, l = Math.hypot(sx, 1, sz), n = relNormal(r, 9, 7);
+    assert.ok(Math.abs(n[0] + sx / l) < 0.005 && Math.abs(n[2] + sz / l) < 0.005 && Math.abs(n[1] - 1 / l) < 0.05, `slope ${sx}, ${sz}: ${n.map((v) => v.toFixed(3))}`);
+    // beyond the map its outermost texels are repeated, where the mesh runs on level across the rim
+    for (const I of [0, r.w - 1]) assert.equal(r.D[(7 * r.w + I) * 2], 128);
+    for (const J of [0, r.h - 1]) assert.equal(r.D[(J * r.w + 9) * 2 + 1], 128);
+  }
+});
+
+// The normals of the vertices, 400 m to 1.6 km apart at L3 to L5, had 81 / 58 / 30 % of the light and shade of the true
+// ground in the Julian Alps
+test('on the real map far mountains keep their light and shade, and the relief agrees with the near mesh it takes over from', async () => {
+  const map = realMap(), sim = await terrainSim(map), r = load(['relData'], map).relData(), V1 = sim.V1;
+  const el = 32 * Math.PI / 180, az = 245 * Math.PI / 180, sun = [Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el)];
+  const lit = (n) => Math.max(0, (n[0] * sun[0] + n[1] * sun[1] + n[2] * sun[2]) / Math.hypot(...n));
+  // the texture between its texels, as the card filters it
+  const relAt = (x, z) => {
+    const fx = (x - map.X0) / 200 - 0.5, fz = (z - map.Z0) / 200 - 0.5, i = Math.floor(fx), j = Math.floor(fz), tx = fx - i, tz = fz - j;
+    const g = (c) => { const v = (a, b) => r.D[((j + b) * r.w + i + a) * 2 + c]; return ((v(0, 0) * (1 - tx) + v(1, 0) * tx) * (1 - tz) + (v(0, 1) * (1 - tx) + v(1, 1) * tx) * tz - 128) / 127; };
+    const x1 = g(0), z1 = g(1); return [x1, Math.sqrt(Math.max(1 - x1 * x1 - z1 * z1, 0)), z1];
+  };
+  // the vertex normals of the L1 nodes of the 12.8 km square round Triglav, against the texture in the same places
+  const ix0 = Math.floor((-88000 - map.X0) / 12800) * 4, iz0 = Math.floor((-19000 - map.Z0) / 12800) * 4, A = [], B = [];
+  const sd = (a) => { const m = a.reduce((p, q) => p + q, 0) / a.length; return Math.sqrt(a.reduce((p, q) => p + (q - m) ** 2, 0) / a.length); };
+  for (let b = 0; b < 4; b++) for (let a = 0; a < 4; a++) {
+    const { n } = sim.node(1, ix0 + a, iz0 + b), nor = n.mesh.geometry.attributes.normal.array;
+    for (let j = 0; j < V1 - 1; j++) for (let i = 0; i < V1 - 1; i++) { const k = (j * V1 + i) * 3; A.push(lit([nor[k], nor[k + 1], nor[k + 2]])); B.push(lit(relAt(n.x + i * 100, n.z + j * 100))); }
+  }
+  const mean = A.reduce((p, v, k) => p + B[k] - v, 0) / A.length, rms = Math.sqrt(A.reduce((p, v, k) => p + (B[k] - v) ** 2, 0) / A.length);
+  assert.ok(Math.abs(mean) < 0.012 && rms < 0.07, `the light changes by ${mean.toFixed(3)} on average, ${rms.toFixed(3)} rms`);
+  assert.ok(sd(B) > 0.94 * sd(A), `contrast ${sd(A).toFixed(3)} near, ${sd(B).toFixed(3)} from the relief`);
+  // what the mesh of L4 has left of it over the same ground
+  const { n: far } = sim.node(4, ix0 >> 3, iz0 >> 3), fn = far.mesh.geometry.attributes.normal.array, C = [];
+  for (let j = 0; j < V1; j++) for (let i = 0; i < V1; i++) { const x = far.x + i * 800, z = far.z + j * 800, k = (j * V1 + i) * 3; if (x >= map.X0 + ix0 * 3200 && x < map.X0 + (ix0 + 4) * 3200 && z >= map.Z0 + iz0 * 3200 && z < map.Z0 + (iz0 + 4) * 3200) C.push(lit([fn[k], fn[k + 1], fn[k + 2]])); }
+  assert.ok(C.length === 256 && sd(C) < 0.8 * sd(B), `the mesh of L4 has ${sd(C).toFixed(3)}: is the relief still needed?`);
+});
+
+// the data the drop limit of heliGround() rests on: the platforms of the two airfield heliports are kerbs (under 0.9 m all
+// round, though over 0.5 m on their low side), Kredarica's is a real drop
+test('the airfield heliports\' platforms stand less than 0.9 m over the ground at their rim, Kredarica\'s several metres', () => {
+  const sim = load(['ci', 'hA', 'pA', 'cub', 'bicubic', 'bil', 'flatAt', 'cropAt', 'chAt', 'hash2', 'vn', 'clamp', 'leafH', 'LS', 'groundH', 'padTop', 'PADS'], realMap());
+  const step = {};
+  for (const p of sim.PADS) {
+    let hi = -1e9, lo = 1e9;
+    for (let k = 0; k < 72; k++) for (const out of [0.05, 0.6, 2]) { const a = (k * Math.PI) / 36, s = p.h - sim.groundH(p.x + Math.cos(a) * (p.r + out), p.z + Math.sin(a) * (p.r + out)); hi = Math.max(hi, s); lo = Math.min(lo, s); }
+    step[p.icao] = { hi, lo };
+  }
+  const say = Object.entries(step).map(([k, s]) => `${k} ${s.lo.toFixed(2)} to ${s.hi.toFixed(2)} m`).join(', ');
+  assert.ok(step['H:LUCKO'].hi > 0.5 && step['H:LUCKO'].hi < 0.9 && step['H:BRNIK'].hi > 0.5 && step['H:BRNIK'].hi < 0.9, say);
+  assert.ok(step['H:KRED'].hi > 3, say);
+  console.log('   rim steps: ' + say);
 });

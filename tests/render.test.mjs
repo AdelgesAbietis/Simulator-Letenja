@@ -100,7 +100,7 @@ function loop({ vel = V(3, -1.5, -70), w = V(0, 0, 0), ground = false } = {}) {
     step(dt) { log.steps++; for (const o of [S, phys]) { o.pos.addScaledVector(S.vel, dt); turn(o.q, dt); } },
     updateBoom() {}, boom: null, updatePlane: note('updatePlane'), updateShadow: note('updateShadow'), updateCamera: note('updateCamera'), drawHud: note('drawHud'),
     updateTerrain() {}, camera: { position: V(0, 0, 0) }, updateAis() {}, updateWorld: note('updateWorld'), tshUpdate() {}, updateSea() {}, updateTraffic: note('updateTraffic'),
-    updateLights: note('updateLights'), updateHUD: note('updateHUD'), sfx: { update() {} }, scene: {}, pr: 1,
+    updateLights: note('updateLights'), view: 1, cabinLight: note('cabinLight'), updateHUD: note('updateHUD'), sfx: { update() {} }, scene: {}, pr: 1,
     renderer: { render() { note('render')(); log.frames.push(cur); cur = []; }, getContext: () => ({ finish() {} }), setPixelRatio() {} },
   });
   // the pose the picture of frame i was rendered with
@@ -181,7 +181,7 @@ test('everything that draws is given the same pose: the aircraft, its shadow, th
   for (const t of times(60, 1000 / 90)) sim.frame(t);
   for (const calls of log.frames) {
     const names = calls.map((c) => c.name), k = (n) => names.indexOf(n);
-    for (const n of ['updatePlane', 'updateShadow', 'updateCamera', 'drawHud', 'updateWorld', 'updateTraffic', 'updateLights', 'updateHUD', 'render']) assert.ok(k(n) >= 0, `${n} was not called`);
+    for (const n of ['updatePlane', 'updateShadow', 'updateCamera', 'drawHud', 'updateWorld', 'updateTraffic', 'updateLights', 'cabinLight', 'updateHUD', 'render']) assert.ok(k(n) >= 0, `${n} was not called`);
     // the shadow's light is placed after the aircraft and before the picture is rendered
     assert.ok(k('updatePlane') < k('updateShadow') && k('updateShadow') < k('render'), names.join(' '));
     for (const c of calls) { assert.deepEqual(c.pos.toArray(), calls[0].pos.toArray(), c.name); assert.deepEqual(c.q.toArray(), calls[0].q.toArray(), c.name); }
@@ -650,8 +650,8 @@ test('water is shaded from two reads of the wave texture, and clouds and mountai
   assert.ok(sh.uniforms.uSea.value.isVector4 && sh.uniforms.uWv.value.isVector3);
   const wt = sh.uniforms.uDetW.value;
   assert.equal(wt, TU.uDet.value.userData.wave); assert.equal(wt.wrapS, THREE.RepeatWrapping); assert.equal(wt.generateMipmaps, true); assert.equal(wt.image.data.length, 256 * 256 * 4);
-  // samplers of the terrain's own: 6 here, with three's map and shadow map and the two shadow textures of the fog chunk 10 of 16
-  assert.equal(fs.match(/uniform sampler2D \w+;/g).length, 6);
+  // samplers of the terrain's own: 7 here, with three's map and shadow map and the two shadow textures of the fog chunk 11 of 16
+  assert.equal(fs.match(/uniform sampler2D \w+;/g).length, 7);
   // the sun's light on the water and its glitter are scaled by csSh (cloud shadows times terrain shadows), the glitter also
   // by the weather (uWv.z) and only for a light above the horizon
   assert.ok(water.includes('float lt = (0.55 + 0.6 * max(uSun.y, 0.0) * uKy) * uLt * (0.65 + 0.35 * csSh);'));
@@ -661,6 +661,27 @@ test('water is shaded from two reads of the wave texture, and clouds and mountai
   assert.ok(water.includes('sk = 1.0 - smoothstep(3.0, 12.0, vWP.y)') && water.includes('max(cap, surf) * sk'));
   // brackets pair up (the slice starts inside the block's opening brace and ends after its closing one)
   assert.equal(water.split('(').length, water.split(')').length); assert.equal(water.split('{').length + 1, water.split('}').length);
+});
+
+// Beyond 3 to 6 km the ground's normal comes from the relief texture. Its decoding in the shader is evaluated as JavaScript
+// (one component), and the order matters: the relief replaces the mesh's normal, then the bumps of crowns and rock go on top
+test('the terrain shader takes the far normal from the relief texture, before the bumps, and uses it for the snow too', async () => {
+  const { fs } = await terrain(), { src } = index();
+  assert.equal(fs.split('texture2D(uRel,').length, 2, 'the relief is read once');
+  assert.ok(fs.includes('uniform sampler2D uRel; uniform vec4 uRelP; uniform vec2 uRelD;'));
+  assert.ok(fs.includes('float rlW = smoothstep(uRelD.x, uRelD.y, distance(cameraPosition, vWP));'));
+  const m = /if \(rlW > 0\.0\) \{ vec2 rl = \(texture2D\(uRel, \(vWP\.xz - uRelP\.xy\) \* uRelP\.zw\)\.rg (\* [\d.]+ - [\d.]+)\) \/ ([\d.]+); rlN = vec3\(rl\.x, sqrt\(max\(1\.0 - dot\(rl, rl\), 0\.0\)\), rl\.y\); \}/.exec(fs);
+  assert.ok(m, 'the relief is decoded in another way than this test reads');
+  const dec = new Function('t', `return (t ${m[1]}) / ${m[2]};`);
+  assert.ok(Math.abs(dec(128 / 255)) < 1e-9 && Math.abs(dec(1 / 255) + 1) < 1e-9 && Math.abs(dec(1) - 1) < 1e-9);
+  const use = 'if (rlW > 0.0) normal = normalize(mix(normal, (viewMatrix * vec4(rlN, 0.0)).xyz, rlW));';
+  const at = ['float rlW =', 'smoothstep(0.5, 0.78, mix(normalize(vWN).y, rlN.y, rlW))', '#include <normal_fragment_maps>', use, 'normal = normalize(normal + (viewMatrix * vec4(bumpW.x', '#include <lights_fragment_begin>'].map((t) => fs.indexOf(t));
+  assert.ok(at.every((p, k) => p > (k ? at[k - 1] : 0)), `order in the shader: ${at}`);
+  // set up before the terrain's material is made, with the texture's bytes let go once they are on the graphics card
+  assert.ok(/renderer\.initTexture\(tex\); tex\.image\.data = null;\s+Object\.assign\(TU, \{ uRel: /.test(src));
+  // done before the first level that is coarser than the grid: L2 begins at SPLIT times the size of an L2 node, 6.4 km
+  const d = /uRelD: \{ value: new THREE\.Vector2\((\d+), (\d+)\) \}/.exec(src), { LEAF } = load(['LEAF']);
+  assert.ok(+d[1] >= 1.5 * LEAF && +d[2] > +d[1] && +d[2] <= 4 * LEAF);
 });
 
 // The waves moved along two fixed vectors with the clock, whatever the wind. As in the test of the cloud deck: each layer's
@@ -777,7 +798,7 @@ function deckSim(preset, far = 84000) {
     sun: { intensity: 1, color: C() }, hemi: { intensity: 1, color: C() }, csMat: { uniforms: { cAlb: { value: C() }, cSunC: { value: C() }, cSky: { value: C() } } },
     TU: { uSnow: {}, uSnowH: {}, uT: {} }, roofMat: { emissive: C() }, rain: {}, snow: {}, prG: { setDrawRange() {} }, snG: { setDrawRange() {} }, PN: 0,
     PU: { uO: { value: V(0, 0, 0) }, uF: { value: V(0, 0, 0) }, uR: { value: V(0, 0, 0) }, uT: { value: 0 }, uA: { value: 0 }, uPx: { value: 0 } }, S: { pos: V(0, 0, 0), vel: V(0, 0, 0) }, surface: () => ({ h: 300 }), renderer: { getPixelRatio: () => 1 },
-    labels: [], settings: { labels: false }, papiList: [], papi: { instanceColor: {} }, HZK: { h: 1700, vis: 0.75, near: 1500 }, HZ: { p: {}, q: {} },
+    labels: [], settings: { labels: false }, papiList: [], papi: { instanceColor: {} }, HZK: { h: 1700, vis: 0.75, near: 1500, clean: 1 }, HZ: { p: {}, q: {} },
     updateClouds() {}, updateRoads() {}, updateTall() {}, updateBridges() {}, updateThermals() {}, updateLife() {}, updateTrees() {}, updateHouses() {},
   });
   const t = sim.wxTarget(sim.WXP[preset], 300); sim.WX.t = t; Object.assign(sim.WX.c, t); sim.WX.ref = 300;
@@ -835,6 +856,49 @@ test('the fog thickens without a step through the base and the top of a deck', (
       assert.ok(worst < 1.02, `${preset}: the fog distance changes by ${((worst - 1) * 100).toFixed(1)} % within 5 mm of height near the ${what}`);
     }
   }
+});
+
+// The haze had one share for all three colours. hzFog() of the shared shader text, evaluated as JavaScript: a share for red,
+// green and blue at the optical depth tau and the distance d; q as HZ.q
+function hazeShare(tau, d, q) {
+  const { HZ_GLSL } = load(['HZ_GLSL']), m = /vec3 hzFog\(float tau, float d\) \{ return max\(1\.0 - exp\(-tau \* \(1\.0 \+ vec3\(([^)]*)\) \* hzQ\.z\)\), vec3\(smoothstep\(hzQ\.x, hzQ\.y, d\)\)\); \}/.exec(HZ_GLSL);
+  assert.ok(m, 'hzFog is not worded as this test reads it');
+  return m[1].split(',').map((k) => Math.max(1 - Math.exp(-tau * (1 + Number(k) * q.z)), smoothstep(q.x, q.y, d)));
+}
+test('clean air hides blue sooner than red, fog and rain all colours alike, and everything takes its haze from one place', () => {
+  const q = (z) => ({ x: 64000, y: 80000, z });
+  for (const tau of [0, 0.1, 0.5, 1, 2, 4]) {
+    const old = 1 - Math.exp(-tau), [r, g, b] = hazeShare(tau, 20000, q(1));
+    assert.ok(Math.abs(g - old) < 1e-12, 'green, and with it the night lights, is as it was');
+    if (tau) assert.ok(r < g && g < b, `tau ${tau}: ${[r, g, b]}`);
+    for (const f of hazeShare(tau, 20000, q(0))) assert.ok(Math.abs(f - old) < 1e-12, 'drops: no colour');
+    for (const z of [0, 0.5, 1]) assert.deepEqual(hazeShare(tau, 80000, q(z)), [1, 1, 1], 'closed in front of the far plane in all colours');
+  }
+  // a dark forest and snow 15 km off under a noon sky, as shown on the screen (0 to 255): the forest turns blue, the snow
+  // is warmer than it was, and neither leaves the range between its own colour and the sky's
+  const sky = [177, 206, 234], tau = 0.78, one = hazeShare(tau, 15000, q(0)), three3 = hazeShare(tau, 15000, q(1));
+  const mix = (c, F) => c.map((v, i) => v + (sky[i] - v) * F[i]);
+  const forest = [mix([48, 60, 30], one), mix([48, 60, 30], three3)], snow = [mix([212, 215, 220], one), mix([212, 215, 220], three3)];
+  assert.ok(forest[0][2] - forest[0][0] < 40 && forest[1][2] - forest[1][0] > 60, `forest ${forest}`);
+  assert.ok(snow[1][0] > snow[0][0] + 2, `snow ${snow}`);
+  // by night the haze is no brighter than the sky behind it: no blue glow in the dark
+  [0, 6, 6].forEach((v, i) => { const n = [1, 16, 41][i]; assert.ok(v + (n - v) * three3[i] <= n); });
+  // the fog chunk (terrain, water, trees, houses, aircraft, deck) and the cumulus shader both use it, and neither has a share of its own
+  const chunk = shaderSetup().T.ShaderChunk.fog_fragment, { src } = index(), cs = src.slice(src.indexOf('const csMat = '), src.indexOf('const csMesh = '));
+  for (const s of ['vec3 fogF = hzFog(fogTau, fogD);', 'float fogFactor = fogF.g;', 'mix(gl_FragColor.rgb, fogC, fogF);']) assert.ok(chunk.includes(s), s);
+  assert.ok(cs.includes('vG = hzFog(fogTau, fogD);') && cs.includes('.rgb, vG);') && !cs.includes('vF.a'));
+  for (const v of ['varying vec3 vF;', 'varying vec3 vG;']) assert.equal(cs.split(v).length, 3, `${v} in both stages`);
+  assert.equal(src.split('smoothstep(hzQ.x, hzQ.y').length, 2, 'one place works out the share');
+});
+
+test('the air is clean on a clear day and above an overcast, not in cloud, fog, rain or snow, and changes without a step', () => {
+  const z = (preset, y) => { const s = deckSim(preset); s.at(y); return s.HZ.q.z; };
+  assert.equal(z('clear', 400), 1); assert.equal(z('clear', 11000), 1);
+  for (const p of ['rain', 'storm', 'snow', 'fog']) assert.equal(z(p, 400), 0, p);
+  const sim = deckSim('cloudy'), c = sim.WX.c, at = (y) => { sim.at(y); return sim.HZ.q.z; };
+  assert.ok(at(c.lyBot - 300) > 0.5 && at(c.lyBot - 300) < 1);
+  assert.ok(at((c.lyBot + c.lyTop) / 2) < 1e-9); assert.equal(at(c.lyTop + 500), 1);
+  for (let y = c.lyBot - 100, prev = at(y); y < c.lyTop + 100; y += 0.02) { const v = at(y); assert.ok(Math.abs(v - prev) < 0.006, `${prev} to ${v} at ${y} m`); prev = v; }
 });
 
 // The deck planes were 180 km wide whatever the height. From 10 km up the camera sees 190 km and there is no fog above the

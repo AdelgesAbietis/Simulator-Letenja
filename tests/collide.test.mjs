@@ -28,7 +28,7 @@ function obstacleSim(ac) {
   const sim = load(['clamp', 'G', 'S', 'inp', '_f', 'basis', 'groundStep', 'inPoly', 'zgIn', 'zgBase', 'obNear', 'OBW', 'obHit', '_op', 'obstacleCheck', ...declared(['_ob', 'CTP'])], {
     THREE, V3, AC: ac, state: 'fly', settings: { assist: false }, ap: { on: false }, turb: { wind: V3(), gust: V3() }, WX: { c: { snowG: 0, rain: 0 } },
     LND: null, ldLift: () => {}, runwayAt: () => null, surface: () => ({ h: 0, water: false }), slopeAt: () => 0,
-    brHit: () => null, lmHit: () => null, lifeHit: () => null, obBr: [], obCollect: () => {}, lifeN: () => 0, treeChunks: new Map(), groundH: () => 0, treeHit: () => false,
+    brHit: () => null, lmHit: () => null, lifeHit: () => null, obBr: [], obCollect: () => {}, lifeN: () => 0, treeSize: () => 0, groundH: () => 0, treeHit: () => false,
     setThrUI: () => {}, toast: (m) => toasts.push(m), crash: (w) => { sim.S.crashed = true; crashes.push(w); },
   });
   sim.obStatic = []; sim.obStop = -Infinity;
@@ -265,4 +265,17 @@ test('generated houses and trees keep off the part of a building that reaches in
     }
   }
   assert.equal(free.size, 0, `${[...free.values()].reduce((s, c) => s + c, 0)} free cells in ${free.size} tiles beyond the home tile, e.g. ${[...free].slice(0, 3).map(([k, c]) => `${c} of a record of ${k}`).join(', ')}`);
+});
+
+// Trees grow in on a circle round the camera: one that is not drawn yet, or hardly, is no obstacle; one that is, is
+test('only a tree that is drawn can be hit', () => {
+  const sim = obstacleSim(aircraft('c172')), { S } = sim;
+  sim.treeHit = (x, y, z) => y < 20 && Math.hypot(x, z) < 4;
+  const pass = (size) => {
+    let at = null; sim.treeSize = (x, z) => { at = [x, z]; return size; };
+    S.crashed = false; sim.crashes.length = 0; S.ground = false; S.agl = 10; S.q.identity(); S.vel.set(0, 0, -40); S.pos.set(0, 10, 0);
+    sim.obstacleCheck(1 / 120); assert.deepEqual(at, [0, 0], 'asked where the aircraft is');
+    return sim.crashes[0];
+  };
+  assert.equal(pass(1), 'Zadel si drevo.'); assert.equal(pass(0.6), 'Zadel si drevo.'); assert.equal(pass(0.4), undefined); assert.equal(pass(0), undefined);
 });

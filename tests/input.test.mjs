@@ -45,17 +45,18 @@ const worldStubs = () => ({
   camera: { position: { x: 0, y: 500, z: 0 }, far: 20000, updateProjectionMatrix() {} }, sky: { position: { copy() {} } }, labels: [], scene: { fog: { near: 0, far: 20000 } },
   WX: { c: { lyC: 0, lyTop: 0, lyBot: 0 }, ref: 0 }, papiList: [], papi: { instanceColor: {} }, surface: () => ({ h: 0 }), TU: { uT: {} }, performance: { now: () => 0 },
   updateClouds() {}, updateRoads() {}, updateTall() {}, updateBridges() {}, updateThermals() {}, updateLife() {}, updateTrees() {}, updateHouses() {}, updateWeather() {},
-  wxVisAt: () => 20000, lyIn: () => 0, CSI: 0, HZK: { h: 2000, vis: 1, near: 100 }, HZ: { p: {}, q: {} }, toLL: () => [46.3, 14.2], conv: 0, convLL: () => 0, wxLive() {}, wxOver: null,
+  wxVisAt: () => 20000, lyIn: () => 0, CSI: 0, HZK: { h: 2000, vis: 1, near: 100, clean: 1 }, HZ: { p: {}, q: {} }, toLL: () => [46.3, 14.2], conv: 0, convLL: () => 0, wxLive() {}, wxOver: null,
 });
 
 // F4
 test('a new flight or a restart starts without a stray "Letiš nad" toast from the last flight', () => {
   const toasts = [], pos = { x: -1000, y: 500, z: 0 }; // x < 0 is Slovenia (Lesce), x > 0 Austria
+  let placed = 0;
   const sim = load(['updateWorld', 'worldT', 'CACC', 'begin', 'restart', 'clamp', 'sstep'], {
     ...worldStubs(), S: { pos }, ctryAt: (x) => (x > 0 ? 2 : 1), toast: (t) => toasts.push(t), state: 'menu', last: 0,
     settings: { labels: false, wx: 'clear', coached: true, invert: false }, $: fakeDom(), document: { body: { classList: { add() {}, remove() {} } } },
     tiltEnable: async () => {}, tiltCal() {}, tilt: { on: false }, isTouch: false, saveSettings() {}, sfx: { init() {} }, setView() {}, view: 0, setThrUI() {}, setGearUI() {},
-    planBegin() {}, AC: { vr: 100 }, curStart: { kind: 'rwy' }, thTip: () => '', MIS: { on: null }, misBegin() {}, apSet() {}, placeStart() { pos.x = -1000; },
+    planBegin() {}, AC: { vr: 100 }, curStart: { kind: 'rwy' }, thTip: () => '', MIS: { on: null }, misBegin() {}, apSet() {}, placeStart() { placed++; pos.x = -1000; },
   });
   const fly = (s) => { for (let i = 0; i < s * 20; i++) sim.updateWorld(0.05); };
   const border = () => toasts.filter((t) => t.startsWith('Letiš nad'));
@@ -64,8 +65,9 @@ test('a new flight or a restart starts without a stray "Letiš nad" toast from t
   pos.x = 5000; fly(2);
   assert.deepEqual(border(), ['Letiš nad Avstrijo'], 'crossing the border is announced');
   // back to the main menu over Austria, and a new flight from Lesce
-  sim.state = 'menu'; pos.x = -1000; toasts.length = 0;
+  sim.state = 'menu'; toasts.length = 0;
   sim.begin(); fly(2);
+  assert.equal(placed, 2, 'begin() places the start again, for the weather in force');
   assert.match(toasts[0], /^Dodaj plin/);
   assert.deepEqual(border(), [], 'the start hint is not replaced by a border toast');
   // a restart (Začni znova, Poskusi znova) after flying into Austria
