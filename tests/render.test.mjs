@@ -98,6 +98,7 @@ function loop({ vel = V(3, -1.5, -70), w = V(0, 0, 0), ground = false, isTouch =
     THREE, S, performance: { now: () => 0 }, settings: { start: null }, window: {}, requestAnimationFrame() {},
     padFrame() { log.pads++; }, ...quality(isTouch), buildOn() { log.built++; }, readKeys() {}, bounds() {}, MIS: { on: null }, misTick() {}, engineRpm() {},
     step(dt) { log.steps++; for (const o of [S, phys]) { o.pos.addScaledVector(S.vel, dt); turn(o.q, dt); } },
+    updateAirports() {},
     updateBoom() {}, boom: null, updatePlane: note('updatePlane'), updateShadow: note('updateShadow'), updateCamera: note('updateCamera'), drawHud: note('drawHud'),
     updateTerrain() {}, camera: { position: V(0, 0, 0) }, updateWorld: note('updateWorld'), tshUpdate() {}, updateSea() {}, updateTraffic: note('updateTraffic'),
     updateLights: note('updateLights'), updateFx: note('updateFx'), view: 1, cabinLight: note('cabinLight'), updateHUD: note('updateHUD'), sfx: { update() {} }, scene: {}, pr: 1,
@@ -346,7 +347,9 @@ test('the shadow term of every lit material: the cloud shadows as they were, the
   // up to 62 % on the ground in a mountain's shadow at sunrise and sunset
   const at = 'getDirectionalLightInfo( directionalLight, directLight );', orig = THREE.ShaderChunk.lights_fragment_begin;
   assert.equal(orig.split(at).length, 2, 'three.js: the line the patch hangs on is no longer there exactly once');
-  assert.equal(lights, orig.replace(at, at + '\n\t\tdirectLight.color *= csSh;'));
+  // (the spot light's work stands in a guard of its own: tests/r5-frame.test.mjs)
+  const plain = lights.replace(/if \( max\( spotLight\.color[^\n]*\{\n\t\t([^]*?RE_Direct\([^;]*;)\n\t\t\}/, '$1');
+  assert.equal(plain, orig.replace(at, at + '\n\t\tdirectLight.color *= csSh;'));
   assert.ok(lights.indexOf('directLight.color *= csSh;') < lights.indexOf('getShadow( directionalShadowMap'));
   assert.ok(lights.indexOf('directLight.color *= csSh;') > lights.indexOf('getSpotLightInfo') && lights.indexOf('getSpotLightInfo') > 0, 'the spot lights are summed before it and are not scaled');
   assert.equal((T.ShaderChunk.lights_fragment_begin.match(/\*= csSh;/g) || []).length, 1);
@@ -939,8 +942,8 @@ test('moonlight comes in as the sun goes down, and the dusk preset has it howeve
   // steady states are as they were: sunlight above the horizon, the full moon's light from -3 degrees down, none between
   // the two when there is no moon
   assert.ok(at(5) > 1 && sim.keyDir.y > 0 && Math.abs(at(-0.5)) < 1e-9);
-  assert.ok(Math.abs(at(-3) - 0.2) < 0.01 && sim.keyDir.y > 0.4, `full moon at -3 degrees: ${at(-3)}`); assert.ok(Math.abs(at(-20) - 0.2) < 0.01);
-  assert.ok(at(-1.75) > 0.05 && at(-1.75) < 0.15, 'half way the moon is half in');
+  assert.ok(Math.abs(at(-3) - 0.3) < 0.01 && sim.keyDir.y > 0.4, `full moon at -3 degrees: ${at(-3)}`); assert.ok(Math.abs(at(-20) - 0.3) < 0.01);
+  assert.ok(at(-1.75) > 0.1 && at(-1.75) < 0.2, 'half way the moon is half in');
   sim.TOD.tgt = { az: 250, el: -6, maz: 100, mel: -20, mil: 1 }; sim.TOD.clk = 10; sim.TOD.snap = true; sim.todStep(0.016);
   assert.equal(sim.TOD.keyI, 0);
   // the dusk preset from the menu (snapped) and from the pause menu (eased down from day)
@@ -1485,7 +1488,7 @@ test('the terrain shader takes the rivers from the road textures without another
   const reads = fs.match(/texture2D\(\s*u?\w+/g).map((r) => r.slice(10));
   assert.equal(reads.filter((r) => r === 'uRN').length, 1); assert.equal(reads.filter((r) => r === 'uRF').length, 1);
   assert.equal(reads.filter((r) => /^u(RN|RF|Det[CRW]?|Rel)$|^map$/.test(r)).length, 16, `reads: ${reads}`);
-  const at = ['float rvM = 0.0;', 'vec4 rn = texture2D(uRN, P / 4096.0), rf = texture2D(uRF, P / 32768.0);', 'rvM = mix(', 'rdM = clamp(core + rail', '* (1.0 - rvM);', 'wm = max(wm, rvM) * (1.0 - rdM);'].map((t) => fs.indexOf(t));
+  const at = ['float rvM = 0.0;', 'if (wN > 0.0) rn = texture2D(uRN, P / 4096.0);', 'rvM = mix(', 'rdM = clamp(core + rail', '* (1.0 - rvM);', 'wm = max(wm, rvM) * (1.0 - rdM);'].map((t) => fs.indexOf(t));
   assert.ok(at.every((p, k) => p > (k ? at[k - 1] : 0)), `order in the shader: ${at}`);
   assert.ok(water.includes('wm = max(wm, rvM) * (1.0 - rdM);'));
   // the far formula, as arithmetic: dry ground is dry, a stream of half a texel shows, a covered texel is all water
@@ -1916,8 +1919,9 @@ test('where the trees stand the ground under them is the forest floor, and the p
   assert.ok(a > 0 && blk.length > 100 && blk.length < 1500, 'the forest block was not found');
   assert.equal(fs.split('uniform float uTreeR; uniform float uTreeK;').length, 2);
   assert.deepEqual([sim.TU.uTreeR.value, sim.TU.uTreeK.value], [1, 0], 'no trees until updateTrees says so: the picture everywhere');
-  const m = /float tz = (uTreeK \* \(1\.0 - smoothstep\(0\.78 \* uTreeR, uTreeR, distance\(cameraPosition\.xz, P\)\)\));\s+float cw = fine \* \(1\.0 - tz\), g2 = uDetM\.r;/.exec(fs);
-  assert.ok(m, 'the crowns are not held back where the trees stand');
+  // (tz is worked out once, at the head of the block: the border of a wood needs it too)
+  const m = /float tz = (uTreeK \* \(1\.0 - smoothstep\(0\.78 \* uTreeR, uTreeR, distance\(cameraPosition\.xz, P\)\)\));/.exec(fs);
+  assert.ok(m && fs.split('float tz = ').length === 2 && fs.indexOf('float cw = fine * (1.0 - tz), g2 = uDetM.r;') > m.index, 'the crowns are not held back where the trees stand');
   // tz is the size of the trees there, as treeSize() and the trees' own shader have it
   const smoothstep = (p, q, x) => { const k = Math.min(1, Math.max(0, (x - p) / (q - p))); return k * k * (3 - 2 * k); };
   const tz = new Function('smoothstep', 'uTreeR', 'uTreeK', 'd', `return ${m[1].replace('distance(cameraPosition.xz, P)', 'd')};`);
@@ -1945,4 +1949,113 @@ test('where the trees stand the ground under them is the forest floor, and the p
   assert.match(blk, /c0 \+= \(g2 - uDetM\.r\) \* [\d.]+ \* \(fine - cw\);/);
   assert.ok(fs.includes('if (fine > 0.0 && (gw > 0.02 || (fo > 0.02 && cw < fine))) g2 = texture2D(uDet, P / 9.0 + 0.57).r;') && m.index < a);
   assert.equal(fs.split('texture2D(uDet, P / 9.0').length, 2);
+});
+// Round 5. From low down open land was one green sheet, and beyond the circle of trees a wood was a dark smudge without a
+// border. The shader now cuts the share of forest at its half (a firm, ragged border), draws meadows as parcels (not on an
+// airfield) and shows the rows of a field and the mower's swaths to an eye low enough to tell them apart. It reads each road
+// atlas only where it counts, and no texture read was added. The arithmetic below is the shader's own text, run as it stands
+test('the ground: a wood has a border, meadows are parcels, rows show from low down, and no texture read was added for it', async () => {
+  const { fs, sh } = await terrain();
+  const G = { mix: (a, b, t) => a + (b - a) * t, clamp: (x, a, b) => Math.min(b, Math.max(a, x)), smoothstep: (p, q, x) => { const k = Math.min(1, Math.max(0, (x - p) / (q - p))); return k * k * (3 - 2 * k); }, min: Math.min, max: Math.max, abs: Math.abs };
+  const fn = (args, body) => { const f = new Function(...Object.keys(G), ...args, 'return ' + body + ';'); return (...v) => f(...Object.values(G), ...v); };
+  const one = (re, what) => { const m = re.exec(fs); assert.ok(m, what + ': worked out in another way than this test reads'); return m; };
+  // --- the vertices bring the airfield's share
+  assert.ok(sh.vertexShader.includes('attribute vec4 lc2;') && sh.vertexShader.includes('vL2 = lc2.xyz;') && fs.includes('varying vec3 vL2;'));
+  // --- the border of a wood
+  const ekT = one(/float ek = ([^;]+);/, 'where the border is cut')[1], wa = one(/float wa = ([^,]+), ww = fwidth\(wa\);/, 'what is cut')[1], e = one(/float ew = ([^,]+), f2 = ([^;]+);/, 'the border');
+  const ek = fn(['dc'], ekT), ew = fn(['ww'], e[1]), war = fn(['fo', 'nr', 'nm', 'mv'], wa.replace(/dL\.r/g, 'nr').replace(/uDetM\.r/g, 'nm')), f2r = fn(['fo', 'wa', 'ek', 'ew'], e[2]);
+  // (nr: the large noise at the place, nm: its mean over the land; mv: its other channel less a half; ww: how much the cut
+  // value changes across the pixel)
+  const f2 = (fo, o = {}) => f2r(fo, war(fo, o.nr ?? 0.5, 0.5, o.mv ?? 0), ek(o.dc ?? 2000), ew(o.ww ?? 0));
+  assert.ok(fs.indexOf('float wa = ') < fs.indexOf('if (vLC.w > 0.02 && vLC.w < 0.98) {') && fs.indexOf('if (vLC.w > 0.02 && vLC.w < 0.98) {') > 0, 'the change across the pixel is taken outside the branch, and the cut is for every share between none and all');
+  assert.ok(f2(0.3) < 0.01 && f2(0.7) > 0.99 && Math.abs(f2(0.5) - 0.5) < 1e-9, 'a share under a third is meadow, over two thirds wood');
+  for (let fo = 0.05; fo < 1; fo += 0.05) assert.ok(f2(fo + 0.05) >= f2(fo) - 1e-12);
+  // ragged: both channels of the large noise move it (patches from 20 m to a kilometre: copses and clearings, no pattern of dots)
+  assert.ok(f2(0.5, { nr: 0.7 }) > 0.9 && f2(0.5, { nr: 0.3 }) < 0.1 && f2(0.5, { mv: 0.4 }) > 0.8 && f2(0.5, { mv: -0.4 }) < 0.2);
+  assert.ok(f2(0.2, { nr: 0.75, mv: 0.3 }) < 0.5 && f2(0.8, { nr: 0.25, mv: -0.3 }) > 0.5, 'a meadow stays a meadow and a forest a forest whatever the noise');
+  // as soft as the cut value changes across the pixel (a far pixel that holds wood and meadow shows their mix), and only so:
+  // where the share is the same all over a flat, far pixel, a nearly bare meadow stays one and a nearly closed wood too (with
+  // the pixel's size in its place both ran to half a forest from low down)
+  assert.ok(f2(0.4, { ww: 0.4 }) > 0.15 && f2(0.4, { ww: 0.4 }) < 0.45 && f2(0.4, { ww: 0 }) < 0.12);
+  assert.ok(!/float ew = [^;]*fpx/.test(fs) && f2(0.05) === 0 && f2(0.95) === 1 && f2(0.25) === 0 && f2(0.75) === 1);
+  // under the trees as well (they stand by the same rule, woodAt); not far away, where a coarser level averages the share
+  assert.ok(!/float ek = [^;]*tz/.test(fs));
+  for (const fo of [0.1, 0.4, 0.8]) { assert.equal(f2(fo, { dc: 5000 }), fo); assert.equal(f2(fo, { dc: 100 }), f2(fo, { dc: 2400 })); assert.ok(Math.abs(f2(fo, { dc: 3750 }) - (fo + f2(fo)) / 2) < 1e-9); }
+  // the colour goes from the meadow's tone to the forest's by as much as the share has moved, and never darker than a forest
+  // (not in a town and not on rock: those keep their own colour)
+  const c = one(/diffuseColor\.rgb = max\(diffuseColor\.rgb \+ \(f2 - fo\) \* vec3\(([-\d., ]+)\) \* \(1\.0 - clamp\(vLC\.z, 0\.0, 1\.0\)\) \* \(1\.0 - rk\), vec3\(([\d., ]+)\)\);\s+fo = f2;/, 'the colour at the border');
+  const dv = c[1].split(',').map(Number), floor = c[2].split(',').map(Number);
+  const { PAL, lin } = load(['lin', 'hx', 'PAL']), tone = (p) => p.map((v) => lin(v * 1.06)), open = tone(PAL.m1), leaf = tone(PAL.b1), con = tone(PAL.k1), half = PAL.m1.map((v, k) => lin((v + PAL.b1[k]) / 2 * 1.06));
+  for (let k = 0; k < 3; k++) {
+    const wood = half[k] + 0.5 * dv[k], mead = half[k] - 0.5 * dv[k];
+    assert.ok(wood > con[k] * 0.6 && wood < leaf[k] * 1.45, 'channel ' + k + ': a half wooded vertex inside the border is ' + wood.toFixed(3) + ', a forest ' + con[k].toFixed(3) + ' to ' + leaf[k].toFixed(3));
+    assert.ok(Math.abs(mead / open[k] - 1) < 0.3, 'channel ' + k + ': outside it ' + mead.toFixed(3) + ', a meadow ' + open[k].toFixed(3));
+    assert.ok(floor[k] > 0 && floor[k] <= leaf[k], 'the darkest it may get is a forest');
+  }
+  assert.equal(fs.split('texture2D(uDet, P / 2600.0').length, 2, 'the large noise is read once: for the patches, the border and the bend of the blocks');
+  assert.equal(fs.match(/texture2D\(\s*u?\w+/g).filter((r) => /texture2D\(u(RN|RF|Det[CRW]?|Rel)$|texture2D\(map$/.test(r)).length, 16, 'as many reads in the shader as before');
+  assert.ok(fs.includes('vec2 blk = floor((P + (dL.ar - 0.5) * 700.0) / 1200.0);'), 'the blocks of fields are bent by the large noise');
+  // --- the share of fields is what the firm border leaves of it
+  const crS = fn(['y', 'fo', 'w'], one(/float crS = ([^;]+);/, 'the share of fields')[1].replace(/vLC\.y/g, 'y').replace(/vLC\.w/g, 'w'));
+  for (const [crop, fv] of [[0.8, 0], [0.8, 0.5], [0.5, 0.9]]) {
+    const y = crop * (1 - fv);   // what tcol gives the vertex
+    assert.ok(Math.abs(crS(y, fv, fv) - y) < 1e-9, 'unchanged where the border does not move the share');
+    assert.ok(Math.abs(crS(y, 0, fv) - crop) < 1e-9, 'outside the wood: the whole field'); assert.equal(crS(y, 1, fv), 0, 'inside it: none');
+  }
+  assert.equal(crS(1, 0, 0.999), 1, 'never more than all of it');
+  // --- meadows
+  const g = one(/float gs = ([^;]+);\s+float op = (gs \* \(1\.0 - vL2\.z\) \* \(1\.0 - smoothstep\([\d.]+, [\d.]+, fpx\)\)), rows = ([^;]+);/, 'meadows');
+  const sub = (s) => s.replace(/vLC\.z/g, 'ub').replace(/vL2\.z/g, 'af');
+  const gs = fn(['fo', 'ub', 'crS', 'rk', 'ws', 'near'], sub(g[1])), op = fn(['gs', 'af', 'fpx'], sub(g[2])), rows = fn(['fpx'], g[3]);
+  assert.equal(op(gs(0, 0, 0, 0, 0, 1), 0, 5), 1, 'open land near by is meadow');
+  for (const [what, v] of [['a wood', gs(1, 0, 0, 0, 0, 1)], ['a town', gs(0, 0.7, 0, 0, 0, 1)], ['a field', gs(0, 0, 0.65, 0, 0, 1)], ['rock', gs(0, 0, 0, 1, 0, 1)], ['water', gs(0, 0, 0, 0, 1, 1)], ['far away', gs(0, 0, 0, 0, 0, 0)]]) assert.equal(v, 0, what + ' is no meadow');
+  assert.equal(op(1, 1, 5), 0, 'an airfield is one lawn: no parcels'); assert.equal(op(1, 0, 200), 0, 'nor where a pixel covers several strips');
+  assert.ok(op(1, 0, 40) === 1 && op(1, 0, 100) > 0.3 && op(1, 0, 100) < 0.9);
+  // the strips: 32 to 62 m by 210 m, four tones whose mean is the meadow as it was (so nothing jumps where they fade out)
+  assert.ok(fs.includes('float sw = 32.0 + 30.0 * h21(vec2(floor(q.x / 210.0), blk.x + blk.y));') && fs.includes('vec2 cell = vec2(210.0, sw)'));
+  const mt = one(/vec3 mt = r < ([\d.]+) \? vec3\(([\d., ]+)\) : r < ([\d.]+) \? vec3\(([\d., ]+)\) : r < ([\d.]+) \? vec3\(([\d., ]+)\) : vec3\(([\d., ]+)\);/, 'the tones of the strips');
+  const lim = [0, +mt[1], +mt[3], +mt[5], 1], tones = [mt[2], mt[4], mt[6], mt[7]].map((s) => s.split(',').map(Number));
+  for (let k = 0; k < 3; k++) { const mean = tones.reduce((s, v, i) => s + v[k] * (lim[i + 1] - lim[i]), 0); assert.ok(mean > 0.93 && mean < 1.03, 'channel ' + k + ': the mean of the strips is ' + mean.toFixed(3) + ' of the meadow'); }
+  assert.ok(Math.max(...tones.map((v) => v[1])) / Math.min(...tones.map((v) => v[1])) > 1.2, 'the tones can be told apart');
+  // --- rows and swaths: only for an eye low enough to tell lines 3 m apart, and faint
+  assert.ok(rows(0.5) === 1 && rows(0.75) === 1 && rows(1.5) > 0.1 && rows(1.5) < 0.9 && rows(2.1) === 0 && rows(30) === 0);
+  const rw = one(/float rw = rows > 0\.0 \? \(abs\(fract\(q\.y \/ 3\.0\) - 0\.5\) - 0\.25\) \* ([\d.]+) \* rows : 0\.0;/, 'the rows of a field');
+  const sw = one(/if \(rows > 0\.0\) diffuseColor\.rgb \*= 1\.0 \+ \(abs\(fract\(q\.y \/ 3\.0\) - 0\.5\) - 0\.25\) \* ([\d.]+) \* rows \* gs;/, 'the swaths');
+  for (const a of [+rw[1], +sw[1]]) assert.ok(a * 0.25 > 0.03 && a * 0.25 < 0.1, 'lines of +-' + (a * 25).toFixed(1) + ' %: seen, and no corduroy');
+  // --- and all of it is used: the strips and the rows are multiplied in, the fields go by the share the border leaves, the snow by the
+  // border's share, the grass has its grain
+  for (const line of ['diffuseColor.rgb *= mix(vec3(1.0), mt * eg, op);', 'fc * (0.78 + 0.22 * edge) * (1.0 + rw), clamp(cr * 0.8, 0.0, 0.75));', 'float cr = crS * near;', '(1.0 - 0.45 * fo) * (1.0 - 0.6 * rdM);', 'float gw = (1.0 - fo) * (1.0 - clamp(vLC.z * 1.5, 0.0, 1.0)) * (1.0 - rk) * (1.0 - ws);']) assert.equal(fs.split(line).length, 2, line);
+  const gr = one(/gr = \(\(g1 - 0\.5\) \* ([\d.]+) \+ \(smoothstep\(0\.3, 0\.7, g2\) - 0\.5\) \* ([\d.]+)\) \* fine;/, 'the grain of the grass');
+  assert.ok(+gr[1] >= 0.3 && +gr[1] <= 0.6 && +gr[2] >= 0.12 && +gr[2] <= 0.3, 'a grain that is seen from low down');
+  assert.ok(fs.includes('diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * tint * (1.0 + mv * 0.28) * (1.0 + gr), gw);'));
+  // --- each road atlas only where it counts, the asphalt's grain only on a road; what is not read says: nothing there
+  assert.ok(fs.includes('vec4 rn = vec4(0.0, 0.0, 0.0, 1.0), rf = vec4(0.0, 0.0, 0.0, 1.0);'));
+  const at = ['float wN = ', 'if (wN > 0.0) rn = texture2D(uRN, P / 4096.0);', 'if (wF > 0.0 && wN < 1.0) rf = texture2D(uRF, P / 32768.0);', 'float fw = max(fwidth(rn.r), 0.002)', 'if (core + verge + rail > 0.003) {', 'float nz = texture2D(map, P / 61.0).r;', 'vec3 asph ='].map((s) => fs.indexOf(s));
+  assert.ok(at.every((p, k) => p > (k ? at[k - 1] : 0)), 'order in the shader: ' + at);
+  assert.equal(fs.split('texture2D(map, P / 61.0)').length, 2);
+});
+
+// The trees stand by the border the shader draws: woodAt works it out of the same texel of the same texture, in JavaScript
+test('the trees end where the ground\'s shader ends the wood: woodAt reads the same texel and cuts the share at the same place', async () => {
+  const { fs, TU } = await terrain(), sim = load(['clamp', 'sstep', 'detRd', 'woodAt'], { TU }), D = TU.uDet.value.image.data, S = 256;
+  // a texel as the card reads it near by, written out once more: bilinear between texel centres, wrapped
+  const rd = (u, v, c) => { const x = u * S - 0.5, y = v * S - 0.5, i = Math.floor(x), j = Math.floor(y), tx = x - i, ty = y - j, g = (p, q) => D[((((q % S) + S) % S) * S + (((p % S) + S) % S)) * 4 + c] / 255; return (g(i, j) * (1 - tx) + g(i + 1, j) * tx) * (1 - ty) + (g(i, j + 1) * (1 - tx) + g(i + 1, j + 1) * tx) * ty; };
+  for (const [u, v] of [[0.3, 0.7], [0.0004, 0.9999], [-3.27, 12.5], [1, 1], [0.5 / S, 0.5 / S]]) for (const c of [0, 3]) assert.ok(Math.abs(sim.detRd(D, u, v, c) - rd(u, v, c)) < 1e-12, `texel at ${u}, ${v}`);
+  assert.equal(sim.detRd(D, 0.5 / S, 0.5 / S, 0), D[0] / 255); assert.equal(sim.detRd(D, 1.5 / S, 2.5 / S, 3), D[(2 * S + 1) * 4 + 3] / 255);
+  // the shader's own numbers
+  const at = /vec4 dL = texture2D\(uDet, P \/ ([\d.]+) \+ ([\d.]+)\);/.exec(fs), m = /float wa = fo \+ \(dL\.r - uDetM\.r\) \* ([\d.]+) \+ mv \* ([\d.]+), ww = fwidth\(wa\);/.exec(fs), w = /float ew = ([\d.]+) \+ 0\.5 \* ww, f2 = mix\(fo, smoothstep\(0\.5 - ew, 0\.5 \+ ew, wa\), ek\);/.exec(fs);
+  assert.ok(at && m && w && /float mv = dL\.a - 0\.5/.test(fs), 'the border in the shader is worked out in another way than this test reads');
+  const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  let r = 7, inside = 0, outside = 0, halfIn = 0, halfOut = 0; const rnd = () => { r = (Math.imul(r, 1103515245) + 12345) >>> 0; return r / 4294967296; };
+  for (let k = 0; k < 4000; k++) {
+    const x = (rnd() - 0.5) * 3e5, z = (rnd() - 0.5) * 3e5, fo = rnd(), u = x / +at[1] + +at[2], v = z / +at[1] + +at[2];
+    const want = smooth(0.5 - +w[1], 0.5 + +w[1], fo + (rd(u, v, 0) - TU.uDetM.value.x) * +m[1] + (rd(u, v, 3) - 0.5) * +m[2]), got = sim.woodAt(x, z, fo);
+    assert.ok(Math.abs(got - want) < 1e-9, `at ${x.toFixed(0)}, ${z.toFixed(0)} with a share of ${fo.toFixed(2)}: ${got} for the trees, ${want} in the shader`);
+    if (got === 1) inside++; else if (got === 0) outside++;
+    const h = sim.woodAt(x, z, 0.5); if (h > 0.9) halfIn++; else if (h < 0.1) halfOut++;
+  }
+  // a firm border: all but the seventh of the shares that lies in the cut itself is plainly inside or plainly outside
+  assert.ok(inside > 1500 && outside > 1500 && inside + outside > 3300, `${inside} inside, ${outside} outside of 4000`);
+  // a land of half woods is copses and clearings: the noise decides, and for a fair share either way
+  assert.ok(halfIn > 800 && halfOut > 800, `half a share: a wood at ${halfIn} places, a meadow at ${halfOut} of 4000`);
 });

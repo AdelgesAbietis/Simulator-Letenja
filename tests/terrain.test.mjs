@@ -101,7 +101,7 @@ test('trees grow only inside the map, and none can be hit beyond its edges', asy
   const { X0, Z0, W, H, CELL } = MAP, XM = X0 + W * CELL, ZM = Z0 + H * CELL;
   // forest everywhere, as beyond the edges of the real map, where the land cover is clamped to the edge cells
   const sim = load(['clamp', 'sstep', 'hash2', 'treeGeo', 'standGeo', 'TG', 'TREE_CH', 'TREE_LOD', 'treeChunks', 'treeTurn', 'treeCell', 'tcCache', 'treeHit'], {
-    THREE: await three(), ...quality(false), X0, Z0, XM, ZM, CELL, treeAt: () => 1, conAt: () => 0.5, chAt: () => 20, watAt: () => 0, flatAt: () => 0,
+    THREE: await three(), ...quality(false), X0, Z0, XM, ZM, CELL, treeAt: () => 1, woodAt: () => 1, conAt: () => 0.5, chAt: () => 20, watAt: () => 0, flatAt: () => 0,
     urbAt: () => 0, roadAt: () => 0, groundS: (x, z, o) => { o[0] = o[1] = 0; return 300; }, zgOcc: () => false, padAt: () => null, roadBlk: () => 0, zgAny: () => false,
   });
   const TS = sim.TS, trees = [];
@@ -321,7 +321,7 @@ test('from L2 up a terrain vertex is the mean of the s x s square round it; L1 k
 test('a steep massif keeps its share of rock at every terrain level', async () => {
   // ridges 300 m high every 2.2 km with ribs of 70 m every 600 m, on bare ground at 1400 m: a third of it is rock
   const sim = await terrainSim(synthMap(320, 320, (i, j) => 1400 + 300 * Math.sin(i / 3.5) * Math.cos(j / 4.1) + 70 * Math.sin((i + 0.6 * j) / 0.95))), V1 = sim.V1;
-  const rock = (L, list) => { let s = 0, c = 0; for (const [ix, iz] of list) { const { lc2 } = sim.node(L, ix, iz); for (let j = 0; j < V1 - 1; j++) for (let i = 0; i < V1 - 1; i++) { s += lc2[(j * V1 + i) * 2]; c++; } } return s / c / 255; };
+  const rock = (L, list) => { let s = 0, c = 0; for (const [ix, iz] of list) { const { lc2 } = sim.node(L, ix, iz); for (let j = 0; j < V1 - 1; j++) for (let i = 0; i < V1 - 1; i++) { s += lc2[(j * V1 + i) * 4]; c++; } } return s / c / 255; };
   const grid = (k, step = 1) => { const o = []; for (let a = 0; a < k; a += step) for (let b = 0; b < k; b += step) o.push([a, b]); return o; };
   // the same 25.6 km square at every level (of the 256 leaves and 64 L1 nodes a regular sample)
   const share = [rock(0, grid(16, 4).map(([a, b]) => [a + 1, b + 2])), rock(1, grid(8, 3)), rock(2, grid(4)), rock(3, grid(2)), rock(4, grid(1))];
@@ -361,9 +361,34 @@ test('two terrain nodes of one level meet without a seam: the same heights, colo
         assert.equal(a.pos[ka * 3 + 1], o.pos[kb * 3 + 1], `L${L}: height at edge vertex ${t}`);
         for (let q = 0; q < 3; q++) assert.equal(a.col[ka * 3 + q], o.col[kb * 3 + q], `L${L}: colour at edge vertex ${t}`);
         for (let q = 0; q < 4; q++) assert.equal(a.lc[ka * 4 + q], o.lc[kb * 4 + q], `L${L}: land cover at edge vertex ${t}`);
-        assert.equal(a.lc2[ka * 2], o.lc2[kb * 2], `L${L}: rock at edge vertex ${t}`);
+        assert.equal(a.lc2[ka * 4], o.lc2[kb * 4], `L${L}: rock at edge vertex ${t}`);
       }
     }
+  }
+});
+
+// The shader draws meadows as parcels, but not on an airfield, whose grass is one mown lawn. So the land cover's airfield flag
+// goes to the shader with every vertex: lc2 is four bytes, rock, shelter, airfield, and one to spare
+test('the share of an airfield reaches the terrain shader with the vertices, at every level, on the skirt, and the same along a shared edge', async () => {
+  // a strip of airfield 2 km wide from x = 3 km to x = 20 km: it crosses the edges of the nodes of every level tried here
+  const map = synthMap(320, 320, () => 380);
+  for (let j = 40; j < 60; j++) for (let i = 30; i < 200; i++) map.LDw[j * map.W + i] |= 4;
+  const sim = await terrainSim(map), V1 = sim.V1, NQ = V1 - 1;
+  const at = (L, x, z) => { const s = 50 * 2 ** L, size = NQ * s, { n, lc2 } = sim.node(L, Math.floor(x / size), Math.floor(z / size)); return lc2.subarray(4 * (((z - n.z) / s) * V1 + (x - n.x) / s)).slice(0, 4); };
+  for (let L = 0; L <= 3; L++) {
+    const on = at(L, 8000, 4800), off = at(L, 8000, 12000);
+    assert.equal(sim.node(L, 0, 0).lc2.length % 4, 0); assert.equal(sim.node(L, 0, 0).n.mesh.geometry.attributes.lc2.itemSize, 4);
+    assert.deepEqual([on[0], on[1], on[2]], [0, 255, 255], `L${L}: in the middle of the airfield: no rock, open, all airfield`);
+    assert.deepEqual([off[0], off[1], off[2]], [0, 255, 0], `L${L}: far from it: none`);
+    // its border is soft over the width of a cell, as flatAt has it
+    const b = at(L, 8000, 4000)[2]; assert.ok(b > 60 && b < 200, `L${L}: on the airfield's border: ${b}`);
+  }
+  for (let L = 1; L <= 3; L++) {
+    const iz = Math.floor(4800 / (NQ * 50 * 2 ** L)), a = sim.node(L, 0, iz), b = sim.node(L, 1, iz); let some = 0;   // the row of nodes the strip runs through
+    for (let t = 0; t < V1; t++) { const ka = t * V1 + V1 - 1, kb = t * V1; for (let q = 0; q < 3; q++) assert.equal(a.lc2[ka * 4 + q], b.lc2[kb * 4 + q], `L${L}: byte ${q} at edge vertex ${t}`); some += a.lc2[ka * 4 + 2]; }
+    assert.ok(some > 255, `L${L}: the airfield crosses the shared edge`);
+    // the skirt hangs from the edge with the edge's own values
+    sim.ring.forEach((e, r) => { for (let q = 0; q < 3; q++) assert.equal(a.lc2[(V1 * V1 + r) * 4 + q], a.lc2[e * 4 + q]); });
   }
 });
 

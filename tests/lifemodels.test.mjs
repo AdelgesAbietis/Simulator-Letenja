@@ -369,9 +369,9 @@ const cabinSim = (build, light) => {
     renderer: { toneMappingExposure: expo }, TOD: { night },
   });
 };
-// a colour on screen, 0 to 255: three's neutral tone mapping below its compression, then sRGB
+// a colour on screen, 0 to 255: three's neutral tone mapping below its compression (its offset goes by night, see TM_AT), then sRGB
 const onScreen = (c, expo) => {
-  const e = c.map((v) => v * expo), x = Math.min(...e), o = x < 0.08 ? x - 6.25 * x * x : 0.04;
+  const e = c.map((v) => v * expo), x = Math.min(...e), o = (x < 0.08 ? x - 6.25 * x * x : 0.04) * (1 - Math.min(Math.max((expo - 1) / 0.6, 0), 1));
   return e.map((v) => 255 * Math.min(1, new THREE.Color(v - o, 0, 0).convertLinearToSRGB().r));
 };
 const luma = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
@@ -392,7 +392,7 @@ test('the cabins are not black by day, in the sun or under an overcast, and dark
         const w = 0.5 * n.y + 0.5, ao = a.color ? a.color.getX(i) : 1;
         const c = ['r', 'g', 'b'].map((k) => q.color[k] * ao * (((hemi.groundColor[k] * (1 - w) + hemi.color[k] * w) * hemi.intensity) / Math.PI + q.emissive[k]));
         const l = luma(onScreen(c, expo)); seen++;
-        if (light === 'night') assert.ok(l < 12, `${id}, night: ${q.color.getHexString()} shows at ${l.toFixed(0)} of 255`);
+        if (light === 'night') assert.ok(l < 20, `${id}, night: ${q.color.getHexString()} shows at ${l.toFixed(0)} of 255`);
         // the foot of the tub and the control grips may be darker than the rest
         else assert.ok(l > (ao < 1 || q === sim.CAB.knob ? 12 : 25), `${id}, ${light}: ${q.color.getHexString()} shows at ${l.toFixed(0)} of 255`);
       }

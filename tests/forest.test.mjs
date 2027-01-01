@@ -8,6 +8,8 @@ import { index, load, quality, three } from './harness.mjs';
 
 const THREE = await three();
 const ss = (a, b, x) => { const t = Math.min(Math.max((x - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); };
+// the border of a wood where the noise that moves it is at its mean: at half the share (the game's woodAt reads the noise)
+const woodAt = (x, z, fo) => ss(0.43, 0.57, fo);
 
 // The game's trees over a made-up land of 8 km: forest everywhere, 20 m high, level ground at 300 m, unless `stubs` say otherwise
 // (groundH there: a plane; groundS is made of it). The quick looks of treeCell are made of the stubs' roadAt and zgOcc as the game
@@ -20,7 +22,7 @@ function forest({ seen, ...stubs } = {}, touch = true, gfx = 'auto') {
   const zgAny = (x, z, R) => steps(R).some((b) => steps(R).some((a) => zgOcc(x + a, z + b)));
   return load(['clamp', 'sstep', 'hash2', 'treeGeo', 'standGeo', 'TG', 'TREE_CH', 'TREE_LOD', 'treeChunks', 'treeTurn', 'treeMx', 'treeCell', 'tcCache', 'treeHit'], {
     THREE, ...quality(touch, gfx), X0: -4000, Z0: -4000, XM: 4000, ZM: 4000, CELL: 100, _m4: new THREE.Matrix4(),
-    treeAt: () => 1, conAt: () => 0, chAt: () => 20, watAt: () => 0, flatAt: () => 0, urbAt: () => 0, roadAt: stubs.roadAt ?? roadAt, zgOcc: stubs.zgOcc ?? zgOcc, padAt: () => null, roadBlk, zgAny,
+    treeAt: () => 1, woodAt, conAt: () => 0, chAt: () => 20, watAt: () => 0, flatAt: () => 0, urbAt: () => 0, roadAt: stubs.roadAt ?? roadAt, zgOcc: stubs.zgOcc ?? zgOcc, padAt: () => null, roadBlk, zgAny,
     groundS: (x, z, o) => { const h = groundH(x, z); o[0] = groundH(x + 1, z) - h; o[1] = groundH(x, z + 1) - h; return h; }, ...stubs,
   });
 }
@@ -70,7 +72,8 @@ test('a forest is a closed canopy at every level of detail, and where trees are 
     // the three models are one forest: none covers much more or less than another
     assert.ok(Math.max(...share) - Math.min(...share) < 0.2, all);
   }
-  // meadows with a tree here and there: a tenth of the cells or so, each a small group that reads as one tree
+  // meadows with a tree here and there (a share of forest under the border of a wood): a tenth of the cells at most, each a
+  // small group that reads as one tree
   const sim = forest({ treeAt: () => 0.2 }), G = groups(sim, ...SQ), s = canopy(sim, G, 0, ...SQ).share;
   assert.ok(G.length > 4 && G.length < 60, `${G.length} groups`); assert.ok(G.every(([t]) => t[6] < 8.5), 'small groups');
   assert.ok(s > 0.005 && s < 0.12, `${s.toFixed(3)} of the ground under crowns`);
@@ -96,6 +99,28 @@ test('the forest is as closed along the border of two chunks as inside them', ()
     assert.ok(strip > beside - 0.08, `${what}: ${strip.toFixed(2)} of the strip under crowns, ${beside.toFixed(2)} beside it`);
     void at;
   }
+});
+
+// The groups were scattered by the share of forest itself, so a wood thinned out into the meadow over some hundred metres: single
+// crowns on grass as far as the share went. Now a wood has a border (the one the ground's shader draws): inside it a group to
+// every cell and crowns that close, outside it a tree here and there
+test('a wood ends at its border: inside it every cell has its group and the crowns close, outside it a group here and there', () => {
+  const SQ = [-300, -300, 300, 300], asked = [];
+  // half forest everywhere; the border runs along x = 0, the wood east of it
+  const sim = forest({ treeAt: () => 0.5, woodAt: (x, z, fo) => { asked.push(fo); return x > 0 ? 1 : 0; } }), G = groups(sim, ...SQ);
+  const east = G.filter(([t]) => t[0] > 0), west = G.filter(([t]) => t[0] <= 0), cells = (600 / sim.TS + 5) * (300 / sim.TS + 2.5);
+  assert.ok(east.length > 0.9 * cells && east.length <= cells, `${east.length} groups in ${cells} cells of the wood`);
+  assert.ok(west.length > 0.04 * cells && west.length < 0.14 * cells, `${west.length} groups in ${cells} cells of the meadow`);
+  // the border is asked for with the share as the ground's vertices carry it
+  assert.ok(asked.length > 500 && asked.every((fo) => Math.abs(fo - ss(0.04, 0.8, 0.5)) < 1e-12));
+  // in the wood the crowns close although the cell is only half forest; a group alone keeps the width its own share gives it
+  assert.ok(east.every(([t]) => t[6] > 12.2 && t[6] < 15), `in the wood: ${Math.min(...east.map(([t]) => t[6])).toFixed(1)} to ${Math.max(...east.map(([t]) => t[6])).toFixed(1)} m`);
+  assert.ok(west.every(([t]) => t[6] > 9.8 && t[6] < 12.1), `alone: ${Math.min(...west.map(([t]) => t[6])).toFixed(1)} to ${Math.max(...west.map(([t]) => t[6])).toFixed(1)} m`);
+  const wood = canopy(sim, G, 0, 20, -300, 300, 300).share, mead = canopy(sim, G, 0, -300, -300, -20, 300).share;
+  assert.ok(wood > 0.6 && mead < 0.1, `${wood.toFixed(2)} of the wood under crowns, ${mead.toFixed(2)} of the meadow`);
+  // no forest at all: nobody is asked, nothing grows; a full forest is a wood whatever the border says of the share
+  asked.length = 0; assert.equal(groups(forest({ treeAt: () => 0.02, woodAt: () => { asked.push(1); return 1; } }), ...SQ).length, 0); assert.equal(asked.length, 0);
+  assert.ok(groups(forest(), ...SQ).length > 0.9 * 2 * cells);
 });
 
 test('no group stands in water, on an airfield or on a helipad, and treeCell passes on what the colour needs', () => {
@@ -291,7 +316,7 @@ test('what can be hit of a group is its trees as they are drawn, on level ground
 test('a group has the colour of the forest it stands in', () => {
   const land = { cf: 0, ch: 20 };
   const sim = load(['clamp', 'sstep', 'hash2', 'vn', 'lin', 'hx', 'PAL', 'mix3', 'lc4', 'lc5', 'tcol', 'TREE_K', 'treeCol'], {
-    THREE, X0: 0, Z0: 0, CELL: 100, cropAt: () => 0, treeAt: () => 1, conAt: () => land.cf, chAt: () => land.ch, rockAt: () => 0, pA: () => 0, LDw: null, urbAt: () => 0, flatAt: () => 0, watAt: () => 0, seaAt: () => 0,
+    THREE, X0: 0, Z0: 0, CELL: 100, cropAt: () => 0, treeAt: () => 1, woodAt, conAt: () => land.cf, chAt: () => land.ch, rockAt: () => 0, pA: () => 0, LDw: null, urbAt: () => 0, flatAt: () => 0, watAt: () => 0, seaAt: () => 0,
   });
   // (measured on the screen against the picture of crowns from straight above: another number needs another measurement)
   assert.ok(sim.TREE_K >= 0.98 && sim.TREE_K <= 1.1, `${sim.TREE_K}`);
@@ -365,7 +390,7 @@ test('the models of the three levels of detail: the same seven trees, with fewer
 test('the six meshes of a chunk share its groups, in the cells of the chunk alone, and are drawn before the ground', () => {
   const added = [], sim = load(['clamp', 'sstep', 'hash2', 'vn', 'lin', 'hx', 'PAL', 'treeGeo', 'standGeo', 'TG', 'TREE_CH', 'TREE_LOD', 'treeChunks', 'TREE_MOVE', 'treeSort', 'treeTurn', 'treeMx', 'TREE_K', 'treeCol', 'treeCell', 'tDL', 'treeGen', 'buildTrees'], {
     THREE, ...quality(true), X0: -4000, Z0: -4000, XM: 4000, ZM: 4000, CELL: 100, _m4: new THREE.Matrix4(), treeMat: new THREE.MeshLambertMaterial({ vertexColors: true }), scene: { add: (m) => added.push(m) },
-    treeAt: () => 1, conAt: (fx) => (fx > 41 ? 1 : 0.4), chAt: () => 20, watAt: () => 0, flatAt: () => 0, urbAt: () => 0, roadAt: () => 0, zgOcc: () => false, padAt: () => null, roadBlk: () => 0, zgAny: () => false,
+    treeAt: () => 1, woodAt, conAt: (fx) => (fx > 41 ? 1 : 0.4), chAt: () => 20, watAt: () => 0, flatAt: () => 0, urbAt: () => 0, roadAt: () => 0, zgOcc: () => false, padAt: () => null, roadBlk: () => 0, zgAny: () => false,
     groundS: (x, z, o) => { o[0] = 0.2; o[1] = -0.1; return 300 + 0.2 * x - 0.1 * z; },
   });
   // the chunk (4, 3) of a phone's 1000 m: x from 0 to 1000, z from -1000 to 0; east of x = 150 all its trees are spruces
@@ -413,7 +438,7 @@ test('a chunk is built in slices to its end, and one sphere holds its three leve
   let now = 0, looked = 0; const clock = { now: () => (now += 0.5) }, added = [];   // every look at the clock takes half a millisecond
   const stubs = {
     THREE, ...quality(true), X0: -4000, Z0: -4000, XM: 4000, ZM: 4000, CELL: 100, _m4: new THREE.Matrix4(), treeMat: new THREE.MeshLambertMaterial({ vertexColors: true }),
-    treeAt: () => 1, conAt: () => 0.5, chAt: () => 24, watAt: () => 0, flatAt: () => 0, urbAt: () => 0, roadAt: () => { looked++; return 0; }, zgOcc: () => false, padAt: () => null, roadBlk: () => 0, zgAny: () => false,
+    treeAt: () => 1, woodAt, conAt: () => 0.5, chAt: () => 24, watAt: () => 0, flatAt: () => 0, urbAt: () => 0, roadAt: () => { looked++; return 0; }, zgOcc: () => false, padAt: () => null, roadBlk: () => 0, zgAny: () => false,
     groundS: (x, z, o) => { o[0] = 0.7; o[1] = -0.6; return 300 + 0.7 * x - 0.6 * z; },   // a steep slope: the instances are sheared hard
   };
   const NAMES = ['clamp', 'sstep', 'hash2', 'vn', 'lin', 'hx', 'PAL', 'treeGeo', 'standGeo', 'TG', 'TREE_CH', 'TREE_LOD', 'treeChunks', 'TREE_MOVE', 'treeSort', 'treeTurn', 'treeMx', 'TREE_K', 'treeCol', 'treeCell', 'tDL', 'treeGen', 'buildTrees'];
@@ -579,7 +604,7 @@ function shaded(sim, ims, lod, kind, eye, deg) {
 const CHUNK = ['clamp', 'sstep', 'hash2', 'vn', 'lin', 'hx', 'PAL', 'treeGeo', 'standGeo', 'TG', 'TREE_CH', 'TREE_LOD', 'treeChunks', 'TREE_MOVE', 'treeSort', 'treeTurn', 'treeMx', 'TREE_K', 'treeCol', 'treeCell', 'tDL', 'treeGen', 'buildTrees'];
 const land = (con) => ({
   THREE, ...quality(true), X0: -4000, Z0: -4000, XM: 4000, ZM: 4000, CELL: 100, _m4: new THREE.Matrix4(), treeMat: new THREE.MeshLambertMaterial({ vertexColors: true }), scene: { add() {} },
-  treeAt: () => 1, conAt: () => con, chAt: () => 20, watAt: () => 0, flatAt: () => 0, urbAt: () => 0, roadAt: () => 0, zgOcc: () => false, padAt: () => null, roadBlk: () => 0, zgAny: () => false,
+  treeAt: () => 1, woodAt, conAt: () => con, chAt: () => 20, watAt: () => 0, flatAt: () => 0, urbAt: () => 0, roadAt: () => 0, zgOcc: () => false, padAt: () => null, roadBlk: () => 0, zgAny: () => false,
   groundS: (x, z, o) => { o[0] = 0; o[1] = 0; return 300; },
 });
 

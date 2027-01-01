@@ -112,7 +112,18 @@ body.coaching .coach{display:block}
 #coThr{right:max(16px,env(safe-area-inset-right));bottom:calc(max(20px,env(safe-area-inset-bottom)) + min(210px,40vh) + 8px)}
 @media (max-aspect-ratio:4/5){#rud{bottom:calc(max(20px,env(safe-area-inset-bottom)) + 178px);width:min(240px,46vw)}#bBrake{bottom:calc(max(20px,env(safe-area-inset-bottom)) + 254px)}}
 @media (max-width:560px){#read{gap:2px 10px;padding:6px 9px}.r b{font-size:19px}.r span{font-size:12px}#tgt{top:calc(max(10px,env(safe-area-inset-top)) + 86px)}#mm{width:100px;height:100px}.btns{display:grid;grid-template-columns:repeat(2,auto);max-width:none}.b{padding:0 9px;font-size:14px}#toast{top:42%}}
-@media (max-height:500px){#mmw{flex-direction:row-reverse;align-items:flex-start}#mm{width:96px;height:96px}.btns{display:grid;grid-template-columns:repeat(2,auto);max-width:none}#read{gap:2px 10px;padding:6px 9px}#tgt{top:calc(max(10px,env(safe-area-inset-top)) + 86px)}.r b{font-size:19px}.r span{font-size:12px}#toast{top:46%}}
+@media (max-height:500px){#mmw{flex-direction:row-reverse;align-items:flex-start}#mm{width:96px;height:96px}.btns{display:grid;grid-template-columns:repeat(2,auto);max-width:none}#read{gap:2px 10px;padding:6px 9px}#tgt{top:calc(max(10px,env(safe-area-inset-top)) + 86px)}.r b{font-size:19px}.r span{font-size:12px}}
+/* a low screen: messages stand over the rudder, in the gap between stick and lever (the edge of each and 6 px), not over the aircraft and the
+   runway; on the ground over the brakes. The rudder's name moves into its bar. Warnings wrap in the gap between the readout (to x 285) and
+   the buttons (from 296 px before the right edge), whose middle lies 5 px left of the screen's */
+@media (max-height:500px){
+#toast{--l:calc(max(26px,env(safe-area-inset-left)) + 142px);--r:calc(max(16px,env(safe-area-inset-right)) + 78px);left:var(--l);right:var(--r);top:auto;bottom:calc(max(20px,env(safe-area-inset-bottom)) + 54px);margin:0 auto;transform:none;max-width:min(470px,calc(100% - var(--l) - var(--r)));padding:8px 12px;font-size:15px}
+body.onground #toast{bottom:calc(max(20px,env(safe-area-inset-bottom)) + 126px)}
+#rud span{left:10px;right:auto;top:0;font-size:12px;line-height:44px}
+#rudKnob{z-index:1}
+#warn{left:calc(50% - 5px);z-index:2}
+.w{white-space:normal;text-align:center;max-width:clamp(130px,calc(100vw - 593px),320px);padding:5px 8px;font-size:15px}
+}
 </style>
 <div id="hud">
   <canvas id="hudc"></canvas><div id="gvig"></div>
@@ -176,13 +187,16 @@ body.coaching .coach{display:block}
 .help{margin-top:8px;color:var(--mute);font-size:14px}
 .help summary{cursor:pointer;color:var(--ink);font-weight:600;padding:6px 0}
 .help p{margin:6px 0}
-.gorow{margin-top:14px}
+/* the row with the start button stays in sight at the bottom of the card, whatever part of the menu is open; -18px: the card's own padding,
+   under which the text would show */
+.gorow{position:sticky;bottom:-18px;margin-top:14px;padding:10px 0 12px;background:linear-gradient(to bottom,rgba(13,23,34,0),rgba(13,23,34,.97) 10px)}
+#goWhat{grid-column:1/-1;margin:0;font:600 15px/1.25 'Barlow Semi Condensed',sans-serif}
 .go{width:100%;height:54px;border:0;border-radius:14px;background:var(--acc);color:#17130a;font:700 21px 'Barlow Semi Condensed',sans-serif;cursor:pointer}
 .note{margin:10px 0 0;font-size:13px;color:var(--mute)}
 .srcb{display:block;min-height:44px;padding:0;border:0;background:none;font-size:14px;font-weight:600;text-decoration:underline;cursor:pointer}
 @media (max-width:440px){.starts{grid-template-columns:1fr}}
 @media (min-width:1000px){#menu{justify-items:start;padding-left:max(28px,4vw)}}
-@media (max-height:520px) and (orientation:landscape){.card{width:min(780px,100%)}.starts{grid-template-columns:repeat(3,minmax(0,1fr))}#gfxs{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-height:520px) and (orientation:landscape){.card{width:min(780px,100%)}.starts{grid-template-columns:repeat(3,minmax(0,1fr))}#gfxs{grid-template-columns:repeat(2,minmax(0,1fr))}.gorow{grid-template-columns:minmax(0,1.3fr) minmax(0,1.2fr) minmax(0,.7fr);align-items:center}#goWhat{grid-column:auto}.go{height:46px}}
 </style>
 <div id="menu" class="hide">
   <div class="card">
@@ -210,7 +224,7 @@ body.coaching .coach{display:block}
     <h2>Grafika</h2>
     <div class="starts" id="gfxs"></div>
     <p class="note">Ob spremembi se igra znova naloži in se vrne v ta meni. Letalo, začetek, vreme in čas dneva ostanejo izbrani.</p>
-    <div class="gorow"><button class="go" id="go">Vzleti</button><button class="go sec" id="mCtl">Kontrole</button></div>
+    <div class="gorow"><p id="goWhat"></p><button class="go" id="go">Vzleti</button><button class="go sec" id="mCtl">Kontrole</button></div>
     <p class="note">Podatki: Copernicus DEM, Zavod za gozdove Slovenije, ESA WorldCover, © sodelavci OpenStreetMap, Overture Maps, OurAirports, Natural Earth, Open-Meteo.com, adsb.lol in adsb.fi.</p>
     <button class="srcb" id="mSrc">Viri in licence</button>
   </div>
@@ -226,7 +240,7 @@ body.coaching .coach{display:block}
 .dbox button{height:48px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.08);font:600 18px 'Barlow Semi Condensed',sans-serif;cursor:pointer}
 .dbox button.pri{background:var(--acc);color:#17130a;border:0}
 .dbox button.tog.on{border-color:var(--acc);color:var(--acc)}
-@media (max-height:520px){#dPause .dbox{width:min(520px,100%);padding:14px 16px}#dPause p{margin-bottom:10px}#dPause .row{grid-template-columns:1fr 1fr}#dPause .row .pri{grid-column:1/-1}}
+@media (max-height:520px){#dPause .dbox{width:min(520px,100%);padding:14px 16px}#dPause p{margin-bottom:10px}#dPause .row{grid-template-columns:1fr 1fr}#dPause .row .pri{grid-column:1/-1}#dCrash .dbox{width:min(520px,100%);padding:14px 16px}#dCrash .row{grid-template-columns:1fr 1fr}#dCrash .row .pri{grid-column:1/-1}}
 .dbox.ctl{width:min(760px,100%);max-height:100%;overflow:auto;touch-action:pan-y;text-align:left;padding:18px}
 .dbox.ctl h3{text-align:center}
 #dMis .dbox,#dMisB .dbox{width:min(480px,100%);max-height:100%;overflow:auto}
@@ -286,7 +300,7 @@ body.coaching .coach{display:block}
     <div id="ctlGear"><b>Kolesa</b><p>PC-9M, A320neo, Eurofighter in Gripen: po vzletu jih dvigni, pred pristankom spusti, sicer pristaneš na trebuh.</p></div>
     <div><b>Eurofighter in Gripen</b><p>Plin čez oranžno oznako (86 %) vžge dodatno zgorevanje. Palica ukazuje preobremenitev do 9 g, elektronika ne pusti v prevelik napadni kot. Gumb Zračna zavora upočasni letalo, gripen po pristanku zavira še s kanardoma. V kabini je pred tabo HUD: hitrost v vozlih, višina v čevljih, Mach in g.</p></div>
     <div><b>Black Hawk</b><p>S pomočjo pri letenju ročica kolektiva določa navpično hitrost: na sredini drži višino, višje se helikopter dviga, nižje spušča. Palica naprej ali nazaj spremeni hitrost, ki ostane, ko palico spustiš. Palica nazaj zavira do lebdenja: helikopter se ustavi in obstane, tudi če jo držiš dlje. V lebdenju z njo premakneš helikopter naprej, nazaj ali vstran, spuščena pa ga ustavi in drži na mestu. Brez pomoči je ročica pravi kolektiv, palica pa nagiba disk rotorja. Pedala obračajo nos. Navpično se ne spuščaj hitreje od 2 do 3 m/s: rotor zajame lasten vrtinec (vrtinčni obroč) in helikopter pada. Takrat pospeši naprej.</p></div>
-    <div><b>Pogled</b><p>Zunanji pogled, kabina z instrumenti in pogled ob poti. Povleci po sliki za razgled, z dvema prstoma približaj.</p></div>
+    <div><b>Pogled</b><p>Zunanji pogled, kabina z instrumenti in pogled ob poti. Povleci po sliki za razgled, z dvema prstoma približaj. S kratkim dotikom slike pogled spet obrneš naravnost.</p></div>
     <div><b>Avtopilot</b><p>Na kartici levo zgoraj. Sam leti za izbranim letalom ali po načrtu leta, sicer drži višino, smer in hitrost. Helikopter na koncu načrta obstane v lebdenju. Premik palice ali plina ga izklopi.</p></div>
     <div><b>Pristanek</b><p>Leti počasi, spusti zakrilca, malo plina in tik nad stezo nežno dvigni nos. Lučke ob stezi: dve beli in dve rdeči pomenita pravilen prilet.</p></div>
   </div>
@@ -418,7 +432,7 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</p>
   </div></details>
   <div class="row"><button class="pri" id="srcOk">V redu</button></div>
 </div></div>
-<div class="dlg" id="dCrash"><div class="dbox"><h3>Nesreča</h3><p id="cWhy"></p><div class="row"><button class="pri" id="cRe">Poskusi znova</button><button id="cMenu">Glavni meni</button></div></div></div>
+<div class="dlg" id="dCrash"><div class="dbox"><h3>Nesreča</h3><p id="cWhy"></p><div class="row"><button class="pri" id="cRe">Poskusi znova</button><button id="cOn">Nadaljuj od tod</button><button id="cMenu">Glavni meni</button></div></div></div>
 <div class="dlg" id="dMisB"><div class="dbox"><h3 id="mbT"></h3><p id="mbP"></p><div class="row"><button class="pri" id="mbGo">Začni</button><button id="mbX">Nazaj</button></div></div></div>
 <div class="dlg" id="dMis"><div class="dbox"><h3 id="mrT"></h3><p id="mrP"></p><div class="row"><button class="pri" id="mrRe">Poskusi znova</button><button id="mrGo">Leti naprej</button><button id="mrMenu">Glavni meni</button></div></div></div>
 <div id="mapOv"><h3>Karta</h3><div id="mapBox"><canvas id="bigmap"></canvas></div><div class="mrow"><p id="mapHint">Tapni točko na karti in izberi Leti tja. Letalo se prestavi tja v zrak.</p><button class="b" id="mPlan">Načrt leta</button><button class="b" id="mUndo" hidden>Razveljavi</button><button class="b" id="mClr" hidden>Počisti</button><button class="b" id="mGo" disabled>Leti tja</button><button class="b" id="mClose">Zapri</button></div></div>
@@ -426,7 +440,14 @@ OTHER DEALINGS IN THE FONT SOFTWARE.</p>
 <script type="module">
 {
 const $ = (id) => document.getElementById(id);
-const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v),
+  // The time of the builders that work in slices (ground, roads, trees, houses, tall buildings, bridges, street lights, the net of the
+  // cars, mountain shadows). Each had a limit of its own, 1.5 to 4 ms, and when all had a job in one frame they took up to 30 ms.
+  // sliceDl(ms): the time at which a builder with the limit ms has to stop, called as its slice begins. In flight frame() puts
+  // the ms all of them have together into SLICE.left: who comes first takes his limit out of it, and when it is used up the
+  // others still get a fifth of theirs, so that none stands still. Infinity, outside frame() and for the first seconds after a
+  // start or a jump: full limits. (Declared together with clamp, which everything that builds uses)
+  SLICE = { left: Infinity }, sliceDl = (ms, t = performance.now()) => { const q = clamp(SLICE.left, ms / 5, ms); SLICE.left -= q; return t + q; };
 const lerp = (a, b, t) => a + (b - a) * t;
 const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const fmt = (v, d = 0) => { const s = Math.abs(v).toFixed(d).replace('.', ','); return (v < 0 && +s.replace(',', '.') !== 0 ? '−' : '') + s; };
@@ -524,18 +545,22 @@ vec3 hzFog(float tau, float d) { return max(1.0 - exp(-tau * (1.0 + vec3(-0.3, 0
   THREE.ShaderChunk.fog_pars_vertex = '#ifdef USE_FOG\nvarying vec3 vFogW;\n#endif';
   THREE.ShaderChunk.fog_vertex = '#ifdef USE_FOG\nvFogW = (vec4(mvPosition.xyz, 0.0) * viewMatrix).xyz;\n#endif';
   THREE.ShaderChunk.fog_pars_fragment = '#ifdef USE_FOG\nuniform vec3 fogColor; uniform float fogNear; uniform float fogFar; varying vec3 vFogW;\n' + HZ_GLSL + '\nuniform sampler2D csT; uniform vec4 csP; uniform vec4 csQ; uniform sampler2D tsT; uniform vec4 tsP;\n#endif';
-  // optical depth: 3 at fogFar for a level line of sight, less upwards, more downwards (the haze thins out with height)
+  // optical depth: 3 at fogFar for a level line of sight, less upwards, more downwards (the haze thins out with height).
+  // Nearer than fogNear (1500 m in clear air) the haze has a share of exactly 0, which is most of the ground and the trees of a
+  // low flight: its colour, tone mapping and sRGB are worked out only where there is some. No texture may be read in there
   THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
   float fogD = length(vFogW), fogX = vFogW.y / hzP.x;
   float fogTau = 3.0 * max(fogD - fogNear, 0.0) / max(fogFar, 1.0) * (abs(fogX) > 1e-3 ? (1.0 - exp(-fogX)) / fogX : 1.0 - 0.5 * fogX);
   vec3 fogF = hzFog(fogTau, fogD);
   float fogFactor = fogF.g;   // for the terrain's night lights
-  vec3 fogC = hzHaze(vFogW / max(fogD, 1e-3));
-  #ifdef TONE_MAPPING
-  fogC = toneMapping(fogC);
-  #endif
-  fogC = linearToOutputTexel(vec4(fogC, 1.0)).rgb;
-  gl_FragColor.rgb = mix(gl_FragColor.rgb, fogC, fogF);
+  if (max(fogF.r, max(fogF.g, fogF.b)) > 0.0) {
+    vec3 fogC = hzHaze(vFogW / max(fogD, 1e-3));
+    #ifdef TONE_MAPPING
+    fogC = toneMapping(fogC);
+    #endif
+    fogC = linearToOutputTexel(vec4(fogC, 1.0)).rgb;
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, fogC, fogF);
+  }
 #endif`;
   // the screen has 256 steps a colour, and a night sky from the horizon to the zenith uses some twenty of them: each was a band
   // a few degrees wide. So the last thing done to a colour is to add up to half a step, by the pixel (interleaved gradient noise):
@@ -543,6 +568,13 @@ vec3 hzFog(float tau, float d) { return max(1.0 - exp(-tau * (1.0 + vec3(-0.3, 0
   // colour that is a whole step stays what it is. This chunk ends every mesh material of three.js (after the fog; its own
   // dithering, off unless a material asks for it, is not used) and is included by the sky, the cloud deck and the cumulus
   THREE.ShaderChunk.dithering_fragment = 'gl_FragColor.rgb += (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) - 0.5) / 255.0;';
+  // the night keeps its faint light. The Neutral curve takes the smallest of the three colours away from all three, nearly the whole
+  // of it where it is under 0.08: by day that is contrast, at night it was all there is, and a meadow under a full moon came out
+  // at 0, 5, 5 of 255. That offset goes as the exposure rises: whole up to 1.0 (the sun over 2.5 degrees: the day is the same to
+  // the bit), none at 1.6 (night). The night's own colours (TKC, MOONSKY, the air's light on the deck) are set for the curve without it
+  const TM_AT = 'float offset = x < 0.08 ? x - 6.25 * x * x : 0.04;';
+  if (THREE.ShaderChunk.tonemapping_pars_fragment.split(TM_AT).length !== 2) console.warn('three.js: tonemapping_pars_fragment has changed, the ground is black at night');
+  THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace(TM_AT, TM_AT + '\n\toffset *= 1.0 - clamp( ( toneMappingExposure - 1.0 ) / 0.6, 0.0, 1.0 );');
   // cloud shadows: how much cloud lies over each point of a square round the camera, as seen from above (red channel); each lit
   // point is followed up towards the sun to the height of the clouds (csP: x, y corner, z 1 / size, w cloud height; csQ.x how
   // dark). three.js copies the textures of material uniforms for each material, which would stop the updates reaching them,
@@ -566,6 +598,11 @@ vec3 hzFog(float tau, float d) { return max(1.0 - exp(-tau * (1.0 + vec3(-0.3, 0
   // clouds and mountains are off and the console says so (a test checks the copy in app/assets)
   const CS_AT = 'getDirectionalLightInfo( directionalLight, directLight );';
   if (THREE.ShaderChunk.lights_fragment_begin.split(CS_AT).length !== 2) console.warn('three.js: lights_fragment_begin has changed, cloud and terrain shadows are off');
+  // the landing light (landL) stays in the light list with intensity 0 while it is off or the sun is up: taking it out would
+  // compile every lit program anew. SPL_AT is what three does for a spot light, from its reading to its sum; it is skipped
+  // where the light has no colour, for what it would add is 0
+  const SPL_AT = /getSpotLightInfo\( spotLight, geometryPosition, directLight \);[^]*?\bRE_Direct\([^;]*\);/;
+  if (!SPL_AT.test(THREE.ShaderChunk.lights_fragment_begin)) console.warn('three.js: lights_fragment_begin has changed, the landing light is summed by day too');
   // CS_SH: the lookup by itself, for a point csW, into csSh (the puffs of FX read it at their middle)
   const CS_SH = `  if (csW.y < csP.w && hzSun.y > 0.03) {
     vec2 q = (csW.xz + hzSun.xz / hzSun.y * (csP.w - csW.y) - csP.xy) * csP.z;
@@ -588,7 +625,7 @@ float csSh = 1.0;
   vec3 csW = cameraPosition + vFogW;
 ${CS_SH}}
 #endif
-` + THREE.ShaderChunk.lights_fragment_begin.replace(CS_AT, CS_AT + '\n\t\tdirectLight.color *= csSh;');
+` + THREE.ShaderChunk.lights_fragment_begin.replace(CS_AT, CS_AT + '\n\t\tdirectLight.color *= csSh;').replace(SPL_AT, (s) => `if ( max( spotLight.color.r, max( spotLight.color.g, spotLight.color.b ) ) > 0.0 ) {\n\t\t${s}\n\t\t}`);
   for (const k in THREE.ShaderLib) { const s = THREE.ShaderLib[k]; if (s.fragmentShader && s.fragmentShader.includes('<fog_fragment>')) Object.assign(s.uniforms, HZU); }
   Object.assign(THREE.UniformsLib.fog, HZU);
   setLoad('Nalagam relief …', 0.1);
@@ -665,31 +702,38 @@ ${CS_SH}}
     const rd = 1 - Math.abs(vn(x * 0.0042 - 3.1, z * 0.0042 + 8.7) * 2 - 1);
     return hb + amp * ((vn(x * 0.0083, z * 0.0083) - 0.5) * 2 + (vn(x * 0.021 + 17.3, z * 0.021 - 4.1) - 0.5)) + mt * (rd - 0.5) * 18 * soft;
   }
-  const LS = 50;
+  // leafC: leafH at the corner (i, j) of the 50 m grid, out of a table. The physics, the camera and the traffic ask for the ground some
+  // ten times a step, all in the same one or two triangles, and each corner is a bicubic and four noises. The heights never
+  // change once they are loaded, so a place in the table (by i and j, its key beside it; 0.5 is nobody's) is only ever taken over by another corner
+  const LS = 50, LCK = new Float64Array(4096).fill(0.5), LCH = new Float64Array(4096), leafC = (i, j) => {
+    const k = j * 65536 + i, s = (i * 7 + j * 61) & 4095;
+    if (LCK[s] !== k) { LCH[s] = leafH(X0 + i * LS, Z0 + j * LS); LCK[s] = k; }
+    return LCH[s];
+  };
   // the height of the drawn leaf mesh: idxArr splits a cell along the diagonal b-c where i + j is even, along a-d where it is odd
   function groundH(x, z) {
-    const fx = (x - X0) / LS, fz = (z - Z0) / LS, i = Math.floor(fx), j = Math.floor(fz), tx = fx - i, tz = fz - j, xa = X0 + i * LS, za = Z0 + j * LS;
+    const fx = (x - X0) / LS, fz = (z - Z0) / LS, i = Math.floor(fx), j = Math.floor(fz), tx = fx - i, tz = fz - j;
     if ((i + j) & 1) {
-      const ha = leafH(xa, za), hd = leafH(xa + LS, za + LS);
-      if (tx >= tz) { const hb = leafH(xa + LS, za); return ha + (hb - ha) * tx + (hd - hb) * tz; }
-      const hc = leafH(xa, za + LS); return ha + (hc - ha) * tz + (hd - hc) * tx;
+      const ha = leafC(i, j), hd = leafC(i + 1, j + 1);
+      if (tx >= tz) { const hb = leafC(i + 1, j); return ha + (hb - ha) * tx + (hd - hb) * tz; }
+      const hc = leafC(i, j + 1); return ha + (hc - ha) * tz + (hd - hc) * tx;
     }
-    const hb = leafH(xa + LS, za), hc = leafH(xa, za + LS);
-    if (tx + tz <= 1) { const ha = leafH(xa, za); return ha + (hb - ha) * tx + (hc - ha) * tz; }
-    const hd = leafH(xa + LS, za + LS);
+    const hb = leafC(i + 1, j), hc = leafC(i, j + 1);
+    if (tx + tz <= 1) { const ha = leafC(i, j); return ha + (hb - ha) * tx + (hc - ha) * tz; }
+    const hd = leafC(i + 1, j + 1);
     return hd + (hc - hd) * (1 - tx) + (hb - hd) * (1 - tz);
   }
   // groundH, and into o the slope of the triangle the point lies on: rise over run to the east and to the south
   function groundS(x, z, o) {
-    const fx = (x - X0) / LS, fz = (z - Z0) / LS, i = Math.floor(fx), j = Math.floor(fz), tx = fx - i, tz = fz - j, xa = X0 + i * LS, za = Z0 + j * LS;
+    const fx = (x - X0) / LS, fz = (z - Z0) / LS, i = Math.floor(fx), j = Math.floor(fz), tx = fx - i, tz = fz - j;
     if ((i + j) & 1) {
-      const ha = leafH(xa, za), hd = leafH(xa + LS, za + LS);
-      if (tx >= tz) { const hb = leafH(xa + LS, za); o[0] = (hb - ha) / LS; o[1] = (hd - hb) / LS; return ha + (hb - ha) * tx + (hd - hb) * tz; }
-      const hc = leafH(xa, za + LS); o[0] = (hd - hc) / LS; o[1] = (hc - ha) / LS; return ha + (hc - ha) * tz + (hd - hc) * tx;
+      const ha = leafC(i, j), hd = leafC(i + 1, j + 1);
+      if (tx >= tz) { const hb = leafC(i + 1, j); o[0] = (hb - ha) / LS; o[1] = (hd - hb) / LS; return ha + (hb - ha) * tx + (hd - hb) * tz; }
+      const hc = leafC(i, j + 1); o[0] = (hd - hc) / LS; o[1] = (hc - ha) / LS; return ha + (hc - ha) * tz + (hd - hc) * tx;
     }
-    const hb = leafH(xa + LS, za), hc = leafH(xa, za + LS);
-    if (tx + tz <= 1) { const ha = leafH(xa, za); o[0] = (hb - ha) / LS; o[1] = (hc - ha) / LS; return ha + (hb - ha) * tx + (hc - ha) * tz; }
-    const hd = leafH(xa + LS, za + LS); o[0] = (hd - hc) / LS; o[1] = (hd - hb) / LS;
+    const hb = leafC(i + 1, j), hc = leafC(i, j + 1);
+    if (tx + tz <= 1) { const ha = leafC(i, j); o[0] = (hb - ha) / LS; o[1] = (hc - ha) / LS; return ha + (hb - ha) * tx + (hc - ha) * tz; }
+    const hd = leafC(i + 1, j + 1); o[0] = (hd - hc) / LS; o[1] = (hd - hb) / LS;
     return hd + (hc - hd) * (1 - tx) + (hb - hd) * (1 - tz);
   }
   let rwList = [], padList = [];
@@ -737,8 +781,8 @@ ${CS_SH}}
     u1: hx(0x9f968a), u2: hx(0x8a8782), gr: hx(0x7ea65a), wg: hx(0x5d7a50), sh: hx(0xcdc29b),
   };
   function mix3(o, a, t) { if (t <= 0) return; if (t > 1) t = 1; o[0] += (a[0] - o[0]) * t; o[1] += (a[1] - o[1]) * t; o[2] += (a[2] - o[2]) * t; }
-  const lc4 = [0, 0, 0, 0], lc5 = [0];
-  // vertex colour from the land cover; lc4 gets water, cropland, built-up and forest for the per-pixel detail
+  const lc4 = [0, 0, 0, 0], lc5 = [0, 0];
+  // vertex colour from the land cover; lc4 gets water, cropland, built-up and forest for the per-pixel detail, lc5 rock and airfield
   function tcol(x, z, h, ny, o) {
     const fx = (x - X0) / CELL - 0.5, fz = (z - Z0) / CELL - 0.5;
     const n1 = vn(x * 0.0011, z * 0.0011), n2 = vn(x * 0.0037 + 31.7, z * 0.0037 - 7.3);
@@ -763,7 +807,7 @@ ${CS_SH}}
     mix3(o, PAL.sn, Math.max(sstep(2750, 3000, h + (n2 - 0.5) * 300), snowF * sstep(2150, 2450, h)) * (1 - sstep(0.6, 1.0, sl)));
     const ur = urbAt(fx, fz);
     if (ur > 0.02) mix3(o, n2 > 0.45 ? PAL.u1 : PAL.u2, clamp(ur * (0.8 + 0.5 * (n1 - 0.5)) * 1.05, 0, 0.9));
-    const fl = flatAt(fx, fz); if (fl > 0) mix3(o, PAL.gr, fl * 0.85);
+    const fl = flatAt(fx, fz); if (fl > 0) mix3(o, PAL.gr, fl * 0.85); lc5[1] = fl;
     const wt = watAt(fx, fz);
     if (wt > 0.04) mix3(o, PAL.wg, sstep(0.04, 0.45, wt) * 0.6);
     if (h < 3 && wt < 0.5 && tr < 0.3 && ur < 0.3) { const sa = seaAt(fx, fz); if (sa > 0) mix3(o, PAL.sh, sa * 0.7 * sstep(3, 1, h)); }
@@ -1207,7 +1251,7 @@ ${CS_SH}}
       if (best < 0) return;
       Ly.job = { sl: best, bi, bj, it: rdDrawG(Ly.g, bi * T, bj * T, T, 256, Ly.B) };
     }
-    Ly.B.dl = performance.now() + ms;
+    Ly.B.dl = sliceDl(ms);
     if (!Ly.job.it.next().done) return;
     const { sl, bi, bj } = Ly.job; Ly.job = null;
     Ly.pos.set((((bi % 8) + 8) % 8) * 256, (((bj % 8) + 8) % 8) * 256);
@@ -1285,14 +1329,14 @@ ${CS_SH}}
   tMat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, TU);
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec4 lc; attribute vec2 lc2; varying vec4 vLC; varying vec2 vL2; varying vec3 vWP; varying vec3 vWN;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\nvLC = lc; vL2 = lc2; vWP = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = objectNormal;');
+      .replace('#include <common>', '#include <common>\nattribute vec4 lc; attribute vec4 lc2; varying vec4 vLC; varying vec3 vL2; varying vec3 vWP; varying vec3 vWN;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvLC = lc; vL2 = lc2.xyz; vWP = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = objectNormal;');
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
 uniform vec3 uSun; uniform vec3 uSky; uniform vec3 uHor; uniform float uNight; uniform vec3 uSpecC; uniform float uLt; uniform float uKy; uniform vec4 uSea; uniform vec3 uWv;
 uniform sampler2D uRN; uniform sampler2D uRF; uniform float uSlN[64]; uniform float uSlF[64]; uniform float uSnow; uniform float uSnowH; uniform sampler2D uDet; uniform vec4 uDetM; uniform sampler2D uDetC; uniform sampler2D uDetR; uniform sampler2D uDetW;
 uniform sampler2D uRel; uniform vec4 uRelP; uniform vec2 uRelD; uniform float uHouR; uniform float uHouK; uniform float uTreeR; uniform float uTreeK;
-varying vec4 vLC; varying vec2 vL2; varying vec3 vWP; varying vec3 vWN;
+varying vec4 vLC; varying vec3 vL2; varying vec3 vWP; varying vec3 vWN;
 float h21(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
 float rdM = 0.0; float rvM = 0.0; float rvF = 0.0; vec3 nEmis = vec3(0.0); vec2 bumpW = vec2(0.0); float aoT = 1.0;
@@ -1301,20 +1345,68 @@ float rlW = smoothstep(uRelD.x, uRelD.y, distance(cameraPosition, vWP)); vec3 rl
 if (rlW > 0.0) { vec2 rl = (texture2D(uRel, (vWP.xz - uRelP.xy) * uRelP.zw).rg * 255.0 - 128.0) / 127.0; rlN = vec3(rl.x, sqrt(max(1.0 - dot(rl, rl), 0.0)), rl.y); }
 {
   vec2 P = vWP.xz;
-  float near = 1.0 - smoothstep(13000.0, 24000.0, distance(cameraPosition, vWP));
+  float dc = distance(cameraPosition, vWP), near = 1.0 - smoothstep(13000.0, 24000.0, dc);
+  // one read of the large noise gives the patches of lighter and darker meadow (mv) and bends the borders of the blocks of
+  // fields, which were a lattice of straight lines 1200 m apart. fpx: the metres of ground under a pixel
+  vec4 dL = texture2D(uDet, P / 2600.0 + 0.31);
+  float mv = dL.a - 0.5, fpx = max(length(dFdx(P)), length(dFdy(P)));
+  float fo = vLC.w, rk = vL2.x, ws = smoothstep(0.3, 0.6, vLC.x);
+  // tz: how much of the trees themselves stands here (as treeSize() has it)
+  float tz = uTreeK * (1.0 - smoothstep(0.78 * uTreeR, uTreeR, distance(cameraPosition.xz, P)));
+  // A wood has a border. The share of forest comes from cells of 100 m and is mixed softly into the vertex colours, so a
+  // wood was a dark smudge that faded into the meadow, and its trees thinned out over some hundred metres. Here the share is
+  // cut at its half, moved by the large noise (both of its channels: patches from 20 m to a kilometre, so the border is
+  // ragged and a land of half woods is copses and clearings), and the colour goes from the meadow's tone to the forest's by
+  // as much as the share has moved. The trees stand by the same rule (woodAt)
+  // wa is what is cut and ww how much it changes across the pixel: the cut is as soft as that (a pixel that holds wood and
+  // meadow shows their mix), and no softer: where the share is the same all over a flat, far pixel, a meadow stays a meadow.
+  // Both are worked out for every pixel, outside the branch. Rock keeps its own colour. The cut ends at 5 km: a terrain node
+  // that changes its level carries a slightly different share, and the cut makes wood or meadow of the difference
+  float wa = fo + (dL.r - uDetM.r) * 0.7 + mv * 0.15, ww = fwidth(wa);
+  if (vLC.w > 0.02 && vLC.w < 0.98) {
+    float ek = 1.0 - smoothstep(2500.0, 5000.0, dc);
+    if (ek > 0.0) {
+      float ew = 0.07 + 0.5 * ww, f2 = mix(fo, smoothstep(0.5 - ew, 0.5 + ew, wa), ek);
+      diffuseColor.rgb = max(diffuseColor.rgb + (f2 - fo) * vec3(-0.140, -0.225, -0.053) * (1.0 - clamp(vLC.z, 0.0, 1.0)) * (1.0 - rk), vec3(0.021, 0.052, 0.015));
+      fo = f2;
+    }
+  }
+  // the share of fields: the vertices carry it less the forest's soft share, here it is what the firm border leaves of it
+  float crS = min(vLC.y * (1.0 - fo) / max(1.0 - vLC.w, 0.05), 1.0);
   if (near > 0.0) {
-    vec2 blk = floor(P / 1200.0);
+    float cr = crS * near;
+    // open land that is no field, wood, town, rock or water: grass (gs); where it is no airfield either: meadow (op), as far
+    // as a pixel still shows a strip. rows: how much of lines 3 m apart a pixel can show (none once it covers two of them)
+    float gs = (1.0 - fo) * (1.0 - clamp(vLC.z * 1.5, 0.0, 1.0)) * (1.0 - clamp(crS * 1.6, 0.0, 1.0)) * (1.0 - rk) * (1.0 - ws) * near;
+    float op = gs * (1.0 - vL2.z) * (1.0 - smoothstep(40.0, 200.0, fpx)), rows = 1.0 - smoothstep(0.25, 0.7, fpx / 3.0);
+    if (cr > 0.01 || op > 0.01 || gs * rows > 0.01) {
+    vec2 blk = floor((P + (dL.ar - 0.5) * 700.0) / 1200.0);
     float ang = h21(blk) * 3.14159;
     vec2 cs = vec2(cos(ang), sin(ang));
     vec2 q = vec2(cs.x * P.x + cs.y * P.y, -cs.y * P.x + cs.x * P.y);
-    float cr = vLC.y * near;
     if (cr > 0.01) {
       float sw = 55.0 + 60.0 * h21(vec2(floor(q.x / 170.0), blk.x + blk.y));
       vec2 cell = vec2(170.0, sw), id = floor(q / cell), f = (fract(q / cell) - 0.5) * cell;
       float r = h21(id + blk * 7.13);
       vec3 fc = r < 0.28 ? vec3(0.50, 0.40, 0.14) : r < 0.5 ? vec3(0.20, 0.30, 0.07) : r < 0.68 ? vec3(0.26, 0.17, 0.08) : r < 0.86 ? vec3(0.31, 0.36, 0.11) : vec3(0.42, 0.42, 0.20);
       float edge = smoothstep(0.0, 2.5, min(cell.x * 0.5 - abs(f.x), cell.y * 0.5 - abs(f.y)));
-      diffuseColor.rgb = mix(diffuseColor.rgb, fc * (0.78 + 0.22 * edge), clamp(cr * 0.8, 0.0, 0.75));
+      // from low down a field shows the rows it was drilled in, along its length
+      float rw = rows > 0.0 ? (abs(fract(q.y / 3.0) - 0.5) - 0.25) * 0.36 * rows : 0.0;
+      diffuseColor.rgb = mix(diffuseColor.rgb, fc * (0.78 + 0.22 * edge) * (1.0 + rw), clamp(cr * 0.8, 0.0, 0.75));
+    }
+    // Meadows are parcels too: strips of 32 to 62 m by 210 m in the block's direction, mown (paler), tall, or in between, with
+    // a darker border 2 m wide. Open land was one green sheet, and it is what lies round most airfields and villages (a fifth
+    // of the land, twice the share of the fields). Not on an airfield (vL2.z). Where a pixel covers more than a strip: their mean
+    if (op > 0.01 || gs * rows > 0.01) {
+      float sw = 32.0 + 30.0 * h21(vec2(floor(q.x / 210.0), blk.x + blk.y));
+      vec2 cell = vec2(210.0, sw), id = floor(q / cell), f = (fract(q / cell) - 0.5) * cell;
+      float r = h21(id + blk * 7.13), bd = min(cell.x * 0.5 - abs(f.x), cell.y * 0.5 - abs(f.y));
+      vec3 mt = r < 0.2 ? vec3(1.28, 1.14, 1.0) : r < 0.45 ? vec3(0.82, 0.9, 0.85) : r < 0.7 ? vec3(1.06, 1.05, 0.95) : vec3(0.94, 0.97, 1.0);
+      float eg = 1.0 - 0.14 * (1.0 - smoothstep(0.0, max(2.0, fpx), bd)) * min(1.0, 2.0 / max(fpx, 0.01));
+      diffuseColor.rgb *= mix(vec3(1.0), mt * eg, op);
+      // and the grass the swaths of the mower, on an airfield too: the lines that run past under a low aircraft
+      if (rows > 0.0) diffuseColor.rgb *= 1.0 + (abs(fract(q.y / 3.0) - 0.5) - 0.25) * 0.26 * rows * gs;
+    }
     }
     float ub = vLC.z * near;
     if (ub > 0.02) {
@@ -1336,20 +1428,18 @@ if (rlW > 0.0) { vec2 rl = (texture2D(uRel, (vWP.xz - uRelP.xy) * uRelP.zw).rg *
   }
   {
     // the fine layers only near the camera (further away the texture's mean in their place, which the mipmaps give there anyway)
-    float dc = distance(cameraPosition, vWP), fine = 1.0 - smoothstep(2500.0, 9000.0, dc), mid = 1.0 - smoothstep(5000.0, 11000.0, dc);
-    float mv = texture2D(uDet, P / 2600.0 + 0.31).a - 0.5, fo = vLC.w, rk = vL2.x, ws = smoothstep(0.3, 0.6, vLC.x);
+    float fine = 1.0 - smoothstep(2500.0, 9000.0, dc), mid = 1.0 - smoothstep(5000.0, 11000.0, dc);
     float gw = (1.0 - fo) * (1.0 - clamp(vLC.z * 1.5, 0.0, 1.0)) * (1.0 - rk) * (1.0 - ws);
     // the crowns of a forest are a picture to look down on, for where no trees stand: from close by each crown of it is a cushion
     // some metres wide. Round the camera the trees themselves are the crowns (tz: how much of them is there, as treeSize() has
     // it), and the ground under them is the forest floor: the crowns' mean tone with the grain of the grass, no relief, and in
     // their shade. The picture comes in (cw) as the trees shrink away into it
-    float tz = uTreeK * (1.0 - smoothstep(0.78 * uTreeR, uTreeR, distance(cameraPosition.xz, P)));
     float cw = fine * (1.0 - tz), g2 = uDetM.r;
     if (fine > 0.0 && (gw > 0.02 || (fo > 0.02 && cw < fine))) g2 = texture2D(uDet, P / 9.0 + 0.57).r;
     // meadows and fields: large patches from bluish to yellowish green, grass grain up close
     if (gw > 0.02) {
       float gr = 0.0;
-      if (fine > 0.0) { float g1 = texture2D(uDet, P / 47.0 + 0.13).r; gr = ((g1 - 0.5) * 0.22 + (g2 - 0.5) * 0.14) * fine; }
+      if (fine > 0.0) { float g1 = texture2D(uDet, P / 47.0 + 0.13).r; gr = ((g1 - 0.5) * 0.44 + (smoothstep(0.3, 0.7, g2) - 0.5) * 0.2) * fine; }
       vec3 tint = mix(vec3(0.93, 1.0, 0.9), vec3(1.07, 1.03, 0.84), clamp(mv * 1.6 + 0.5, 0.0, 1.0));
       diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * tint * (1.0 + mv * 0.28) * (1.0 + gr), gw);
     }
@@ -1377,8 +1467,11 @@ if (rlW > 0.0) { vec2 rl = (texture2D(uRel, (vWP.xz - uRelP.xy) * uRelP.zw).rg *
     float okN = step(abs(uSlN[int(mod(tN.x, 8.0) + 8.0 * mod(tN.y, 8.0))] - ((tN.x + 1024.0) * 2048.0 + tN.y + 1024.0)), 0.5);
     float okF = step(abs(uSlF[int(mod(tF.x, 8.0) + 8.0 * mod(tF.y, 8.0))] - ((tF.x + 1024.0) * 2048.0 + tF.y + 1024.0)), 0.5);
     float wN = (1.0 - smoothstep(1300.0, 1700.0, dH)) * okN, wF = (1.0 - smoothstep(10000.0, 14000.0, dH)) * okF;
-    vec4 rn = texture2D(uRN, P / 4096.0), rf = texture2D(uRF, P / 32768.0);
-    float nz = texture2D(map, P / 61.0).r;
+    // each atlas is read only where it counts: the near one inside its 1700 m, the far one beyond the near one's 1300 m
+    // (one of the two is idle on nearly every pixel); where it is not read it says: no road, no rail, no river
+    vec4 rn = vec4(0.0, 0.0, 0.0, 1.0), rf = vec4(0.0, 0.0, 0.0, 1.0);
+    if (wN > 0.0) rn = texture2D(uRN, P / 4096.0);
+    if (wF > 0.0 && wN < 1.0) rf = texture2D(uRF, P / 32768.0);
     float fw = max(fwidth(rn.r), 0.002), kk = clamp(fw * 3.0 - 0.25, 0.0, 1.0);
     float cN = mix(smoothstep(0.75 - fw, 0.75 + fw, rn.r), clamp(rn.r * 1.6 - 0.6, 0.0, 1.0), kk);
     float vN = max(mix(smoothstep(0.25 - fw, 0.25 + fw, rn.r), clamp(rn.r * 1.6, 0.0, 1.0), kk) - cN, 0.0);
@@ -1389,6 +1482,7 @@ if (rlW > 0.0) { vec2 rl = (texture2D(uRel, (vWP.xz - uRelP.xy) * uRelP.zw).rg *
     float vw = max(fwidth(rn.a), 0.002), rvN = 1.0 - rn.a;
     rvM = mix(clamp((1.0 - rf.a) * 1.7 - 0.1, 0.0, 1.0) * wF, mix(smoothstep(0.5 - vw, 0.5 + vw, rvN), rvN, clamp(vw * 3.0 - 0.25, 0.0, 1.0)), wN); rvF = wF;
     if (core + verge + rail > 0.003) {
+      float nz = texture2D(map, P / 61.0).r;
       vec3 asph = mix(vec3(0.15, 0.148, 0.145), vec3(0.10, 0.10, 0.104), clamp(maj * 1.4, 0.0, 1.0)) * (0.75 + 0.3 * nz);
       float uv2 = 0.4 + 0.6 * clamp(vLC.z * 2.5, 0.0, 1.0);
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.29, 0.27) * (0.8 + 0.25 * nz), clamp(verge * uv2, 0.0, 1.0) * 0.9);
@@ -1409,7 +1503,7 @@ if (rlW > 0.0) { vec2 rl = (texture2D(uRel, (vWP.xz - uRelP.xy) * uRelP.zw).rg *
   if (uSnow > 0.003) {
     float nzs = texture2D(map, P / 173.0 + 0.21).r;
     float sh = smoothstep(uSnowH - 120.0, uSnowH + 120.0, vWP.y + (nzs - 0.9) * 500.0);
-    float sn = uSnow * sh * smoothstep(0.5, 0.78, mix(normalize(vWN).y, rlN.y, rlW)) * (1.0 - smoothstep(0.44, 0.56, vLC.x)) * (1.0 - 0.45 * vLC.w) * (1.0 - 0.6 * rdM);
+    float sn = uSnow * sh * smoothstep(0.5, 0.78, mix(normalize(vWN).y, rlN.y, rlW)) * (1.0 - smoothstep(0.44, 0.56, vLC.x)) * (1.0 - 0.45 * fo) * (1.0 - 0.6 * rdM);
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.89, 0.93) * (0.92 + 0.1 * nzs), clamp(sn, 0.0, 1.0));
   }
 }`)
@@ -1558,7 +1652,7 @@ if (rlW > 0.0) { vec2 rl = (texture2D(uRel, (vWP.xz - uRelP.xy) * uRelP.zw).rg *
     // heights: from L2 up the pyramid level whose cell is s / 2, so that a vertex is the mean of the s x s square round it.
     // L1 keeps the 100 m grid's own corners (the mean of 2s x 2s): leafH there would double the time an L1 node takes
     for (let j = 0; j < P; j++) { const z = n.z + (j - B) * s; for (let i = 0; i < P; i++) { const x = n.x + (i - B) * s; hs[j * P + i] = L === 0 ? leafH(x, z) : mipH(L < 2 ? 0 : L - 2, x, z); } if (T && performance.now() > T.dl) yield; }
-    const nv = V1 * V1 + ring.length, pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), lcb = new Uint8Array(nv * 4), l2b = new Uint8Array(nv * 2);
+    const nv = V1 * V1 + ring.length, pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3), uv = new Float32Array(nv * 2), lcb = new Uint8Array(nv * 4), l2b = new Uint8Array(nv * 4);
     const SS = L === 2 || L === 3 ? 2 : 1;
     let mn = 1e9, mx = -1e9;
     for (let j = 0; j < V1; j++) { for (let i = 0; i < V1; i++) {
@@ -1567,12 +1661,12 @@ if (rlW > 0.0) { vec2 rl = (texture2D(uRel, (vWP.xz - uRelP.xy) * uRelP.zw).rg *
       const il = 1 / Math.sqrt(dx * dx + 1 + dz * dz);
       nor[k * 3] = -dx * il; nor[k * 3 + 1] = il; nor[k * 3 + 2] = -dz * il;
       if (SS > 1) {
-        let r = 0, gg = 0, b = 0, l0 = 0, l1 = 0, l2 = 0, l3 = 0, rr = 0;
+        let r = 0, gg = 0, b = 0, l0 = 0, l1 = 0, l2 = 0, l3 = 0, rr = 0, ff = 0;
         for (let sj = 0; sj < SS; sj++) for (let si = 0; si < SS; si++) {
           tcolG(x + ((si + 0.5) / SS - 0.5) * s, z + ((sj + 0.5) / SS - 0.5) * s, c3);
-          r += c3[0]; gg += c3[1]; b += c3[2]; l0 += lc4[0]; l1 += lc4[1]; l2 += lc4[2]; l3 += lc4[3]; rr += lc5[0];
+          r += c3[0]; gg += c3[1]; b += c3[2]; l0 += lc4[0]; l1 += lc4[1]; l2 += lc4[2]; l3 += lc4[3]; rr += lc5[0]; ff += lc5[1];
         }
-        const q = 1 / (SS * SS); c3[0] = r * q; c3[1] = gg * q; c3[2] = b * q; lc4[0] = l0 * q; lc4[1] = l1 * q; lc4[2] = l2 * q; lc4[3] = l3 * q; lc5[0] = rr * q;
+        const q = 1 / (SS * SS); c3[0] = r * q; c3[1] = gg * q; c3[2] = b * q; lc4[0] = l0 * q; lc4[1] = l1 * q; lc4[2] = l2 * q; lc4[3] = l3 * q; lc5[0] = rr * q; lc5[1] = ff * q;
       } else if (L) tcolG(x, z, c3);
       else tcol(x, z, h, il, c3);
       // the drawn height: water of the levels above L0 lies at its own level (shading and shelter keep the filtered h)
@@ -1591,19 +1685,19 @@ if (rlW > 0.0) { vec2 rl = (texture2D(uRel, (vWP.xz - uRelP.xy) * uRelP.zw).rg *
           for (let d = 0; d < 8; d++) { a1 += hB(x + RC8[d] * 120, z + RS8[d] * 120); a2 += hB(x + RC8[d] * 360, z + RS8[d] * 360); }
           rel = ((h - a1 / 8) / 120 + (h - a2 / 8) / 360) * 0.5;
         }
-        l2b[k * 2] = lc5[0] * 255; l2b[k * 2 + 1] = clamp(1 + rel * 0.8, 0.5, 1) * 255;
+        l2b[k * 4] = lc5[0] * 255; l2b[k * 4 + 1] = clamp(1 + rel * 0.8, 0.5, 1) * 255; l2b[k * 4 + 2] = lc5[1] * 255;
       }
       uv[k * 2] = x / 160; uv[k * 2 + 1] = z / 160;
       if (hp < mn) mn = hp; if (hp > mx) mx = hp;
     } if (T && performance.now() > T.dl) yield; }
-    if (L >= 2) { nodeBlur(col, 3, 1); nodeBlur(lcb, 4, 1); nodeBlur(l2b, 2, 0); }
+    if (L >= 2) { nodeBlur(col, 3, 1); nodeBlur(lcb, 4, 1); nodeBlur(l2b, 4, 0); }
     // the skirt hides the step to a neighbour of the next level; 0.6 s covers the sharper heights of the levels from L2 up
     const drop = s * 0.6 + 20;
     for (let r = 0; r < ring.length; r++) {
       const e = ring[r], k = V1 * V1 + r;
       for (let c = 0; c < 3; c++) { pos[k * 3 + c] = pos[e * 3 + c]; nor[k * 3 + c] = nor[e * 3 + c]; col[k * 3 + c] = col[e * 3 + c]; }
       for (let c = 0; c < 4; c++) lcb[k * 4 + c] = lcb[e * 4 + c];
-      l2b[k * 2] = l2b[e * 2]; l2b[k * 2 + 1] = l2b[e * 2 + 1];
+      for (let c = 0; c < 3; c++) l2b[k * 4 + c] = l2b[e * 4 + c];
       pos[k * 3 + 1] -= drop; uv[k * 2] = uv[e * 2]; uv[k * 2 + 1] = uv[e * 2 + 1];
     }
     const g = new THREE.BufferGeometry();
@@ -1612,7 +1706,7 @@ if (rlW > 0.0) { vec2 rl = (texture2D(uRel, (vWP.xz - uRelP.xy) * uRelP.zw).rg *
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     g.setAttribute('lc', new THREE.BufferAttribute(lcb, 4, true));
-    g.setAttribute('lc2', new THREE.BufferAttribute(l2b, 2, true));
+    g.setAttribute('lc2', new THREE.BufferAttribute(l2b, 4, true));
     g.setIndex(sharedIdx);
     g.boundingSphere = new THREE.Sphere(new THREE.Vector3(n.size / 2, (mn + mx) / 2, n.size / 2), Math.hypot(n.size * 0.7072, (mx - mn) / 2 + drop));
     const m = new THREE.Mesh(g, tMat);
@@ -1644,7 +1738,7 @@ if (rlW > 0.0) { vec2 rl = (texture2D(uRel, (vWP.xz - uRelP.xy) * uRelP.zw).rg *
     for (const n of drawn) n.mesh.visible = true;
     if (nJob || want.length) {
       want.sort((a, b) => a.d - b.d);
-      NT.dl = performance.now() + budgetMs;
+      NT.dl = sliceDl(budgetMs);
       for (let i = 0; ;) {
         if (!nJob) { while (i < want.length && want[i].mesh) i++; if (i === want.length) break; nJob = buildNodeG(want[i], NT); }
         if (!nJob.next().done) break;
@@ -1707,6 +1801,7 @@ if (rlW > 0.0) { vec2 rl = (texture2D(uRel, (vWP.xz - uRelP.xy) * uRelP.zw).rg *
     { icao: 'H:KRED', name: 'Kredarica', x: -87076.8, z: -18991.6, r: 11, hdg: 135 },
   ].map((p) => Object.assign(p, { pad: true, w: 2 * p.r, len: 2 * p.r }, padTop(p)));
   padList = PADS;
+  const aptVis = [];   // what of the airports and heliports is hidden by distance (updateAirports)
   const padAt = (x, z, m = 0) => PADS.find((p) => (x - p.x) ** 2 + (z - p.z) ** 2 < (p.r + m) ** 2) || null;
   {
     // the platform down to the lowest ground under it; on top the edge, the yellow touchdown circle and the H; green lights round it
@@ -1720,9 +1815,13 @@ if (rlW > 0.0) { vec2 rl = (texture2D(uRel, (vWP.xz - uRelP.xy) * uRelP.zw).rg *
     const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
     const top = new THREE.MeshLambertMaterial({ map: tex }), side = new THREE.MeshLambertMaterial({ color: 0x8e8c85 }), lamp = new THREE.MeshBasicMaterial({ color: 0x6dff86 });
     for (const p of PADS) {
-      const ht = p.h - p.lo + 1.5, m = new THREE.Mesh(new THREE.CylinderGeometry(p.r, p.r + 0.5, ht, 56, 1), [side, top, side]);
+      const ht = p.h - p.lo + 1.5, m = new THREE.Mesh(new THREE.CylinderGeometry(p.r, p.r + 0.5, ht, 56, 1), [side, top]);
+      m.geometry.groups = m.geometry.groups.filter((q) => q.materialIndex < 2);   // without the bottom, which lies in the ground
       m.position.set(p.x, p.h - ht / 2, p.z); m.rotation.y = -THREE.MathUtils.degToRad(p.hdg); m.receiveShadow = true; scene.add(m);
-      for (let k = 0; k < 12; k++) { const a = (k / 12) * Math.PI * 2, l = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.18, 0.3), lamp); l.position.set(p.x + Math.cos(a) * (p.r - 0.45), p.h + 0.09, p.z + Math.sin(a) * (p.r - 0.45)); scene.add(l); }
+      aptVis.push({ m, x: p.x, y: p.h, z: p.z, far: 15000, up: 0 });
+      // the twelve lamps in one mesh
+      const ls = new THREE.Mesh(mergeParts(Array.from({ length: 12 }, (_, k) => { const a = (k / 12) * Math.PI * 2; return [new THREE.BoxGeometry(0.3, 0.18, 0.3).translate(Math.cos(a) * (p.r - 0.45), 0.09, Math.sin(a) * (p.r - 0.45)), 0]; }), 1), lamp);
+      ls.position.set(p.x, p.h, p.z); scene.add(ls); aptVis.push({ m: ls, x: p.x, y: p.h, z: p.z, far: 3000, up: 0 });
     }
   }
   // the runway at (x, z): on it, within 20 m of its ends or 4 m of its sides, and m more
@@ -1734,8 +1833,9 @@ if (rlW > 0.0) { vec2 rl = (texture2D(uRel, (vWP.xz - uRelP.xy) * uRelP.zw).rg *
     }
     return null;
   }
+  // 256 x 4096 for a long runway (Brnik has 1.24 pixels a metre along; with 128 x 2048 its 18 m numbers were 11 pixels high)
   function runwayTexture(r) {
-    const cw = 128, chh = 2048, cv = document.createElement('canvas'); cv.width = cw; cv.height = chh;
+    const k2 = r.len > 1500 ? 2 : 1, cw = 128 * k2, chh = 2048 * k2, cv = document.createElement('canvas'); cv.width = cw; cv.height = chh;
     const g = cv.getContext('2d'), sx = cw / r.w, sy = chh / r.len;
     g.setTransform(sx, 0, 0, sy, 0, 0);
     const L = r.len, Wd = r.w, Y = (d) => L - d;
@@ -1776,8 +1876,8 @@ if (rlW > 0.0) { vec2 rl = (texture2D(uRel, (vWP.xz - uRelP.xy) * uRelP.zw).rg *
     g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
     g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
     g.setIndex([0, 1, 2, 0, 2, 3]);
-    const mat = new THREE.MeshLambertMaterial({ map: runwayTexture(r), polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
-    const m = new THREE.Mesh(g, mat); m.receiveShadow = true; aptGroup.add(m);
+    const mat = new THREE.MeshLambertMaterial({ polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+    const m = new THREE.Mesh(g, mat); m.receiveShadow = true; aptGroup.add(m); r.mesh = m;   // its map: rwBlank, rwDraw
     // hangars on the right side of the runway
     const side = 1, off = hw + 70;
     for (let k = 0; k < (r.paved ? 3 : 2); k++) {
@@ -1806,6 +1906,58 @@ if (rlW > 0.0) { vec2 rl = (texture2D(uRel, (vWP.xz - uRelP.xy) * uRelP.zw).rg *
       }
     }
   }
+  // A runway's texture is drawn when the camera comes within 25 km of it, one a call of updateAirports, and freed beyond 45 km: all 35
+  // drawn at load took 37 MB of canvases, at half the sharpness. Until then it has a single texel of the texture's mean
+  // colour, grass or asphalt (a map from the start, so that no shader changes in flight)
+  const rwBlank = [[135, 170, 94], [106, 108, 112]].map((c) => { const t = new THREE.DataTexture(new Uint8Array([...c, 255]), 1, 1); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; });
+  // the grain of the surface near the camera, one read of the ground's fine noise: mostly its slopes (g, b), which have the
+  // grain without the blotches, and a little of its height (r). Turned against the runway, so that its repeats (3 m) do not
+  // line up with the markings; the paint takes a third of it. Gone at 160 m, where a repeat would begin to show as a pattern
+  function rwGrain(sh, r) {
+    sh.uniforms.uDetW = TU.uDetW; sh.uniforms.uRwS = { value: new THREE.Vector2(r.w, r.len) };
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uDetW; uniform vec2 uRwS;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+{
+  float gnD = length(vViewPosition);
+  if (gnD < 160.0) {
+    vec2 gnP = vMapUv * uRwS;
+    vec3 gnT = texture2D(uDetW, vec2(0.8 * gnP.x + 0.6 * gnP.y, 0.8 * gnP.y - 0.6 * gnP.x) / 3.0).rgb;
+    float gnK = (1.0 - smoothstep(40.0, 160.0, gnD)) * (1.0 - 0.7 * smoothstep(0.25, 0.6, diffuseColor.g));
+    diffuseColor.rgb *= 1.0 + ((gnT.g + gnT.b - 1.004) * 3.5 + (gnT.r - 0.49) * 0.25) * gnK;
+  }
+}`);
+  }
+  for (const r of RW) { r.tex = null; r.mesh.material.map = rwBlank[r.paved ? 1 : 0]; if (GQ > 0) r.mesh.material.onBeforeCompile = (sh) => rwGrain(sh, r); }
+  function rwDraw(r) {
+    const t = r.tex = runwayTexture(r); renderer.initTexture(t);
+    t.image.width = t.image.height = 0;   // it is on the graphics card now: the canvas gives its memory back
+    r.mesh.material.map = t;
+  }
+  // What of the airports is drawn (aptVis: a mesh, where it is, how far it is seen and how much further per metre the camera is
+  // above it). They were culled by the view alone, and 31 to 43 meshes smaller than a pixel were drawn in an average one. A hangar
+  // is two pixels wide at 15 km; from high up, with no hills in between, it is seen up to 30 km. Collisions (obStatic) go by the boxes
+  for (const m of aptGroup.children) {
+    const r = RW.find((q) => q.mesh === m);
+    aptVis.push(r ? { m, x: (r.ax + r.bx) / 2, y: r.elev, z: (r.az + r.bz) / 2, far: 40000 + r.len / 2, up: 0 } : { m, x: m.position.x, y: m.position.y, z: m.position.z, far: 15000, up: 3 });
+  }
+  let aptT = 0, aptX = 1e9, aptZ = 1e9;
+  // once a second, or at once after a jump of the camera (a new start): what is near enough is shown, and the nearest runway
+  // without a texture gets one. In the very first picture everything is drawn, also what is out of view, so that no shader
+  // is made later in flight when the first hangar comes near
+  function updateAirports(cp, dt) {
+    if ((aptT -= dt) > 0 && Math.abs(cp.x - aptX) + Math.abs(cp.z - aptZ) < 1500) return;
+    const all = aptX === 1e9; aptT = all ? 0 : 1; aptX = cp.x; aptZ = cp.z;
+    for (const v of aptVis) { v.m.frustumCulled = !all; v.m.visible = all || Math.hypot(cp.x - v.x, cp.z - v.z) < v.far + v.up * clamp(cp.y - v.y, 0, 5000); }
+    let next = null, nd = 25000;
+    for (const r of RW) {
+      const al = clamp((cp.x - r.ax) * r.ux + (cp.z - r.az) * r.uz, 0, r.len), d = Math.hypot(cp.x - r.ax - r.ux * al, cp.z - r.az - r.uz * al);
+      if (!r.tex) { if (d < nd) { nd = d; next = r; } } else if (d > 45000) { r.tex.dispose(); r.tex = null; r.mesh.material.map = rwBlank[r.paved ? 1 : 0]; }
+    }
+    if (next) rwDraw(next);
+  }
+  // after a lost graphics context (see glBack): the canvases are gone, so the runways near by are drawn again, the nearest at
+  // once. On its own and not in glBack, which can run while the game still loads
+  canvas.addEventListener('webglcontextrestored', () => { for (const r of RW) { r.tex = null; r.mesh.material.map = rwBlank[r.paved ? 1 : 0]; } aptT = 0; });
   const papi = new THREE.InstancedMesh(new THREE.BoxGeometry(2.4, 1.3, 1.3), new THREE.MeshBasicMaterial({ color: 0xffffff }), papiList.length);
   { const m = new THREE.Matrix4(); papiList.forEach((p, i) => { m.makeTranslation(p.x, p.y, p.z); papi.setMatrixAt(i, m); papi.setColorAt(i, new THREE.Color(0xffffff)); }); papi.computeBoundingSphere(); scene.add(papi); }
   const PW = new THREE.Color(0xffffff), PR = new THREE.Color(0xff2a1a);
@@ -1813,7 +1965,7 @@ if (rlW > 0.0) { vec2 rl = (texture2D(uRel, (vWP.xz - uRelP.xy) * uRelP.zw).rg *
   await tick('Postavljam mesta …', 0.88);
   // ---------------------------------------------------------------- towns
   const boxG = new THREE.BoxGeometry(1, 1, 1); boxG.translate(0, 0.5, 0);
-  boxG.setIndex([...boxG.index.array].filter((v, i) => i < 18 || i > 23));   // without the bottom (the fourth face), which lies 2 m under the ground
+  boxG.setIndex([...boxG.index.array].filter((v, i) => i < 18 || i > 23));   // without the bottom (the fourth face), which lies 4 m under the ground
   const roofG = new THREE.BufferGeometry();
   roofG.setAttribute('position', new THREE.Float32BufferAttribute([
     -0.5, 0, -0.5, -0.5, 0.5, 0, 0.5, 0.5, 0, -0.5, 0, -0.5, 0.5, 0.5, 0, 0.5, 0, -0.5,
@@ -1821,6 +1973,7 @@ if (rlW > 0.0) { vec2 rl = (texture2D(uRel, (vWP.xz - uRelP.xy) * uRelP.zw).rg *
     -0.5, 0, -0.5, -0.5, 0, 0.5, -0.5, 0.5, 0, 0.5, 0, 0.5, 0.5, 0, -0.5, 0.5, 0.5, 0], 3));
   roofG.computeVertexNormals();
   const wallMat = new THREE.MeshLambertMaterial(), roofMat = new THREE.MeshLambertMaterial();
+  wallMat.defines = { HOUSE_FINE: GQ > 0 ? 1 : 0 };   // the felt on blocks and the darker foot of walls: not at the lowest level
   // snow on buildings: where the ground and the trees have it (uSnow, the snow line uSnowH), on what faces up. top is GLSL for
   // the share of it a vertex takes: all of it up to a slope of 44 degrees, none from 63 (walls, spires). Worked out per vertex,
   // and lit like everything else (the roofs used to glow white, also the ones below the snow line)
@@ -1864,13 +2017,24 @@ float hh3(vec3 p) { p = fract(p * vec3(0.1031, 0.103, 0.0973)); p += dot(p, p.yz
   vec3 hEm = vec3(0.0);
   {
     vec3 an = abs(vHN);
-    float sx = step(0.5, an.x), u = mix(vHL.x, vHL.z, sx), hw = mix(vHD.x, vHD.y, sx), yy = vHL.y - 2.0;
+    float sx = step(0.5, an.x), u = mix(vHL.x, vHL.z, sx), hw = mix(vHD.x, vHD.y, sx), yy = vHL.y - 4.0;
     float n = floor(2.0 * hw / 3.2), fx = (u + hw) * max(n, 1.0) / (2.0 * hw), fy = yy / 2.9;
     float fw = max(fwidth(fx), fwidth(fy)), fk = clamp(fw * 2.0 - 0.3, 0.0, 1.0);
-    float on = step(an.y, 0.5) * step(0.5, n) * step(0.0, yy) * step(floor(fy) * 2.9 + 2.4, vHD.z - 2.0);
+    float on = step(an.y, 0.5) * step(0.5, n) * step(0.0, yy) * step(floor(fy) * 2.9 + 2.4, vHD.z - 4.0);
     float wx = smoothstep(0.28, 0.33, fract(fx)) * (1.0 - smoothstep(0.67, 0.72, fract(fx)));
     float wy = smoothstep(0.3, 0.35, fract(fy)) * (1.0 - smoothstep(0.76, 0.81, fract(fy)));
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.15, 0.17, 0.2), mix(wx * wy, 0.2, fk) * on * 0.7);
+#if HOUSE_FINE
+    if (an.y > 0.5) {
+      // the flat top of a block (a house has its roof over it): dark felt inside a pale rim, here and there the housing of a
+      // lift. rp is half a pixel in metres: far off the rim grows wider and fainter by it instead of glittering
+      float rim = min(vHD.x - abs(vHL.x), vHD.y - abs(vHL.z)), rp = fw * 1.7;
+      vec2 rq = vHL.xz / 6.0, rf = abs(fract(rq) - 0.5);
+      float hb = step(0.86, hh3(vec3(floor(rq), vHS.x * 0.013))) * step(max(rf.x, rf.y), 0.3) * step(2.5, rim);
+      float ft = 0.1 + 0.07 * hh3(vec3(vHS * 0.0137, 2.9));
+      diffuseColor.rgb = mix(vec3(ft * (1.0 + 0.9 * mix(hb, 0.05, fk))), diffuseColor.rgb * 0.85, 1.0 - smoothstep(0.4 - rp, 0.6 + rp, rim));
+    } else diffuseColor.rgb *= 0.74 + 0.26 * smoothstep(0.0, 1.8, yy);   // walls are darker over their lowest 1.8 m: damp, and little sky
+#endif
     if (uNight > 0.01) {
       float h = hh3(vec3(floor(fx) + 7.0 * (vHN.x + 2.0 * vHN.z), floor(fy), dot(vHS, vec2(0.37, 0.61))));
       vec3 lc = h < 0.3 ? vec3(1.0, 0.7, 0.38) : h < 0.42 ? vec3(0.8, 0.86, 1.0) : vec3(0.0);
@@ -1900,17 +2064,24 @@ float hh3(vec3 p) { p = fract(p * vec3(0.1031, 0.103, 0.0973)); p += dot(p, p.yz
   // buildings near the camera: along OpenStreetMap streets, where ESA WorldCover says it is built up
   // BL_R: how far the houses reach. BL_B: chunks that come this near are built, 500 m ahead
   const BL_CH = 1600, BL_R = q3(1600, 2400, 4300), BL_B = BL_R + 500, houses = new Map();
-  const _m4 = new THREE.Matrix4(), _q4 = new THREE.Quaternion(), _s4 = V3(), _p4 = V3(), YUP = new THREE.Vector3(0, 1, 0);
+  const _m4 = new THREE.Matrix4(), _q4 = new THREE.Quaternion(), _s4 = V3(), _p4 = V3(), YUP = new THREE.Vector3(0, 1, 0), _hCol = new THREE.Color();
   // tall blocks only in the centres of towns
   const CITY = D.places.filter((p) => p.t <= 3).map((p) => ({ x: p.x, z: p.z, R: [0, 5200, 2600, 1300][p.t], t: p.t }));
   const cityAt = (x, z, CL = CITY) => { let best = 0; for (const c of CL) { const d = Math.hypot(c.x - x, c.z - z); if (d < c.R) best = Math.max(best, (1 - d / c.R) * (c.t === 1 ? 1 : c.t === 2 ? 0.75 : 0.45)); } return best; };
+  // The height a house stands at: on the ground as it is drawn at its middle, half a metre down where that falls away, but not under
+  // its lowest corner, and at most 3.5 m over it: the walls go 4 m down, and no daylight shows under them. (It was the lowest of
+  // three points of the finer terrain: on the slopes of narrow valleys one house in seven had the ground over half its wall)
+  function houseSeat(x, z, ux, uz, w, d) {
+    const a = ux * w / 2, b = uz * w / 2, c = -uz * d / 2, e = ux * d / 2, lo = Math.min(groundH(x + a + c, z + b + e), groundH(x + a - c, z + b - e), groundH(x - a + c, z - b + e), groundH(x - a - c, z - b - e));
+    return clamp(groundH(x, z) - 0.5, lo, lo + 3.5);
+  }
   // houses stand along the real streets (OpenStreetMap), facing them, where the land cover says it is built up
   const HCL = [0, 0, 0.75, 1, 1, 1, 1, 1, 0.45, 0, 0, 0.7, 0, 0, 0, 0];
   // built a little at a time (a few ms per frame), so that entering a town does not stutter
   let hDL = Infinity;
   function buildHouses(ci2, cj2) { hDL = Infinity; const it = houseGen(ci2, cj2); let r; do r = it.next(); while (!r.done); return r.value; }
   function* houseGen(ci2, cj2) {
-    if (!RDS) return buildHousesGrid(ci2, cj2);
+    if (!RDS) return yield* houseMeshes(buildHousesGrid(ci2, cj2));
     const ox = X0 + ci2 * BL_CH, oz = Z0 + cj2 * BL_CH, L = [], OG = 4, ON = BL_CH / OG, occ = new Uint8Array(ON * ON);
     const CL = CITY.filter((c) => Math.hypot(c.x - ox - BL_CH / 2, c.z - oz - BL_CH / 2) < c.R + BL_CH), cty_ = (x, z) => (CL.length ? cityAt(x, z, CL) : 0);
     const cell = (x, z) => { const i = Math.floor((x - ox) / OG), j = Math.floor((z - oz) / OG); return i >= 0 && j >= 0 && i < ON && j < ON ? j * ON + i : -1; };
@@ -1932,7 +2103,7 @@ float hh3(vec3 p) { p = fract(p * vec3(0.1031, 0.103, 0.0973)); p += dot(p, p.yz
       const h0 = leafH(x, z), hx = leafH(x + ux * w * 0.5, z + uz * w * 0.5), hz = leafH(x - uz * d * 0.5, z + ux * d * 0.5);
       if (Math.abs(hx - h0) > 3.5 + w * 0.12 || Math.abs(hz - h0) > 3.5 + d * 0.12) return false;
       foot(x, z, ux, uz, w / 2 + 2, d / 2 + 2, true);
-      L.push([x, Math.min(h0, hx, hz), z, w, hh, d, Math.atan2(-uz, ux), big, col]);
+      L.push([x, houseSeat(x, z, ux, uz, w, d), z, w, hh, d, Math.atan2(-uz, ux), big, col]);
       return true;
     };
     const chs = rdChains(ox - 70, oz - 70, ox + BL_CH + 70, oz + BL_CH + 70, []).sort((a, b) => (a.c & 15) - (b.c & 15));
@@ -1964,6 +2135,7 @@ float hh3(vec3 p) { p = fract(p * vec3(0.1031, 0.103, 0.0973)); p += dot(p, p.yz
             const ub = urbAt((sx - X0) / CELL - 0.5, (sz - Z0) / CELL - 0.5);
             if (ub > 0.55) adv = 8 + r0 * 6;
             if (ub > 0.02) {
+              if (performance.now() > hDL) yield;   // (a street can have hundreds of houses)
               const cty = ub > 0.45 ? cty_(sx, sz) : 0;
               for (let side = -1; side <= 1; side += 2) {
                 const h1 = hash2(hi + n * 7 + side * 101, hj + n * 13), h2 = hash2(hj - n * 11 + side * 37, hi + n * 5), h3 = hash2(hi * 3 + n + side, hj * 5 - n);
@@ -1993,7 +2165,7 @@ float hh3(vec3 p) { p = fract(p * vec3(0.1031, 0.103, 0.0973)); p += dot(p, p.yz
     // fill the inside of large built-up blocks, turned like the streets around them
     const G = 22, gi0 = Math.round(ox / G), gj0 = Math.round(oz / G), NG = Math.ceil(BL_CH / G);
     for (let b = 0; b < NG; b++) for (let a = 0; a < NG; a++) {
-      if (a === 0 && performance.now() > hDL) yield;
+      if (!(a & 7) && performance.now() > hDL) yield;
       const gi = gi0 + a, gj = gj0 + b, x = gi * G + (hash2(gi + 5, gj) - 0.5) * 8, z = gj * G + (hash2(gi, gj + 9) - 0.5) * 8;
       const ub = urbAt((x - X0) / CELL - 0.5, (z - Z0) / CELL - 0.5);
       if (ub < 0.5 || hash2(gi - 31, gj + 17) > (ub - 0.45) * 1.6) continue;
@@ -2003,19 +2175,27 @@ float hh3(vec3 p) { p = fract(p * vec3(0.1031, 0.103, 0.0973)); p += dot(p, p.yz
       const w = big ? 16 + hash2(gi + 3, gj) * 22 : 8 + hash2(gi, gj - 4) * 6, d = big ? 12 + hash2(gi + 2, gj) * 12 : 7 + hash2(gi - 4, gj) * 5;
       place(x, z, ux, uz, w, d, big ? 9 + hash2(gi, gj + 33) * (8 + 16 * cty * cty) : 5 + hash2(gi + 8, gj) * 3.5, big, hash2(gi - 7, gj + 3));
     }
-    return houseMeshes(L);
+    return yield* houseMeshes(L);
   }
-  function houseMeshes(L) {
+  // the instances are made in slices too, and nothing is in the scene before the last one
+  function* houseMeshes(L) {
     const nr = L.filter((q) => !q[7]).length, walls = new THREE.InstancedMesh(boxG, wallMat, Math.max(1, L.length)), roofs = new THREE.InstancedMesh(roofG, roofMat, Math.max(1, nr));
-    let nw = 0, nn = 0;
+    const box = new THREE.Box3(); let nw = 0, nn = 0;
     for (const [x, y, z, w, hh, d, ang, big, c] of L) {
+      if (!(nw & 127) && performance.now() > hDL) yield;
       _q4.setFromAxisAngle(YUP, ang);
-      _m4.compose(_p4.set(x, y - 2, z), _q4, _s4.set(w, hh + 2, d)); walls.setMatrixAt(nw, _m4);
-      walls.setColorAt(nw++, big ? BLOCKC[(c * BLOCKC.length) | 0] : WALLC[(c * WALLC.length) | 0]);
-      if (!big) { _m4.compose(_p4.set(x, y + hh, z), _q4, _s4.set(w + 1.2, 2 * roofH(d, c), d + 1.2)); roofs.setMatrixAt(nn, _m4); roofs.setColorAt(nn++, ROOFC[((c * 7.3) % 1 * ROOFC.length) | 0]); }
+      // every house a little brighter or darker than its neighbours of the same colour, its tiles from weathered to new
+      _m4.compose(_p4.set(x, y - 4, z), _q4, _s4.set(w, hh + 4, d)); walls.setMatrixAt(nw, _m4);
+      walls.setColorAt(nw++, _hCol.copy(big ? BLOCKC[(c * BLOCKC.length) | 0] : WALLC[(c * WALLC.length) | 0]).multiplyScalar(0.9 + 0.2 * ((c * 13.7) % 1)));
+      if (!big) { _m4.compose(_p4.set(x, y + hh, z), _q4, _s4.set(w + 1.2, 2 * roofH(d, c), d + 1.2)); roofs.setMatrixAt(nn, _m4); roofs.setColorAt(nn++, _hCol.copy(ROOFC[((c * 7.3) % 1 * ROOFC.length) | 0]).multiplyScalar(0.78 + 0.4 * ((c * 11.3) % 1))); }
+      const r = Math.hypot(w + 1.2, d + 1.2) / 2;
+      box.min.min(_p4.set(x - r, y - 4, z - r)); box.max.max(_p4.set(x + r, y + hh + (big ? 0 : roofH(d, c)), z + r));
     }
     walls.count = nw; roofs.count = nn; walls.userData.L = L;
-    for (const im of [walls, roofs]) { im.computeBoundingSphere(); scene.add(im); }
+    // one sphere for both, round the box of all houses: three's own goes through every instance twice, a third of the work here
+    walls.boundingSphere = roofs.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+    // drawn before the ground, as the trees are: its shader, the dearest in the game, is then not run under the houses
+    for (const im of [walls, roofs]) { im.renderOrder = -1; scene.add(im); }
     return [walls, roofs];
   }
   function buildHousesGrid(ci2, cj2) {
@@ -2035,12 +2215,12 @@ float hh3(vec3 p) { p = fract(p * vec3(0.1031, 0.103, 0.0973)); p += dot(p, p.yz
       const ang = hash2(Math.floor(x / 400), Math.floor(z / 400)) * Math.PI + (hash2(gi, gj) < 0.15 ? Math.PI / 2 : 0) + (hash2(gi + 1, gj + 1) - 0.5) * 0.12;
       L.push([x, h0, z, w, hh, d, ang, big, hash2(gi - 7, gj + 3)]);
     }
-    return houseMeshes(L);
+    return L;
   }
   function updateHouses(p, agl, dt) {
     const show = agl < 4500, c0 = Math.floor((p.x - X0) / BL_CH), r0 = Math.floor((p.z - Z0) / BL_CH), rc = Math.ceil(BL_B / BL_CH), hc = BL_CH / 2, R = TU.uHouR;
     if (show && hJob) {
-      hDL = performance.now() + (houses.size < 4 ? 14 : q3(3, 4, 7));
+      hDL = sliceDl(houses.size < 4 ? 14 : q3(3, 4, 7));
       const r = hJob.it.next();
       if (r.done) { houses.set(hJob.key, { ims: r.value, cx: hJob.cx, cz: hJob.cz }); hJob = null; }
     }
@@ -2204,19 +2384,21 @@ float hh3(vec3 p) { p = fract(p * vec3(0.1031, 0.103, 0.0973)); p += dot(p, p.yz
   const RFF = [0x6b6e72, 0x7a7c7e, 0x5d6166, 0x84837f].map(C3);
   const CHW = [0xf2eee5, 0xeee4cf, 0xf4f0e8, 0xe9e0cc].map(C3), CHR = [0x9b4a34, 0x8b3f2d, 0xa65a3c, 0x7a6558].map(C3), SPR = [0x47504c, 0x5d8a76, 0x8b3f2d, 0x3e4347, 0x5d8a76].map(C3);
   const ZCONC = C3(0xbdbab3), RED = C3(0xc8322a), WHT = C3(0xf1f1ee), COOL = C3(0xd2d1cb), COOLI = C3(0x8e8d89), STEEL = C3(0xa9adb1);
-  const NOW = -1e4, FLOOD = -2e4;
+  const NOW = -1e4, FLOOD = -2e4, BELL = -4e4;
   const GB = () => ({ p: [], n: [], c: [], w: [], i: [], v: 0 });
   function gV(g, x, y, z, nx, ny, nz, c, u, wb) { g.p.push(x, y, z); g.n.push(nx, ny, nz); g.c.push(c.r, c.g, c.b); g.w.push(u, wb); return g.v++; }
   function ccw(xs, zs) { let a = 0; for (let k = 0, n = xs.length; k < n; k++) { const k2 = (k + 1) % n; a += xs[k] * zs[k2] - xs[k2] * zs[k]; } return a <= 0; }
   function gWalls(g, xs, zs, y0, y1, col, wb) {
-    const n = xs.length, f = ccw(xs, zs); let u = 0;
+    const n = xs.length, f = ccw(xs, zs);
     for (let s = 0; s < n; s++) {
       const k = f ? s : n - 1 - s, k2 = f ? (s + 1) % n : (n - 2 - s + n) % n;
       const ax = xs[k], az = zs[k], bx = xs[k2], bz = zs[k2], dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz);
       if (l < 0.01) continue;
-      const nx = -dz / l, nz = dx / l;
-      const i0 = gV(g, ax, y0, az, nx, 0, nz, col, u, wb), i1 = gV(g, bx, y0, bz, nx, 0, nz, col, u + l, wb), i2 = gV(g, bx, y1, bz, nx, 0, nz, col, u + l, wb), i3 = gV(g, ax, y1, az, nx, 0, nz, col, u, wb);
-      g.i.push(i0, i1, i2, i0, i2, i3); u += l;
+      // u: whole bays of windows on every wall (zgMat has one in 3.3 m), so that none is cut by a corner, and none at all on a wall
+      // too short for one; each wall starts at a number of its own, so that not the same windows are lit on it at night
+      const nx = -dz / l, nz = dx / l, ua = s * 16 * 3.3, ub = ua + (l < 2.6 ? 0 : Math.max(1, Math.round(l / 3.3))) * 3.3;
+      const i0 = gV(g, ax, y0, az, nx, 0, nz, col, ua, wb), i1 = gV(g, bx, y0, bz, nx, 0, nz, col, ub, wb), i2 = gV(g, bx, y1, bz, nx, 0, nz, col, ub, wb), i3 = gV(g, ax, y1, az, nx, 0, nz, col, ua, wb);
+      g.i.push(i0, i1, i2, i0, i2, i3);
     }
   }
   function gCap(g, xs, zs, y, col) {
@@ -2265,10 +2447,30 @@ float hh3(vec3 p) { p = fract(p * vec3(0.1031, 0.103, 0.0973)); p += dot(p, p.yz
     for (let s = 0; s < seg; s++) { const b0 = o + s * 2, t0 = b0 + 1, b1 = b0 + 2, t1 = b0 + 3; if (inner) g.i.push(b0, b1, t0, b1, t1, t0); else g.i.push(b0, t0, b1, b1, t0, t1); }
     if (cap) { const c0 = gV(g, x, y1, z, 0, 1, 0, cap, 0, NOW), r = g.v; for (let s = 0; s <= seg; s++) { const a = (s / seg) * Math.PI * 2; gV(g, x + Math.cos(a) * r1, y1, z + Math.sin(a) * r1, 0, 1, 0, cap, 0, NOW); } for (let s = 0; s < seg; s++) g.i.push(c0, r + s + 1, r + s); }
   }
+  // A church tower of width w from tb (the ground) to top, with a roof sh high: a shaft, under the roof a belfry with an opening on
+  // each side (drawn by zgMat: aw.x runs over the four sides, aw.y from BELL at its foot to BELL - 100 at its top), and a spire or an
+  // onion dome. ONP is the outline of the dome: radius (share of half the width of the roof) and height (share of sh)
+  const ONP = [[1.08, 0], [1.22, 0.1], [1.12, 0.24], [0.62, 0.4], [0.34, 0.5], [0.4, 0.58], [0.16, 0.78], [0.02, 1]];
+  function gTower(g, x, z, ux, uz, w, tb, top, sh, wc, sc, onion) {
+    const hB = Math.min(1.2 * w, 0.3 * (top - tb)), yb = hB > 1.5 ? top - hB : top, r = w / 2 + 0.3;
+    gBox(g, x, z, ux, uz, w / 2, w / 2, tb - 3, yb, wc, null, FLOOD - tb);
+    if (yb < top) {
+      const o = g.v * 2; gBox(g, x, z, ux, uz, w / 2, w / 2, yb, top, wc, null, BELL);
+      for (let k = 0; k < 16; k++) { g.w[o + k * 2] = (k >> 2) + (k % 4 === 1 || k % 4 === 2 ? 1 : 0); if (k % 4 > 1) g.w[o + k * 2 + 1] = BELL - 100; }   // (gWalls: two corners at the foot, two at the top)
+    }
+    if (!onion) return gSpire(g, x, z, ux, uz, r, top, sh, sc);
+    if (sc === SPR[2]) sc = SPR[1];   // a dome is sheet metal, never tiles
+    const P = (a, c) => [x + ux * a - uz * c, z + uz * a + ux * c], Q = [P(-r, -r), P(r, -r), P(r, r), P(-r, r)];
+    gCap(g, Q.map((p) => p[0]), Q.map((p) => p[1]), top, sc);
+    for (let s = 0; s + 1 < ONP.length; s++) gCyl(g, x, z, r * ONP[s][0], r * ONP[s + 1][0], top + sh * ONP[s][1], top + sh * ONP[s + 1][1], sc, 8, null, false);
+  }
   // cooling tower shell, drawn and for collisions: radius (share of the base radius) at height (share, from 3 m below the base)
   const CTP = [[1, 0], [0.86, 0.25], [0.72, 0.55], [0.64, 0.78], [0.65, 0.9], [0.69, 1]];
   function zgGeo(g, q) {
     const b = zgBase(q), hs = hash2(Math.round(q.x), Math.round(q.z));
+    // half of the churches carry an onion dome (of 112 triangles: none at the lowest level), few in Italy (3), where the bell
+    // towers end in a pyramid
+    const onion = (q.k === 1 || q.k === 2) && GQ > 0 && hash2(Math.round(q.x) + 77, Math.round(q.z) - 31) < (ctryAt(q.x, q.z) === 3 ? 0.1 : 0.5);
     if (q.k === 0) {
       const col = FAC[q.col % FAC.length];
       gWalls(g, q.xs, q.zs, b - 3, b + q.h, col, q.h > 11 ? b : NOW); gCap(g, q.xs, q.zs, b + q.h, RFF[q.col % RFF.length]);
@@ -2277,18 +2479,17 @@ float hh3(vec3 p) { p = fract(p * vec3(0.1031, 0.103, 0.0973)); p += dot(p, p.yz
       gBox(g, q.x, q.z, q.ux, q.uz, q.L / 2, q.W / 2, b - 3, b + q.wh, wc, null, FLOOD - b);
       gGable(g, q.x, q.z, q.ux, q.uz, q.L / 2 + 0.6, q.W / 2 + 0.6, b + q.wh, q.rh, rc, wc);
       const tx = q.x + q.ux * q.off, tz = q.z + q.uz * q.off, tb = Math.min(b, leafH(tx, tz)), sh = Math.max(q.h * 0.24, q.tw * 1.3), top = Math.max(b + q.h - sh, b + q.wh + q.rh + Math.min(6, q.tw));
-      gBox(g, tx, tz, q.ux, q.uz, q.tw / 2, q.tw / 2, tb - 3, top, wc, null, FLOOD - tb);
-      gSpire(g, tx, tz, q.ux, q.uz, q.tw / 2 + 0.3, top, sh, sc);
+      gTower(g, tx, tz, q.ux, q.uz, q.tw, tb, top, sh, wc, sc, onion);
     } else if (q.k === 2) {
       const wc = CHW[(hs * CHW.length) | 0], sc = SPR[((hs * 3.7) % 1 * SPR.length) | 0], sh = Math.max(q.h * 0.24, q.w * 1.3);
-      gBox(g, q.x, q.z, q.ux, q.uz, q.w / 2, q.w / 2, b - 3, b + q.h - sh, wc, null, FLOOD - b); gSpire(g, q.x, q.z, q.ux, q.uz, q.w / 2 + 0.3, b + q.h - sh, sh, sc);
+      gTower(g, q.x, q.z, q.ux, q.uz, q.w, b, b + q.h - sh, sh, wc, sc, onion);
     } else if (q.k === 3) {
-      // chimney: concrete, red and white bands at the top of tall ones (aviation marking)
+      // chimney: concrete, red and white bands at the top of tall ones (aviation marking: the topmost is red)
       const r1 = q.r * 0.62, rAt = (f) => q.r + (r1 - q.r) * f, seg = q.h > 100 ? 16 : 10;
       if (q.h < 60) gCyl(g, q.x, q.z, q.r, r1, b - 3, b + q.h, ZCONC, seg, C3(0x2f2f2f), false);
       else {
         const f0 = 0.72; gCyl(g, q.x, q.z, q.r, rAt(f0), b - 3, b + q.h * f0, ZCONC, seg, null, false);
-        for (let s = 0; s < 4; s++) { const fa = f0 + ((1 - f0) * s) / 4, fb = f0 + ((1 - f0) * (s + 1)) / 4; gCyl(g, q.x, q.z, rAt(fa), rAt(fb), b + q.h * fa, b + q.h * fb, s % 2 ? WHT : RED, seg, s === 3 ? C3(0x2f2f2f) : null, false); }
+        for (let s = 0; s < 5; s++) { const fa = f0 + ((1 - f0) * s) / 5, fb = f0 + ((1 - f0) * (s + 1)) / 5; gCyl(g, q.x, q.z, rAt(fa), rAt(fb), b + q.h * fa, b + q.h * fb, s % 2 ? WHT : RED, seg, s === 4 ? C3(0x2f2f2f) : null, false); }
       }
     } else if (q.k === 4) {
       // cooling tower: hyperboloid shell, open at the top
@@ -2302,7 +2503,7 @@ float hh3(vec3 p) { p = fract(p * vec3(0.1031, 0.103, 0.0973)); p += dot(p, p.yz
       const r = Math.max(q.r * 0.55, 2), ys = b + q.h * 0.78;
       gCyl(g, q.x, q.z, r * 1.25, r, b - 3, ys, ZCONC, 12, null, false);
       gCyl(g, q.x, q.z, r * 2.4, r * 2.4, ys - q.h * 0.06, ys, ZCONC, 16, ZCONC, false); gCyl(g, q.x, q.z, r, r * 2.4, ys - q.h * 0.09, ys - q.h * 0.06, ZCONC, 16, null, false);
-      for (let s = 0; s < 4; s++) gCyl(g, q.x, q.z, 0.9, 0.7, ys + (q.h * 0.22 * s) / 4, ys + (q.h * 0.22 * (s + 1)) / 4, s % 2 ? WHT : RED, 6, s === 3 ? RED : null, false);
+      for (let s = 0; s < 5; s++) gCyl(g, q.x, q.z, 0.9, 0.7, ys + (q.h * 0.22 * s) / 5, ys + (q.h * 0.22 * (s + 1)) / 5, s % 2 ? WHT : RED, 6, s === 4 ? RED : null, false);
     } else {
       // lattice mast: thin, red and white
       for (let s = 0; s < 7; s++) gBox(g, q.x, q.z, 1, 0, 0.8, 0.8, b - 1 + ((q.h + 1) * s) / 7, b - 1 + ((q.h + 1) * (s + 1)) / 7, s % 2 ? WHT : RED, s === 6 ? RED : null, NOW);
@@ -2331,6 +2532,12 @@ float zh3(vec3 p) { p = fract(p * vec3(0.1031, 0.103, 0.0973)); p += dot(p, p.yz
       float br = zh3(vec3(vAw.y * 0.0113, 2.7, 9.1));
       zEm = mix(lc * wy * wx, vec3(0.95, 0.78, 0.55) * (0.04 + 0.12 * br) * step(0.0, fy), fk);
     }
+  } else if (vAw.y < -35000.0) {
+    // a belfry (gTower): a dark opening with a round head on each side. be: how soft its edges are, half a pixel, by the height
+    float bx = abs(fract(vAw.x) - 0.5), bv = (-40000.0 - vAw.y) * 0.01, be = clamp(fw * 0.02, 0.004, 0.5);
+    float bo = (1.0 - smoothstep(0.22 - be, 0.22 + be, bx)) * smoothstep(0.18 - be, 0.18 + be, bv) * (1.0 - smoothstep(-be, be, bv - 0.62 - sqrt(max(0.0, 0.0484 - bx * bx))));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.05, 0.045, 0.04), 0.9 * bo);
+    zEm = diffuseColor.rgb * vec3(1.0, 0.8, 0.55) * 0.27;   // as bright at night as the top of the floodlit shaft below it
   } else if (vAw.y < -15000.0 && uNight > 0.01) {
     // floodlit churches and bell towers, brightest near the ground
     float hb = max(vWy + vAw.y + 20000.0, 0.0);
@@ -2339,10 +2546,15 @@ float zh3(vec3 p) { p = fract(p * vec3(0.1031, 0.103, 0.0973)); p += dot(p, p.yz
   };
   // a tile of buildings is put together a few milliseconds per frame
   const ZG_MS = q3(3, 4, 7);
+  // A tile is cut into meshes of about so many vertices, each finished in a step that does nothing else: the centre of Trieste has
+  // 54 000, which as one mesh were 2.5 MB made and sent to the card in a single frame
+  const ZG_V = 8000;
   let zgJob = null;
+  // yields nothing when its time is up, or a finished part of the tile; the last part it returns
   function* zgGen(recs) {
-    const g = GB(); let t0 = performance.now();
-    for (const q of recs) { zgGeo(g, q); if (performance.now() - t0 > ZG_MS) { yield; t0 = performance.now(); } }
+    let g = GB(), dl = sliceDl(ZG_MS);
+    for (const q of recs) { if (g.v >= ZG_V) { yield; yield g; g = GB(); dl = sliceDl(ZG_MS); } zgGeo(g, q); if (performance.now() > dl) { yield; dl = sliceDl(ZG_MS); } }
+    if (g.v > ZG_V / 4) yield;
     return g;
   }
   function zgMeshOf(g) {
@@ -2354,6 +2566,12 @@ float zh3(vec3 p) { p = fract(p * vec3(0.1031, 0.103, 0.0973)); p += dot(p, p.yz
     geo.computeBoundingSphere();
     const m = new THREE.Mesh(geo, zgMat); m.matrixAutoUpdate = false; scene.add(m); return m;
   }
+  // one near by (a tile's buildings or bridges): drawn before the ground, like the houses and the trees. Those of farMeshes are not:
+  // they stand behind hills for the most part, and the hills then hide them before their own pixels are worked out
+  function zgNear(g) { const m = zgMeshOf(g); if (m) m.renderOrder = -1; return m; }
+  // the meshes of a tile T are a list, which grows as its parts are finished; null without any
+  function zgPut(T, g) { const m = zgNear(g); if (m) (T.mesh ??= []).push(m); }
+  function zgClear(T) { for (const m of T.mesh ?? []) { scene.remove(m); m.geometry.dispose(); } T.mesh = null; }
   // skyline: the tallest structures are always there (farMeshes)
   const ZGSKY = [], ZGTALL = [];   // ZGTALL: all over 30 m, for the helicopter's autopilot (tallOn)
   if (ZG) for (let j = 0; j < ZG.NZ; j++) for (let i = 0; i < ZG.NX; i++) for (const q of zgParse(i, j)) { if (q.sky) ZGSKY.push(q); if (q.H > 30) ZGTALL.push(q); }
@@ -2361,13 +2579,14 @@ float zh3(vec3 p) { p = fract(p * vec3(0.1031, 0.103, 0.0973)); p += dot(p, p.yz
   function updateTall(cp) {
     if (!ZG) return;
     const TS2 = ZG.TS;
-    for (const T of zgTiles.values()) if (T.mesh) {
+    for (const T of zgTiles.values()) if (T.mesh && !T.busy) {
       const d = Math.hypot(ZG.x0 + (T.i + 0.5) * TS2 - cp.x, ZG.z0 + (T.j + 0.5) * TS2 - cp.z);
-      if (d > ZG_R + TS2) { scene.remove(T.mesh); T.mesh.geometry.dispose(); T.mesh = null; T.built = false; }
+      if (d > ZG_R + TS2) { zgClear(T); T.built = false; }
     }
     if (zgJob) {
-      const r = zgJob.it.next();
-      if (r.done) { const T = zgJob.T; zgJob = null; T.busy = false; T.built = true; T.mesh = zgMeshOf(r.value); }
+      const r = zgJob.it.next(), T = zgJob.T;
+      if (r.value) zgPut(T, r.value);
+      if (r.done) { zgJob = null; T.busy = false; T.built = true; }
       return;
     }
     const i0 = Math.floor((cp.x - ZG_R - ZG.x0) / TS2), i1 = Math.floor((cp.x + ZG_R - ZG.x0) / TS2), j0 = Math.floor((cp.z - ZG_R - ZG.z0) / TS2), j1 = Math.floor((cp.z + ZG_R - ZG.z0) / TS2);
@@ -2434,7 +2653,7 @@ float zh3(vec3 p) { p = fract(p * vec3(0.1031, 0.103, 0.0973)); p += dot(p, p.yz
     }
     for (const hq of obHouse) {
       const [hx, hy, hz, w, hh, d, ang, big, c] = hq;
-      if (y < hy - 2 || y > hy + hh + (big ? 0 : roofH(d, c))) continue;
+      if (y < hy - 4 || y > hy + hh + (big ? 0 : roofH(d, c))) continue;
       const dx = x - hx, dz = z - hz, ca = Math.cos(ang), sa = Math.sin(ang), lx = dx * ca - dz * sa, lz = dx * sa + dz * ca;
       // the gable roof as houseMeshes draws it: the ridge (along lx) roofH over the walls, the eaves on them, 0.6 m out
       if (y > hy + hh + roofH(d, c) * Math.max(0, 1 - Math.abs(lz) / (d / 2 + 0.6))) continue;
@@ -2703,6 +2922,14 @@ float zh3(vec3 p) { p = fract(p * vec3(0.1031, 0.103, 0.0973)); p += dot(p, p.yz
     _tsB.set(K.subarray(0, n * 3)); for (let i = 0, o = 0; i < n; i++) for (let s = _tsI[i] * 3, e = s + 3; s < e; s++) K[o++] = _tsB[s];
     im.instanceMatrix.needsUpdate = im.instanceColor.needsUpdate = true;
   }
+  // a texel of a detail texture as the card reads it near by: bilinear, wrapped (c: the channel)
+  function detRd(D, u, v, c) { const x = (u - Math.floor(u)) * 256 - 0.5, y = (v - Math.floor(v)) * 256 - 0.5, i = Math.floor(x), j = Math.floor(y), tx = x - i, ty = y - j, g = (p, q) => D[((q & 255) * 256 + (p & 255)) * 4 + c]; return ((g(i, j) * (1 - tx) + g(i + 1, j) * tx) * (1 - ty) + (g(i, j + 1) * (1 - tx) + g(i + 1, j + 1) * tx) * ty) / 255; }
+  // The border of a wood as the ground's shader draws it (tMat: f2, out of the same texel of the large noise): 1 inside it,
+  // 0 outside. fo: the share of forest as the vertices carry it. The trees stand by this, so that a wood ends where its floor does
+  function woodAt(x, z, fo) {
+    const D = TU.uDet.value.image.data, u = x / 2600 + 0.31, v = z / 2600 + 0.31;
+    return sstep(0.43, 0.57, fo + (detRd(D, u, v, 0) - TU.uDetM.value.x) * 0.7 + (detRd(D, u, v, 3) - 0.5) * 0.15);
+  }
   // The group of trees of the cell (gi, gj), or null: [x, y, z, height, v, spruces, radius, sx, sz, low, cf]. sx and sz are the
   // slope of the triangle of the drawn ground it stands on, to the east and to the south; low: scrub, which shows in its colour;
   // cf: the share of conifers in the forest there; v: a number that is its own
@@ -2712,7 +2939,10 @@ float zh3(vec3 p) { p = fract(p * vec3(0.1031, 0.103, 0.0973)); p += dot(p, p.yz
     const x = gi * TS + (hash2(gi, gj) - 0.5) * TS * 0.9, z = gj * TS + (hash2(gj + 7, gi - 3) - 0.5) * TS * 0.9;
     if (x < X0 || z < Z0 || x >= XM || z >= ZM) return null;   // nothing grows beyond the map (no terrain is drawn west and north of it)
     const fx = (x - X0) / CELL - 0.5, fz = (z - Z0) / CELL - 0.5, tr = treeAt(fx, fz);
-    if (tr < 0.03 || hash2(gi + 911, gj - 77) > sstep(0.03, 0.85, tr) * 0.96) return null;
+    // inside the border of the wood a group to every cell, outside it one here and there (a tenth of the cells at most): the
+    // groups were scattered by the share itself, so a wood thinned out into the meadow over some hundred metres
+    const wood = tr < 0.03 ? 0 : woodAt(x, z, sstep(0.04, 0.8, tr));
+    if (tr < 0.03 || hash2(gi + 911, gj - 77) > Math.max(wood, 0.1 * sstep(0.03, 0.3, tr)) * 0.96) return null;
     const urb = urbAt(fx, fz);
     if (watAt(fx, fz) > 0.3 || flatAt(fx, fz) > 0.02 || urb > 0.5 || roadAt(x, z) > 30 || padAt(x, z, 30)) return null;
     const y = groundS(x, z, _ts), sx = _ts[0], sz = _ts[1];
@@ -2721,7 +2951,8 @@ float zh3(vec3 p) { p = fract(p * vec3(0.1031, 0.103, 0.0973)); p += dot(p, p.yz
     // As wide as the forest is closed: a tree alone is some 7 m to the middle of its outer limbs, a group in a forest reaches its
     // neighbours. Narrower among houses, and where a road, a river or a building stands within its reach: half as wide, a quarter,
     // and none at all where even that is too wide. So a road through a forest stays a road seen from above
-    let r = (7 + 9 * sstep(0.25, 0.8, tr)) * (0.92 + 0.16 * v) * (1 - 0.5 * sstep(0.08, 0.4, urb));
+    // (inside a wood the crowns close, whatever the cell's share: it is a wood there)
+    let r = (7 + 9 * sstep(0.25, 0.8, Math.max(tr, 0.62 * wood))) * (0.92 + 0.16 * v) * (1 - 0.5 * sstep(0.08, 0.4, urb));
     // Most groups stand far from any road and any building, and a quick look says so: at the coarse blocks of the road mask (nine
     // points no further apart than a block is wide, so every block the group's square touches) and at the tiles of the buildings.
     // The points below are probed for the others only, and only for what the quick look did not rule out
@@ -2778,7 +3009,7 @@ float zh3(vec3 p) { p = fract(p * vec3(0.1031, 0.103, 0.0973)); p += dot(p, p.yz
     const show = agl < 1500, c0 = Math.floor((p.x - X0) / TREE_CH), r0 = Math.floor((p.z - Z0) / TREE_CH), rc = Math.ceil(TREE_R / TREE_CH), hc = TREE_CH / 2;
     treeEye[0] = p.x; treeEye[1] = p.z;
     if (show && tJob) {
-      tDL = performance.now() + (treeChunks.size < 4 ? 12 : q3(2, 3, 5));
+      tDL = sliceDl(treeChunks.size < 4 ? 12 : q3(2, 3, 5));
       const r = tJob.it.next();
       // (ex, ez: where the eye was when the chunk's groups were put in order, which the last slice has just done)
       if (r.done) { treeChunks.set(tJob.key, { ims: r.value, cx: tJob.cx, cz: tJob.cz, ex: p.x, ez: p.z }); tJob = null; }
@@ -3004,7 +3235,7 @@ void main() {
       if (c.on && f !== c.f) { c.f = f; csFade(k * PUFF * SPP, PUFF * SPP, f); }
     }
     if (--csT <= 0) { csT = 2; csSort(p); }
-    if (t > cshT || Math.abs(p.x - cshX) > 2000 || Math.abs(p.z - cshZ) > 2000) { cshT = t + 500; cshX = p.x; cshZ = p.z; cshUpdate(p); }
+    if (t > cshT || Math.abs(p.x - cshX) > 2000 || Math.abs(p.z - cshZ) > 2000) { cshT = t + 500; cshX = p.x; cshZ = p.z; cshUpdate(p); WX.shd = true; }
   }
   // the cloud shadow texture: every sprite as a soft disc where its cloud is, the cloud height their mean height
   let cshT = 0, cshX = 0, cshZ = 0;
@@ -3063,13 +3294,13 @@ void main() {
   let tshJob = null;
   function* tshGen(i0, j0, lx, lz, tanEl) {
     const n = TSH.n, H = TSH.H, m = mips[1];
-    let t = performance.now();
+    let dl = sliceDl(TS_MS);
     for (let j = 0; j < n; j++) {
       const row = clamp(j0 + j, 0, m.h - 1) * m.w;
       for (let i = 0; i < n; i++) H[j * n + i] = m.a[row + clamp(i0 + i, 0, m.w - 1)];
-      if ((j & 31) === 31 && performance.now() - t > TS_MS) { yield; t = performance.now(); }
+      if ((j & 31) === 31 && performance.now() > dl) { yield; dl = sliceDl(TS_MS); }
     }
-    for (let c = 0; c < n; c += 8) { tsSweep(H, TSH.S, n, TSH.c, lx, lz, tanEl, c, Math.min(c + 8, n)); if (performance.now() - t > TS_MS) { yield; t = performance.now(); } }
+    for (let c = 0; c < n; c += 8) { tsSweep(H, TSH.S, n, TSH.c, lx, lz, tanEl, c, Math.min(c + 8, n)); if (performance.now() > dl) { yield; dl = sliceDl(TS_MS); } }
     tsPack(TSH.S, TSH.d);
     TSH.p.x = X0 + i0 * TSH.c; TSH.p.y = Z0 + j0 * TSH.c; TSH.p.z = 1 / (n * TSH.c); TSH.t.needsUpdate = true;
   }
@@ -3119,24 +3350,24 @@ void main() {
     cloudy: 'Strnjena oblačnost okoli 1300 m nad tlemi, nad njo sonce.', rain: 'Nizki oblaki, dež, slabša vidljivost in sunki vetra.',
     storm: 'Nevihtni oblaki, naliv, strele in močni sunki.', fog: 'Megla po dolinah in kotlinah, nad njo jasno.', snow: 'Sneži, pokrajina je bela.',
   };
-  // cu: cumulus share, cuB: their base above the ground, cuS: size; ly: layer (0 none, 1 cloud deck, 2 fog), lyB: deck base above ground,
+  // ci: cirrus, how much of the high sky is under thin cloud; cu: cumulus share, cuB: their base above the ground, cuS: size; ly: layer (0 none, 1 cloud deck, 2 fog), lyB: deck base above ground,
   // lyT: thickness, lyC: deck cover; vis: visibility below the deck; wspd/wgst m/s, wdir: wind from (°); turb: turbulence factor; snowG: snow on the ground
   const WXP = {
-    clear: { cu: 0.35, cuB: 1700, cuS: 1, ly: 0, lyB: 2500, lyT: 600, lyC: 0, vis: 70000, rain: 0, snow: 0, storm: 0, dark: 0, wspd: 3, wgst: 5, wdir: 240, turb: 0.9, snowG: 0, temp: 21 },
-    cloudy: { cu: 0.35, cuB: 800, cuS: 0.9, ly: 1, lyB: 1300, lyT: 700, lyC: 0.94, vis: 30000, rain: 0, snow: 0, storm: 0, dark: 0.3, wspd: 6, wgst: 9, wdir: 230, turb: 1, snowG: 0, temp: 13 },
-    rain: { cu: 0.5, cuB: 420, cuS: 0.8, ly: 1, lyB: 700, lyT: 1800, lyC: 1, vis: 7000, rain: 0.85, snow: 0, storm: 0, dark: 0.6, wspd: 8, wgst: 14, wdir: 220, turb: 1.4, snowG: 0, temp: 9 },
-    storm: { cu: 0.7, cuB: 900, cuS: 1.6, ly: 1, lyB: 1150, lyT: 3200, lyC: 1, vis: 5000, rain: 1, snow: 0, storm: 1, dark: 0.85, wspd: 10, wgst: 22, wdir: 260, turb: 2.6, snowG: 0, temp: 23 },
-    fog: { cu: 0, cuB: 1500, cuS: 1, ly: 2, lyB: 0, lyT: 280, lyC: 1, vis: 700, rain: 0, snow: 0, storm: 0, dark: 0.1, wspd: 1, wgst: 2, wdir: 80, turb: 0.25, snowG: 0, temp: 1 },
-    snow: { cu: 0.3, cuB: 450, cuS: 0.8, ly: 1, lyB: 800, lyT: 1500, lyC: 1, vis: 3500, rain: 0, snow: 0.9, storm: 0, dark: 0.4, wspd: 5, wgst: 8, wdir: 30, turb: 1, snowG: 1, temp: -3 },
+    clear: { ci: 0.3, cu: 0.35, cuB: 1700, cuS: 1, ly: 0, lyB: 2500, lyT: 600, lyC: 0, vis: 70000, rain: 0, snow: 0, storm: 0, dark: 0, wspd: 3, wgst: 5, wdir: 240, turb: 0.9, snowG: 0, temp: 21 },
+    cloudy: { ci: 0.5, cu: 0.35, cuB: 800, cuS: 0.9, ly: 1, lyB: 1300, lyT: 700, lyC: 0.94, vis: 30000, rain: 0, snow: 0, storm: 0, dark: 0.3, wspd: 6, wgst: 9, wdir: 230, turb: 1, snowG: 0, temp: 13 },
+    rain: { ci: 0.5, cu: 0.5, cuB: 420, cuS: 0.8, ly: 1, lyB: 700, lyT: 1800, lyC: 1, vis: 7000, rain: 0.85, snow: 0, storm: 0, dark: 0.6, wspd: 8, wgst: 14, wdir: 220, turb: 1.4, snowG: 0, temp: 9 },
+    storm: { ci: 0.6, cu: 0.7, cuB: 900, cuS: 1.6, ly: 1, lyB: 1150, lyT: 3200, lyC: 1, vis: 5000, rain: 1, snow: 0, storm: 1, dark: 0.85, wspd: 10, wgst: 22, wdir: 260, turb: 2.6, snowG: 0, temp: 23 },
+    fog: { ci: 0.25, cu: 0, cuB: 1500, cuS: 1, ly: 2, lyB: 0, lyT: 280, lyC: 1, vis: 700, rain: 0, snow: 0, storm: 0, dark: 0.1, wspd: 1, wgst: 2, wdir: 80, turb: 0.25, snowG: 0, temp: 1 },
+    snow: { ci: 0.5, cu: 0.3, cuB: 450, cuS: 0.8, ly: 1, lyB: 800, lyT: 1500, lyC: 1, vis: 3500, rain: 0, snow: 0.9, storm: 0, dark: 0.4, wspd: 5, wgst: 8, wdir: 30, turb: 1, snowG: 1, temp: -3 },
   };
-  const WXF = ['cu', 'cuB', 'cuS', 'cuV', 'lyC', 'lyBot', 'lyTop', 'vis', 'visIn', 'rain', 'snow', 'storm', 'dark', 'we', 'wn', 'gst', 'turb', 'snowG', 'snowH'];
+  const WXF = ['ci', 'cu', 'cuB', 'cuS', 'cuV', 'lyC', 'lyBot', 'lyTop', 'vis', 'visIn', 'rain', 'snow', 'storm', 'dark', 'we', 'wn', 'gst', 'turb', 'snowG', 'snowH'];
   let wxOver = null, todOver = null, LND = null;
   const MIS = { on: null, keep: null, pick: null, t0: 0, i: 0, done: false, up: 0 };
   const WX = { t: {}, c: {}, p: WXP.clear, ref: 0, live: null, liveT: 0, liveX: 0, liveZ: 0, busy: false, flash: 0, nextBolt: 6, info: '', lyX: 0, lyZ: 0, lyAt: 0, cut: true };   // lyX, lyZ: how far the deck's pattern has drifted, by lyAt (ms); cut: the weather was put in place at once (see updateThermals)
   function wxTarget(p, ref) {
     const to = ((p.wdir + 180) * Math.PI) / 180, ws = p.w10 ? p.wspd / 0.7 : p.wspd;   // w10: wspd is the wind 10 m above the ground, 0.7 of the wind above the ground layer (wxWindAt)
     return {
-      cu: p.cu, cuB: ref + p.cuB, cuS: p.cuS, cuV: p.storm ? 1.8 : 1, lyC: p.ly ? p.lyC : 0,
+      ci: p.ci, cu: p.cu, cuB: ref + p.cuB, cuS: p.cuS, cuV: p.storm ? 1.8 : 1, lyC: p.ly ? p.lyC : 0,
       lyBot: p.ly === 2 ? -3000 : ref + p.lyB, lyTop: p.ly === 2 ? ref + p.lyT : ref + p.lyB + p.lyT,
       vis: p.vis, visIn: p.ly === 2 ? p.vis : 150, rain: p.rain, snow: p.snow, storm: p.storm, dark: p.dark,
       we: Math.sin(to) * ws, wn: Math.cos(to) * ws, gst: Math.max(0, p.wgst - p.wspd), turb: p.turb,
@@ -3191,18 +3422,26 @@ void main() {
     p.wspd = c.wind_speed_10m ?? 2; p.wgst = Math.max(c.wind_gusts_10m ?? p.wspd, p.wspd); p.wdir = c.wind_direction_10m ?? 0; p.w10 = true;
     p.turb = 0.6 + clamp((p.wgst - p.wspd) / 6, 0, 1.4) + (storm ? 1.2 : 0);
     p.snowG = (c.snow_depth ?? 0) > 0.02 ? 1 : 0;
+    let sk = WMO(code);
     if (fog) Object.assign(p, { cu: cc > 0.6 ? 0.1 : 0, cuB: 1200, ly: 2, lyB: 0, lyT: 300, lyC: 1, vis: clamp(v0, 250, 1500), dark: 0.12 });
     else {
-      const ovc = cc >= 0.85 ? clamp((cc - 0.8) / 0.18, 0.85, 1) : 0;
+      // cloud_cover counts thin high cloud too: on a day of veil cloud 100 % of it and the sun shines through. So a dry sky is
+      // closed by a deck only if half of it or more is low cloud; rain and snow fall from one as before. What the low cloud
+      // leaves of the cover (hi) is cirrus and dims the sun a little. Medium cloud closes the sky as low cloud does (an overcast of
+      // altostratus was a sunny day with a veil); an answer without cloud_cover_mid goes by the low cloud alone
+      const low = c.cloud_cover_low == null ? cc : Math.max(cl, (c.cloud_cover_mid ?? 0) / 100), damp = wet || snowing;
+      const ovc = cc < 0.85 ? 0 : damp ? clamp((cc - 0.8) / 0.18, 0.85, 1) : low >= 0.5 ? clamp(0.85 + (low - 0.5) / 3, 0.85, 1) : 0;
+      const hi = ovc || damp ? 0 : clamp((cc - low) / Math.max(1 - low, 0.01), 0, 1);
+      if (cc >= 0.85 && !ovc) sk = 'visoka oblačnost';
       Object.assign(p, {
-        cu: ovc ? 0.35 : clamp(cc * 1.1, 0, 0.95), cuB: ovc ? Math.max(base * 0.7, 150) : Math.max(base, 600), cuS: storm ? 1.6 : 1,
+        ci: ovc || damp ? 0.5 : hi, cu: ovc ? 0.35 : clamp((damp ? cc : low) * 1.1, 0, 0.95), cuB: ovc ? Math.max(base * 0.7, 150) : Math.max(base, 600), cuS: storm ? 1.6 : 1,
         ly: ovc ? 1 : 0, lyC: ovc, lyB: base, lyT: storm ? 3200 : wet || snowing ? 1600 : 800,
         vis: wet || snowing ? clamp(v0, snowing ? 1500 : 3000, 15000) : clamp(v0 * 3, 15000, 70000),
         rain: wet && !snowing ? pI : 0, snow: snowing ? pI : 0, storm: storm ? 1 : 0,
-        dark: clamp(0.25 * ovc + 0.35 * (wet || snowing ? pI : 0) + (storm ? 0.4 : 0), 0, 0.9),
+        dark: clamp(0.25 * ovc + 0.15 * hi * hi + 0.35 * (wet || snowing ? pI : 0) + (storm ? 0.4 : 0), 0, 0.9),
       });
     }
-    p.text = `${fmt(T, 0)} °C, ${fog ? 'megla' : WMO(code)}, veter ${Math.round(p.wspd * 3.6)} km/h${p.wspd >= 1 ? ' z ' + WDIR[Math.round(p.wdir / 45) % 8] : ''}${p.snowG ? ', sneg na tleh' : ''}`;
+    p.text = `${fmt(T, 0)} °C, ${fog ? 'megla' : sk}, veter ${Math.round(p.wspd * 3.6)} km/h${p.wspd >= 1 ? ' z ' + WDIR[Math.round(p.wdir / 45) % 8] : ''}${p.snowG ? ', sneg na tleh' : ''}`;
     return p;
   }
   async function wxLive(force) {
@@ -3211,7 +3450,7 @@ void main() {
     WX.busy = true; WX.liveT = performance.now(); WX.liveX = S.pos.x; WX.liveZ = S.pos.z;
     const ref = Math.max(surface(S.pos.x, S.pos.z).h, 0), [la, lo] = toLL(S.pos.x, S.pos.z);
     try {
-      const u = `https://api.open-meteo.com/v1/forecast?latitude=${la.toFixed(3)}&longitude=${lo.toFixed(3)}&current=temperature_2m,dew_point_2m,weather_code,cloud_cover,cloud_cover_low,precipitation,snowfall,snow_depth,wind_speed_10m,wind_direction_10m,wind_gusts_10m,visibility&wind_speed_unit=ms&timezone=auto`;
+      const u = `https://api.open-meteo.com/v1/forecast?latitude=${la.toFixed(3)}&longitude=${lo.toFixed(3)}&current=temperature_2m,dew_point_2m,weather_code,cloud_cover,cloud_cover_low,cloud_cover_mid,precipitation,snowfall,snow_depth,wind_speed_10m,wind_direction_10m,wind_gusts_10m,visibility&wind_speed_unit=ms&timezone=auto`;
       const r = await fetch(u, { cache: 'no-store', signal: AbortSignal.timeout?.(15000) });   // no answer in 15 s: give up, so the next requests can run
       if (!r.ok) throw new Error('HTTP ' + r.status);
       const j = await r.json();
@@ -3270,6 +3509,24 @@ void main() {
     const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; return t;
   }
   const lyT = cloudTex();
+  // ---- cirrus: thin high cloud, drawn by the sky dome itself (from graphics level 1 on, two texture reads where the sky is free).
+  // The direction is laid on a flat layer, a little less flat towards the horizon than it would be, so that it does not crowd there.
+  // One wide read says where there is any, the other, drawn out some five times along the wind up there and bent by the first, makes
+  // the wisps. It fades out below 13 degrees, where the pattern would repeat and shimmer, and it is not in hzSky: the haze and the
+  // water know nothing of it. uCi: x how strong (see todSky), y the cover, 0 to 1, z and w how far the camera and the wind have moved it
+  const CI_GLSL = `uniform sampler2D uCT; uniform vec4 uCi; uniform vec3 uCiC;
+float ciA(vec3 d) {
+  float k = 1.0 / (max(d.y, 0.0) + 0.15), qx = d.x * k + uCi.z, qz = d.z * k + uCi.w;
+  float u = qx * 0.8 + qz * 0.6, v = qz * 0.8 - qx * 0.6;
+  float n = texture2D(uCT, vec2(u * 0.06, v * 0.06)).r;
+  float w = texture2D(uCT, vec2(u * 0.07 + n * 0.3 + 0.37, v * 0.33 + n * 0.6 + 0.37)).r;
+  float p = smoothstep(0.66 - 0.6 * uCi.y, 0.96 - 0.5 * uCi.y, n);
+  return p * (0.25 * uCi.y + 0.5 * smoothstep(0.3, 0.85, w)) * smoothstep(0.04, 0.22, d.y) * uCi.x;
+}
+`;
+  const CI_AT = 'void main(){ vec3 d = normalize(vD); float y = d.y; vec3 c = hzSky(d);';
+  Object.assign(sky.material.uniforms, { uCT: { value: lyT }, uCi: { value: new THREE.Vector4() }, uCiC: { value: new THREE.Color() } });
+  if (GQ > 0) sky.material.fragmentShader = sky.material.fragmentShader.replace(CI_AT, CI_GLSL + CI_AT + '\n        if (uCi.x > 0.0) c = mix(c, uCiC, ciA(d));');
   function lyMat() {
     return new THREE.ShaderMaterial({
       uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uTex: { value: null }, uCov: { value: 1 }, uFade: { value: 1 }, uCol: { value: new THREE.Color() }, uOff: { value: new THREE.Vector2() }, uLit: { value: 0 }, uRe: { value: 0 }, uSun: { value: new THREE.Vector4(0, 1, 0, 1) }, uSunC: { value: new THREE.Color() }, uAmb: { value: new THREE.Color() } }]),
@@ -3445,6 +3702,11 @@ void main() {
       if (!m.visible) continue;
       m.position.set(cp.x, y, cp.z); m.scale.set(R * 2, 1, R * 2);
       const u = m.material.uniforms; u.uCov.value = ly; u.uFade.value = fd; u.uOff.value.set(WX.lyX, WX.lyZ);
+      // A closed deck (the shader gives it no holes over a cover of 0.995) that has not begun to dissolve hides all that lies behind
+      // it, so it is drawn with the solid things: the base before the sky (1000), the top, which only a camera above it sees, before
+      // the trees (-1) and the ground. What it hides is then not shaded at all. three.js asks the material for `transparent` in every
+      // frame, when it sorts and when it blends, and needs no new program for it
+      const shut = ly > 0.99501 && fd === 1; m.material.transparent = !shut; m.renderOrder = shut && top ? -1.5 : 2;   // (after the aircraft at -2, whose cockpit hides much of it; before the houses and trees at -1)
       if (top) {
         // The top is lit as the cumuli are (see csMat), by the sun or the moon as they stand over the clouds: not by
         // sun.intensity, which is what reaches the camera. Within 60 m of the layer it goes over to one even grey, the
@@ -3456,7 +3718,7 @@ void main() {
         u.uSun.value.set(keyDir.x, ky, keyDir.z, w); u.uSunC.value.copy(sun.color).multiplyScalar(TOD.keyI * al * (0.3 - 0.12 * p));
         // the sky's light, a flash of lightning, and what the hemisphere light leaves out: the glow along the horizon round
         // sunrise and sunset, and at night the faint light of the air, without which a deck under no moon was a black hole
-        u.uAmb.value.copy(TOD.hemi).multiplyScalar(TOD.hemiI + WX.flash * 2.5).add(_wc.setRGB(0.16 * g + 0.03 * d, 0.07 * g + 0.038 * d, 0.032 * g + 0.058 * d)).multiplyScalar(al * 0.5)
+        u.uAmb.value.copy(TOD.hemi).multiplyScalar(TOD.hemiI + WX.flash * 2.5).add(_wc.setRGB(0.16 * g + 0.002 * d, 0.07 * g + 0.008 * d, 0.032 * g + 0.025 * d)).multiplyScalar(al * 0.5)
           .add(_wc.copy(sun.color).multiplyScalar(TOD.keyI * al * 0.1 * p));
       }
       else u.uCol.value.setRGB(gs * 0.82, gs * 0.85, gs * 0.9).multiplyScalar(L);
@@ -3514,9 +3776,9 @@ void main() {
   })();
   // light by sun elevation: sky top, horizon, hemisphere colour, sun colour, sun and sky strength, exposure, overall light
   const TKC = [
-    [-90, 0x02050e, 0x0a1120, 0x3c4a6c, 0xff7a3a, 0, 0.12, 1.6, 0.04],
-    [-12, 0x02060f, 0x0b1222, 0x3c4a6c, 0xff7a3a, 0, 0.12, 1.6, 0.04],
-    [-7, 0x061030, 0x161f3c, 0x4a5a80, 0xff7a3a, 0, 0.16, 1.48, 0.07],
+    [-90, 0x02050e, 0x040a1c, 0x3c4a6c, 0xff7a3a, 0, 0.12, 1.6, 0.018],
+    [-12, 0x02060f, 0x040b1e, 0x3c4a6c, 0xff7a3a, 0, 0.12, 1.6, 0.018],
+    [-7, 0x040f2f, 0x071334, 0x4a5a80, 0xff7a3a, 0, 0.16, 1.48, 0.04],
     [-3.5, 0x14295a, 0x404766, 0x5f6e94, 0xff7a3a, 0, 0.33, 1.3, 0.16],
     [-0.5, 0x22427e, 0x93777c, 0x8492b4, 0xff8040, 0, 0.58, 1.12, 0.34],
     [2.5, 0x2b5492, 0xd9a07c, 0xa0acc4, 0xff9450, 1.2, 0.62, 1.0, 0.6],
@@ -3526,7 +3788,7 @@ void main() {
     [90, 0x2f6dc6, 0xb4cfea, 0xa9c8ec, 0xfff1dd, 3.2, 0.8, 0.9, 1],
   ].map((r) => ({ e: r[0], top: C3(r[1]), hor: C3(r[2]), hemi: C3(r[3]), sun: C3(r[4]), sunI: r[5], hemiI: r[6], expo: r[7], light: r[8] }));
   const TOD = { az: 245, el: 32, maz: 80, mel: -30, mil: 0.5, lst: 0, tgt: null, clk: 0, snap: true, top: new THREE.Color(), hor: new THREE.Color(), hemi: new THREE.Color(), sunC: new THREE.Color(), keyI: 3, hemiI: 1.05, expo: 0.98, light: 1, night: 0, star: 0, moon: 0, warm: 0, day: 1, sunVis: 1 };
-  const moonDir = V3(), _tc = new THREE.Color(), MOONC = new THREE.Color(0.6, 0.68, 0.88), MOONSKY = C3(0x0b1834);
+  const moonDir = V3(), _tc = new THREE.Color(), MOONC = new THREE.Color(0.6, 0.68, 0.88), MOONSKY = C3(0x061432);
   const angTo = (a, b, k) => a + ((((b - a) % 360) + 540) % 360 - 180) * k;
   const dirOf = (az, el, out) => { const a = ((az - conv) * Math.PI) / 180, e = (el * Math.PI) / 180; return out.set(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)); };
   function todTarget() {
@@ -3557,16 +3819,17 @@ void main() {
     // moonlight once the sun is down
     const mUp = sstep(-1, 9, TOD.mel) * (0.25 + 0.75 * TOD.mil), mk = mUp * (1 - TOD.day);
     TOD.moon = sstep(-1, 3, TOD.mel) * (1 - 0.85 * TOD.day);
-    TOD.top.lerp(MOONSKY, 0.45 * mk); TOD.hemiI += 0.05 * mk; TOD.light += 0.03 * mk;
+    TOD.top.lerp(MOONSKY, 0.45 * mk); TOD.hemiI += 0.05 * mk; TOD.light += 0.02 * mk;
     TOD.star = (1 - sstep(-11, -4, el)) * (1 - 0.55 * mk);
     // The key light is the sun, or with the sun down the moon. The moon takes over at -0.5 degrees, where the sun's light
     // has gone, and comes in over the next 2.5 degrees. It took over at -3 degrees at full strength, a jump of the whole
     // landscape, and not at all when the dusk preset was chosen in flight: eased down, the sun stops a hair above -3
     // (uKy: the water's body takes the key light's height into its brightness. The moon stands high the moment it takes over,
-    // so its height comes in with it, or the water would jump brighter in that one frame)
+    // so its height comes in with it, or the water would jump brighter in that one frame). 0.3: a meadow under a full moon at
+    // 18, 23, 22 of 255, a field at 27, a forest at 11; with 0.2 they were 17, 22 and 8, hard to tell apart on a phone
     const mIn = 1 - sstep(-3, -0.5, el), mKey = mk * mIn;
     if (el > -0.5 || mk < 0.02) { keyDir.copy(sunDir); sun.color.copy(TOD.sunC); TOD.keyI = sunI; TU.uSpecC.value.copy(TOD.sunC).multiplyScalar(sunI / 3); TU.uKy.value = 1; }
-    else { keyDir.copy(moonDir); sun.color.copy(MOONC); TOD.keyI = 0.2 * mKey; TU.uSpecC.value.copy(MOONC).multiplyScalar(0.35 * mKey); TU.uKy.value = mIn; }
+    else { keyDir.copy(moonDir); sun.color.copy(MOONC); TOD.keyI = 0.3 * mKey; TU.uSpecC.value.copy(MOONC).multiplyScalar(0.35 * mKey); TU.uKy.value = mIn; }
     TU.uLt.value = TOD.light;
     sky.material.uniforms.sunC.value.copy(TOD.sunC).lerp(_tc.setRGB(1, 0.93, 0.78), sstep(6, 20, el));
     sunLook(el, sky.material.uniforms.sunP.value);
@@ -3582,7 +3845,12 @@ void main() {
     HZ.sun.x = sunDir.x; HZ.sun.y = sunDir.y; HZ.sun.z = sunDir.z;
     const sv = u.sunV.value * HZK.glow; HZ.sunC.x = u.sunC.value.r * sv; HZ.sunC.y = u.sunC.value.g * sv; HZ.sunC.z = u.sunC.value.b * sv;
     u.moonD.value.copy(moonDir); u.moonV.value = TOD.moon * (1 - 0.9 * under) * (1 - inL);
-    starMat.uniforms.uStar.value = TOD.star * clear;
+    // the cirrus: gone in the dark, under a deck, in cloud and from a jet above it, 9 km up. It is lit by the sun and the sky, and when
+    // the sun is down for the ground it glows for a while
+    const c = WX.c, cp = camera.position, t = performance.now() * 2.2e-6, s = TOD.keyI * 0.25, w = TOD.warm, h = TOD.hemiI * 0.6;
+    u.uCi.value.set(c.ci > 0.01 ? sstep(0.1, 0.9, clear) * sstep(-8, -2, TOD.el) * (1 - sstep(7500, 9500, cp.y)) * Math.min(c.ci * 5, 1) : 0, c.ci, (cp.x / 9000 - t * 0.8) % 1000, (cp.z / 9000 - t * 0.6) % 1000);
+    u.uCiC.value.setRGB(sun.color.r * s + TOD.hemi.r * h + 0.3 * w, sun.color.g * s + TOD.hemi.g * h + 0.13 * w, sun.color.b * s + TOD.hemi.b * h + 0.08 * w);
+    starMat.uniforms.uStar.value = TOD.star * clear * (1 - 0.7 * sstep(0.5, 1, c.ci));   // a closed veil takes most of the stars
   }
   const todClock = () => new Date().toLocaleTimeString('sl-SI', { hour: '2-digit', minute: '2-digit' });
   function todInfo() {
@@ -3600,7 +3868,7 @@ void main() {
     }
     const pb = document.getElementById('pTod'); if (pb) pb.textContent = 'Čas: ' + TODN[settings.tod];
   }
-  function todSet(k) { settings.tod = TODK.includes(k) ? k : 'now'; saveSettings(); TOD.tgt = null; TOD.snap = state === 'menu'; todUI(); }
+  function todSet(k) { settings.tod = TODK.includes(k) ? k : 'now'; saveSettings(); TOD.tgt = null; TOD.snap = state === 'menu'; todUI(); goUI(); }
   todUI(); setInterval(() => { if (state === 'menu') todUI(); }, 20000);
 
   // ---- stars: fixed on the sky and turning with it
@@ -3655,6 +3923,13 @@ void main() {
   vA = lv * on * clamp(sqrt(px / uMin), 0.2, 1.0) * exp(-dist / uVis);
   gl_PointSize = clamp(px > 8.0 ? 8.0 + (px - 8.0) * 0.3 : px, uMin, 40.0);
   gl_Position = projectionMatrix * mv;
+  // a light on a runway (gp.w 1) is hidden by the surface it sits on, which is drawn with the depth it has two pixel rows further down
+  // (polygonOffset): its depth is that of the runway half the light's size and 2.5 rows below it, at dist / (1 + rw).
+  // Never more than 450 m nearer, so that a hill in front still hides it. Only the depth moves, not the place
+  if (k == 0 && gp.w > 0.5) {
+    float rw = (0.5 * gl_PointSize + 2.5) * dist / (uScale * max(abs(cameraPosition.y - position.y), 1.0));
+    gl_Position.z += projectionMatrix[3][2] * min(rw, 450.0 / max(dist - 450.0, 1.0));
+  }
   if (vA < 0.003) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
 }`,
     fragmentShader: `varying vec3 vC; varying float vA;
@@ -3674,8 +3949,8 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
     const lx = r.uz, lz = -r.ux, hw = r.w / 2, y = r.elev + 0.45, big = r.len > 1800;
     const at = (d, l, h = y) => [r.ax + r.ux * d + lx * l, h, r.az + r.uz * d + lz * l];
     for (let d = 0; d <= r.len + 1; d += 60) for (const s of [-1, 1]) { const [x, yy, z] = at(Math.min(d, r.len), s * (hw + 1.5)); LST.add(x, yy, z, 1, 0.9, 0.72, 3.2, 0); }
-    for (const d of [-1, r.len + 1]) for (let l = -hw; l <= hw + 0.1; l += Math.max(3, r.w / 10)) { const [x, yy, z] = at(d, l); LST.add(x, yy, z, 0.25, 1, 0.45, 3.2, 0); }
-    if (r.len > 2400) for (let d = 30; d < r.len; d += 30) { const [x, yy, z] = at(d, 0, y - 0.3); LST.add(x, yy, z, 0.9, 0.9, 1, 1.8, 0); }
+    for (const d of [-1, r.len + 1]) for (let l = -hw; l <= hw + 0.1; l += Math.max(3, r.w / 10)) { const [x, yy, z] = at(d, l); LST.add(x, yy, z, 0.25, 1, 0.45, 3.2, 0, 0, 1); }
+    if (r.len > 2400) for (let d = 30; d < r.len; d += 30) { const [x, yy, z] = at(d, 0, y - 0.3); LST.add(x, yy, z, 0.9, 0.9, 1, 1.8, 0, 0, 1); }
     if (big) for (const end of [0, 1]) for (let s = 30; s <= 420; s += 30) {
       const d = end ? r.len + s : -s, [gx, , gz] = at(d, 0), [x, yy, z] = at(d, 0, Math.max(y + 1, groundH(gx, gz) + 1));
       LST.add(x, yy, z, 1, 0.92, 0.8, 4, 0); LST.add(x, yy + 0.6, z, 1, 1, 1, 5, 3, 1 - s / 420);
@@ -3718,7 +3993,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
   const SL_R = q3(10000, 16000, 24000), SL_MS = q3(2, 3, 5), SLQ = new Map();
   let slJob = null;
   function* slGen(ci, cj) {
-    const L = [], TS = RDS.TS; let t = performance.now();
+    const L = [], TS = RDS.TS; let dl = sliceDl(SL_MS);
     for (let j = cj * 4; j < cj * 4 + 4; j++) for (let i = ci * 4; i < ci * 4 + 4; i++) {
       if (i < 0 || j < 0 || i >= RDS.NX || j >= RDS.NZ) continue;
       const tl = rdCache.get(j * RDS.NX + i) || rdDecode(i, j), x0 = RDS.x0 + i * TS, z0 = RDS.z0 + j * TS;
@@ -3738,7 +4013,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
           }
           s -= l;
         }
-        if (performance.now() - t > SL_MS) { yield; t = performance.now(); }
+        if (performance.now() > dl) { yield; dl = sliceDl(SL_MS); }
       }
     }
     const n = Math.min(L.length / 4, 40000); if (!n) return null;
@@ -4061,13 +4336,15 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
   const brSetupMs = performance.now() - brT0;
   const BR_R = q3(5000, 7000, 10000), BR_MS = q3(2, 3, 5), brTiles = new Map();
   let brJob = null;
+  // as zgGen; at the end it returns the last part and the lamps
   function* brGen(list) {
-    const g = GB(), Lp = []; let t0 = performance.now();
-    for (const q of list) { if (q.far) continue; brGeo(g, q, Lp); if (performance.now() - t0 > BR_MS) { yield; t0 = performance.now(); } }
+    const Lp = []; let g = GB(), dl = sliceDl(BR_MS);
+    for (const q of list) { if (q.far) continue; if (g.v >= ZG_V) { yield; yield g; g = GB(); dl = sliceDl(BR_MS); } brGeo(g, q, Lp); if (performance.now() > dl) { yield; dl = sliceDl(BR_MS); } }
+    if (g.v > ZG_V / 4) yield;
     return [g, Lp];
   }
   function brDrop(T) {
-    if (T.mesh) { scene.remove(T.mesh); T.mesh.geometry.dispose(); T.mesh = null; }
+    zgClear(T);
     if (T.lamps) { scene.remove(T.lamps); T.lamps.geometry.dispose(); T.lamps = null; }
   }
   function updateBridges(cp) {
@@ -4080,7 +4357,8 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
     }
     if (brJob) {
       const r = brJob.it.next();
-      if (r.done) { const T = brJob.T; brJob = null; T.busy = false; T.mesh = zgMeshOf(r.value[0]); T.lamps = brLampMesh(r.value[1]); if (T.lamps) T.lamps.visible = on; }
+      if (!r.done) { if (r.value) zgPut(brJob.T, r.value); }
+      else { const T = brJob.T; brJob = null; T.busy = false; zgPut(T, r.value[0]); T.lamps = brLampMesh(r.value[1]); if (T.lamps) T.lamps.visible = on; }
       return;
     }
     const i0 = Math.max(0, Math.floor((cp.x - BR_R - MSD.x0) / TS2)), i1 = Math.min(MSD.NX - 1, Math.floor((cp.x + BR_R - MSD.x0) / TS2));
@@ -4804,8 +5082,8 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
       const low = agl < 3200, night = TOD.night > 0.01;
       if (low && !lJob && (Math.abs(cp.x - LN.cx) > 2000 || Math.abs(cp.z - LN.cz) > 2000)) lJob = lBuildGen(cp.x, cp.z, NET_R);
       if (lJob) {
-        const t0 = performance.now(), bud = LN.edges.length ? q3(1, 1.5, 2.5) : 12;
-        while (performance.now() - t0 < bud) {
+        const t0 = performance.now(), end = sliceDl(LN.edges.length ? q3(1, 1.5, 2.5) : 12, t0);
+        while (performance.now() < end) {
           const r = lJob.next();
           if (r.done) { Object.assign(LN, r.value); LN.ver++; lJob = null; break; }
         }
@@ -4816,10 +5094,12 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
       updateShips(lClock, cp, night);
       lifeFlush(night);
     }
+    // (only the part of each buffer that is in use goes to the graphics card: it is all written anew in every frame)
     function lifeFlush(night) {
-      for (const k in LIM) { const M = LIM[k]; M.m.count = M.i; M.m.visible = M.i > 0; if (M.i) { M.m.instanceMatrix.needsUpdate = true; M.m.instanceColor.needsUpdate = true; } }
+      const send = (a, n) => { a.clearUpdateRanges(); a.addUpdateRange(0, n * a.itemSize); a.needsUpdate = true; };
+      for (const k in LIM) { const M = LIM[k]; M.m.count = M.i; M.m.visible = M.i > 0; if (M.i) { send(M.m.instanceMatrix, M.i); send(M.m.instanceColor, M.i); } }
       llGeo.setDrawRange(0, llN); llPts.visible = llN > 0 && night;
-      if (llN && night) { llGeo.attributes.position.needsUpdate = true; llGeo.attributes.color.needsUpdate = true; llGeo.attributes.gp.needsUpdate = true; }
+      if (llN && night) { const a = llGeo.attributes; send(a.position, llN); send(a.color, llN); send(a.gp, llN); }
     }
     function lifeHitT(x, y, z) {
       for (const r of lifeOb) {
@@ -4876,12 +5156,27 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
     outgoingLight = mix(outgoingLight, gE, gF);
   }
 #endif
-`;
+`,
+  // The light the ground throws back. The hemisphere light's ground colour is one dark constant, about a fifth of what sunlit grass
+  // gives, so a white aircraft was nearly black below and dark blue on the side away from the sun. What is missing is added to the
+  // aircraft's paints only, by how far the skin looks down: BNC.u is that light (times 1 / pi, as on every matt thing), one colour
+  // for all of them, set for each picture by bounceLight. gl: its line in the shader, none at the lowest graphics level; g: the
+  // colour of the ground below as it is taken now, to: the one it goes over to, at: when it was last looked up, t: last picture
+  BNC = { u: { value: [0, 0, 0] }, gl: '  outgoingLight += diffuseColor.rgb * uBnc * (0.5 - 0.5 * inverseTransformDirection(geometryNormal, viewMatrix).y);\n', g: [0, 0, 0], to: [0, 0, 0], at: -1e9, t: -1e9 },
+  bounced = (mat) => {   // for a paint without the gloss (the helicopter's)
+    mat.onBeforeCompile = (sh) => {
+      sh.uniforms.uBnc = BNC.u;
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uBnc;').replace('#include <opaque_fragment>', BNC.gl + '#include <opaque_fragment>');
+    };
+    return mat;
+  };
+  if (!GQ) BNC.gl = '';
   function gloss(mat, f0 = 0.04, k = 1) {
     const u = { value: new THREE.Vector2(f0, k) };
+    mat.userData.gloss = u.value;   // bakeMat asks for it: paints that mirror alike can be drawn as one
     mat.onBeforeCompile = (sh) => {
-      sh.uniforms.uGloss = u;
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec2 uGloss;').replace('#include <opaque_fragment>', GLOSS + '#include <opaque_fragment>');
+      sh.uniforms.uGloss = u; sh.uniforms.uBnc = BNC.u;
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec2 uGloss; uniform vec3 uBnc;').replace('#include <opaque_fragment>', BNC.gl + GLOSS + '#include <opaque_fragment>');
     };
     return mat;
   }
@@ -5199,6 +5494,7 @@ void main() { vec2 q = gl_PointCoord - 0.5; float r2 = dot(q, q) * 4.0; float g 
     const wtx = new THREE.CanvasTexture(wcv); wtx.colorSpace = THREE.SRGBColorSpace; wtx.wrapS = THREE.RepeatWrapping; wtx.repeat.set(44, 1); wtx.anisotropy = 4;
     const wmat = new THREE.MeshLambertMaterial({ map: wtx, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
     for (const [a0, a1] of [[0.19, 0.36], [Math.PI - 0.36, Math.PI - 0.19]]) { const w = add(new THREE.Mesh(tubeGeo(sampleSt(FUS, -13.2, 10.2, 1), 2, a0, a1, 0.012), wmat), R.ext, false); w.receiveShadow = true; R.hide.push(w); }
+    R.lit = [wmat];   // the light is on in the cabin at night: selectPlane hands these to the landmarks' windows (LMKF)
     // cockpit glazing
     R.hide.push(add(new THREE.Mesh(tubeGeo(sampleSt(FUS, -17.6, -16.7, 3), 10, 0.52, Math.PI - 0.52, 0.014), M.glass), R.ext, false));
     for (const [a0, a1] of [[0.2, 0.62], [Math.PI - 0.62, Math.PI - 0.2]]) R.hide.push(add(new THREE.Mesh(tubeGeo(sampleSt(FUS, -16.7, -15.5, 3), 4, a0, a1, 0.014), M.glass), R.ext, false));
@@ -5631,11 +5927,11 @@ void main() {
     add(box(0.05, 0.11, 0.09, M.dark, -0.38, 0.32, -3.95), R.cockpit, false);
     // moving parts, flames, vapour
     R.anim = (dt) => {
-      const pc = clamp(inp.pitch, -1, 1), rl = clamp(inp.roll, -1, 1), k = 1 - Math.exp(-dt * 10);
+      const pc = clamp(S.sE || 0, -1, 1), rl = clamp(S.sA || 0, -1, 1), k = 1 - Math.exp(-dt * 10);
       const ca = clamp(-S.alpha * 0.55 + pc * 0.28, -0.6, 0.3);
       for (const c of R.cans) c.rotation.x += (ca - c.rotation.x) * k;
       for (const f of R.flp) { const tg = clamp(-pc * 0.22 + (f.sx < 0 ? rl : -rl) * 0.3, -0.5, 0.5); f.p.rotation.x += (tg - f.p.rotation.x) * k; }
-      R.rud.rotation.y = clamp(inp.yaw, -1, 1) * 0.4;
+      R.rud.rotation.y += (clamp(S.sR || 0, -1, 1) * 0.4 - R.rud.rotation.y) * k;
       R.abrk.rotation.x = -S.flap * 0.95;
       const ab = S.crashed ? 0 : S.ab || 0, t = performance.now() / 1000, on = ab > 0.01;
       for (const n of R.noz) n.scale.set(1 + 0.07 * ab, 1 + 0.07 * ab, 1);
@@ -5958,12 +6254,12 @@ void main() {
     add(box(0.05, 0.11, 0.09, M.dark, -0.33, 0.36, -3.62), R.cockpit, false);
     // moving parts, flames, vapour
     R.anim = (dt) => {
-      const pc = clamp(inp.pitch, -1, 1), rl = clamp(inp.roll, -1, 1), k = 1 - Math.exp(-dt * 10);
+      const pc = clamp(S.sE || 0, -1, 1), rl = clamp(S.sA || 0, -1, 1), k = 1 - Math.exp(-dt * 10);
       // canards follow the airflow and the stick; rolling out after the landing they turn hard nose-down and brake (S.cb, from step)
       const cb = S.cb || 0, ca = cb * -1.05 + (1 - cb) * clamp(-S.alpha * 0.6 + pc * 0.3, -0.6, 0.35);
       for (const c of R.cans) c.rotation.x += (ca - c.rotation.x) * k;
       for (const f of R.elv) { const tg = clamp(-pc * 0.3 + (f.sx < 0 ? rl : -rl) * (f.out ? 0.32 : 0.22), -0.5, 0.5); f.p.rotation.x += (tg - f.p.rotation.x) * k; }
-      R.rud.rotation.y = clamp(inp.yaw, -1, 1) * 0.4;
+      R.rud.rotation.y += (clamp(S.sR || 0, -1, 1) * 0.4 - R.rud.rotation.y) * k;
       for (const a of R.abk) a.rotation.y = S.flap * 0.95;
       // the gear: the nose leg folds forward (in updatePlane), the main legs here; folded away they are hidden
       const up = (1 - S.gearPos) * (Math.PI / 2), vis = S.gearPos > 0.02;
@@ -6045,8 +6341,8 @@ void main() {
   function buildBlackHawk() {
     const R = newRig(), add = R.add, ext = R.ext, SF = bhSurf(BH_FUS);
     const G = 0x3d4335, GD = 0x30352b, GL = 0x4a5141;
-    const paint = new THREE.MeshPhongMaterial({ vertexColors: true, map: panelLines(29, 1024, 512, 24, 10), specular: 0x1a1d17, shininess: 12 });
-    const paintM = (c) => new THREE.MeshPhongMaterial({ color: c, map: panelLines(31, 512, 256, 8, 4), specular: 0x1a1d17, shininess: 12 });
+    const paint = bounced(new THREE.MeshPhongMaterial({ vertexColors: true, map: panelLines(29, 1024, 512, 24, 10), specular: 0x1a1d17, shininess: 12 }));
+    const paintM = (c) => bounced(new THREE.MeshPhongMaterial({ color: c, map: panelLines(31, 512, 256, 8, 4), specular: 0x1a1d17, shininess: 12 }));
     const greenM = paintM(G), darkG = LM(GD);
     const steel = new THREE.MeshPhongMaterial({ color: 0x5d6266, specular: 0x777777, shininess: 50 }), steelL = new THREE.MeshPhongMaterial({ color: 0x9a9fa3, specular: 0x999999, shininess: 70 });
     const blackM = LM(0x151615), rubber = LM(0x1b1c1b);
@@ -6267,7 +6563,7 @@ void main() {
     const mr = new THREE.Group(); mr.position.set(0, 2.0, 0); mr.rotation.x = -0.0524; ext.add(mr);
     add(new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, 0.75, 16).translate(0, -0.33, 0), steel), mr);
     add(new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.12, 20).translate(0, -0.66, 0), steel), mr);
-    const swash = add(new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.05, 24), steel), mr); swash.position.y = -0.45;
+    const swash = (R.swash = add(new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 0.05, 24), steel), mr)); swash.position.y = -0.45;
     R.mrot = new THREE.Group(); mr.add(R.mrot);
     add(new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.31, 0.16, 20), steel), R.mrot);
     add(new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.045, 24).translate(0, -0.41, 0), steelL), R.mrot);
@@ -6419,6 +6715,93 @@ void main() {
     };
     return R;
   }
+  // ---------------------------------------------------------------- fewer draw calls for an aircraft
+  // The builders make every part a mesh of its own, and each was a draw call in the picture and another in the shadow map: 90 for
+  // the Cessna, 222 for the Black Hawk, in every frame. bakeRig, called once when an aircraft is first chosen, puts the parts that
+  // never move against each other into one mesh. What moves is what the builder keeps on R (a control surface, a leg, a rotor,
+  // whole lists of them): each of those stays an object of its own, and only the parts inside it are put together.
+  // bakeMat: the material a part is drawn with afterwards. Plain paints that differ in nothing but their colour become one white
+  // paint with the colour in the vertices; a paint with a texture, a shader of its own, or one the builder keeps on R because it
+  // changes while flying (own) stays itself
+  const BKM = new Map();
+  function bakeMat(m, own) {
+    const gl = m.userData.gloss, patch = m.hasOwnProperty('onBeforeCompile');
+    if (own.has(m) || !(m.isMeshPhongMaterial || m.isMeshLambertMaterial) || m.map || m.emissiveMap || m.vertexColors || m.transparent || m.polygonOffset || m.alphaTest || (patch && !gl && m.onBeforeCompile !== cabSh)) return m;
+    const k = [m.type, m.side, m.specular ? m.specular.getHex() : '', m.shininess, gl ? gl.x + ' ' + gl.y : '', m.emissive === CABF ? 'cabin' : m.emissive.getHex()].join();
+    let n = BKM.get(k);
+    if (!n) {
+      BKM.set(k, (n = m.clone())); n.color.setRGB(1, 1, 1); n.vertexColors = true;
+      if (m.emissive === CABF) n.emissive = CABF;   // the cabin's light is one colour shared by all its paints
+      if (patch) n.onBeforeCompile = m.onBeforeCompile;   // (clone leaves it out)
+    }
+    return n;
+  }
+  function bakeRig(R) {
+    const keep = new Set(), own = new Set(), hid = new Set(R.hide), sets = new Map(), gone = new Set(), from = new Set(), v = V3();
+    const walk = (o, d) => {
+      if (!o || typeof o !== 'object' || d > 3) return;
+      if (o.isObject3D) keep.add(o); else if (o.isMaterial) own.add(o); else if (!o.isColor && !o.isTexture) for (const k of Object.keys(o)) walk(o[k], d + 1);
+    };
+    for (const k of Object.keys(R)) if (!['root', 'ext', 'cockpit', 'hide'].includes(k)) walk(R[k], 0);
+    // every part, with the moving object it hangs on (base) and its place in it. One set, one mesh: the same base, the same paint,
+    // and alike in what the seat hides and in casting and taking shadows
+    for (const top of [R.ext, R.cockpit]) top.traverse((m) => {
+      if (!m.isMesh || keep.has(m) || !m.visible) return;
+      m.updateMatrix();
+      const at = m.matrix.clone(), e = at.elements, arr = Array.isArray(m.material); let base = m.parent;
+      for (; base !== top && !keep.has(base); base = base.parent) { base.updateMatrix(); at.premultiply(base.matrix); }
+      // transparent parts are drawn in the order of their distance, which three.js takes from the mesh's origin: only those that
+      // have it in the base's origin already may be put together, or the order would change
+      if (!arr && m.material.transparent && (e[12] || e[13] || e[14])) return;
+      from.add(m.parent);
+      for (const q of arr ? m.geometry.groups : [{ start: 0, count: Infinity, materialIndex: 0 }]) {
+        const m0 = arr ? m.material[q.materialIndex] : m.material, mat = bakeMat(m0, own), k = [base.id, hid.has(m), m.castShadow, m.receiveShadow, m.renderOrder, mat.id].join();
+        if (!sets.has(k)) sets.set(k, []);
+        sets.get(k).push({ m, m0, mat, base, at, arr, a: q.start, n: q.count });
+      }
+    });
+    for (const L of sets.values()) {
+      L.sort((a, b) => a.m0.id - b.m0.id);   // in the order three.js drew them: by paint
+      const { m, m0, mat, base, arr } = L[0];
+      if (L.length === 1 && !arr && mat === m0) continue;   // alone, in a paint of its own: it stays as it is
+      const pos = [], nor = [], uv = mat.map ? [] : null, col = mat.vertexColors ? [] : null, idx = [];
+      for (const q of L) {
+        const g = q.m.geometry, A = g.attributes, ix = g.index, nm = new THREE.Matrix3().getNormalMatrix(q.at), to = new Int32Array(A.position.count).fill(-1), i0 = idx.length, c = q.m0.color;
+        for (let k = q.a, end = Math.min(q.a + q.n, ix ? ix.count : A.position.count); k < end; k++) {
+          const i = ix ? ix.getX(k) : k;
+          if (to[i] < 0) {   // a corner met for the first time (what no triangle uses is left behind)
+            to[i] = pos.length / 3;
+            v.fromBufferAttribute(A.position, i).applyMatrix4(q.at); pos.push(v.x, v.y, v.z);
+            v.fromBufferAttribute(A.normal, i).applyMatrix3(nm).normalize(); nor.push(v.x, v.y, v.z);
+            if (uv) { if (A.uv) uv.push(A.uv.getX(i), A.uv.getY(i)); else uv.push(0, 0); }
+            if (col) { if (mat !== q.m0) col.push(c.r, c.g, c.b); else if (A.color) col.push(A.color.getX(i), A.color.getY(i), A.color.getZ(i)); else col.push(0, 0, 0); }
+          }
+          idx.push(to[i]);
+        }
+        if (q.at.determinant() < 0) for (let k = i0; k < idx.length; k += 3) { const t = idx[k + 1]; idx[k + 1] = idx[k + 2]; idx[k + 2] = t; }   // a mirrored part keeps its outside out
+        gone.add(q.m);
+      }
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+      if (uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      if (col) g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      g.setIndex(idx); g.computeBoundingSphere();
+      // the first part's own mesh carries the whole set, so it keeps its turn among the transparent ones; a part that was cut out of
+      // a mesh with several paints gets a new one
+      const o = arr ? new THREE.Mesh() : m;
+      o.geometry = g; o.material = mat; o.castShadow = m.castShadow; o.receiveShadow = m.receiveShadow; o.renderOrder = m.renderOrder;
+      o.position.set(0, 0, 0); o.quaternion.identity(); o.scale.set(1, 1, 1); base.add(o);
+      if (arr) { if (hid.has(m)) R.hide.push(o); } else gone.delete(o);
+    }
+    // what was put together goes, and so do the groups it leaves empty
+    for (const m of gone) m.parent.remove(m);
+    for (let o of from) while (o.parent && !o.children.length && !keep.has(o) && o !== R.ext && o !== R.cockpit) { const p = o.parent; p.remove(o); o = p; }
+    R.hide = R.hide.filter((o) => !gone.has(o));
+  }
+  // The solid parts of the aircraft are drawn before the trees (-1) and the ground (0): from the seat the cockpit covers 38 to 74 % of
+  // what lies below the horizon, and trees and ground were shaded there first and then painted over. Transparent parts, and what
+  // the builders gave a place of its own, keep theirs
+  function rigFirst(R) { R.root.traverse((m) => { if (m.isMesh && !m.renderOrder && [m.material].flat().every((t) => !t.transparent)) m.renderOrder = -2; }); }
   // ---------------------------------------------------------------- aircraft data and flight model
   const G = 9.81, STEP = 1 / 120;
   const PTW = ['Krilo je zadelo tla.', 'Krilo je zadelo tla.', 'Nos letala je zadel tla.', 'Rep je zadel oviro.', 'Motor je zadel tla.', 'Motor je zadel tla.', 'Rep je zadel oviro.'];
@@ -6699,7 +7082,8 @@ void main() {
     if (!(TH.upT > 0)) {
       TH.upT = 0.5;
       const c = WX.c, el = TOD.el - (TOD.az < 180 ? 8 : 0), day = clamp((el - 10) / 20, 0, 1);
-      const wxF = clamp(1 - c.lyC, 0, 1) * (1 - c.rain) * (1 - c.snow) * (1 - c.storm * 0.6) * (c.snowG > 0.5 ? 0.35 : 1);
+      // (a closed veil of high cloud takes most of the sun from the ground: live weather no longer makes a deck of it, so it is counted here)
+      const wxF = clamp(1 - c.lyC, 0, 1) * (1 - c.rain) * (1 - c.snow) * (1 - c.storm * 0.6) * (c.snowG > 0.5 ? 0.35 : 1) * (1 - 0.6 * sstep(0.7, 1, c.ci || 0));
       const windF = clamp(1.35 - Math.hypot(c.we, c.wn) / 15, 0.35, 1);
       TH.day = day; TH.f = day * wxF * windF; TH.amb = 0.25 * TH.f;
       // A thermal stands at the wind times its age, so 0.1 m/s more moves an old one by 100 m, lift and cloud. A small change of the
@@ -6711,7 +7095,10 @@ void main() {
       TH.wx += wx * k; TH.wz += wz * k; TH.ws = Math.hypot(TH.wx, TH.wz); TH.gmax = Math.min(1080, 4000 / Math.max(TH.ws, 0.1));   // the wind that carries them
     }
     for (const o of TH.cl.values()) if (o.v !== o.e) { o.v = o.v < o.e ? Math.min(o.e, o.v + dt / 8) : Math.max(o.e, o.v - dt / 3); csFade(CS_A + o.n * THP * TSP, THP * TSP, o.v); }
-    if (TH.clT > 0) return;
+    // (not in the frame in which updateClouds worked out the clouds' shadows, twice a second too: in the next one. From then on the two
+    // stay apart. At a new place the clouds do not wait)
+    const shd = WX.shd; WX.shd = false;
+    if (TH.clT > 0 || (shd && !cut)) return;
     TH.clT = 0.5;
     const R = 11000, L = [], C = TH.cl;
     if (TH.f > 0.12 && WX.c.cu > 0.02) {
@@ -7276,6 +7663,9 @@ void main() {
       else if (Math.abs(inp.pitch) > 0.12 && !S.ground && !S.spin && Math.abs(S.nz - 1) < 0.2 && S.stall > 0.05) S.trim += (Math.min(alpha, Math.max((clmax / 1.69 - cl0) / AC.cla, S.trim)) - S.trim) * Math.min(1, dt / 4);
       S.trim = clamp(S.trim, -0.05, amax);
     }
+    // where the control surfaces stand (updatePlane turns the model's): elevator, ailerons and rudder, -1 to 1 as the stick and the
+    // pedals. With the assist and under the autopilot airStep puts in what it commands itself
+    S.sE = inp.pitch; S.sA = inp.roll; S.sR = inp.yaw;
     if (S.ground) groundStep(dt, ctrl, _F.dot(_r) / AC.m);
     else { airStep(dt, ctrl, stab, alpha, beta, cl0, clmax, qS, V, se); contact(); }
     obstacleCheck(dt);
@@ -7292,6 +7682,16 @@ void main() {
       const gam = Math.asin(clamp(Vi > 1 ? S.vel.y / Vi : 0, -1, 1)), cb = Math.max(Math.cos(bank), 0.3);
       let vsT = ap.on ? ap.vs : AC.glider ? gliderVs(V, bank) : AC.fighter ? inp.pitch * clamp(Vi * 0.5, 25, AC.vsUp) : inp.pitch >= 0 ? inp.pitch * AC.vsUp : inp.pitch * AC.vsDn;
       const vp = 1.22 * Math.sqrt((2 * AC.m * G) / (1.225 * AC.S * clmax)), vmo = AC.vne * 0.97;
+      // A propeller aircraft's stick, past a little more than half its way, trades the speed in hand for height and height for speed:
+      // up to a path of 17 degrees up, over a ridge, or 20 down, along a slope. Up it gives way from 2 to 1.45 times the stall speed
+      // of this bank (then the best climb is left, as below), in a steep turn, where the pull is the turn's, and close to the
+      // ground; down it gives way towards the highest speed and with the height left: never more sink than brings the aircraft to
+      // 20 m over the ground in 7 s
+      if (!ap.on && !AC.glider && !AC.jet) {
+        const w = sstep(0.55, 1, Math.abs(inp.pitch));
+        if (inp.pitch > 0) vsT += w * cb * Math.max(0.3 * V - AC.vsUp, 0) * clamp(((S.ias * Math.sqrt(cb)) / (vp / 1.22) - 1.45) / 0.55, 0, 1) * clamp((S.agl - 10) / 30, 0, 1);
+        else vsT -= w * Math.max(Math.min(0.34 * V, (S.agl - 20) / 7) - AC.vsDn, 0) * clamp((vmo - S.ias) / (0.25 * vmo), 0, 1);
+      }
       // The assist flies the speed (the glider has its own law, gliderVs): the stick asks for a vertical speed, but never for one
       // that would cost the speed the wing needs
       if (!AC.glider) {
@@ -7332,14 +7732,25 @@ void main() {
       // path that stick asks for (ease), it is the speed protection above that lowers the path, not the pilot: then it is eased
       // over with half a g of push at most, instead of being bunted to negative g with the stick still in the pilot's lap
       const gl = (4.5 * G) / Math.max(Vi, 50), ease = AC.fighter && !ap.on && inp.pitch > 0.05 && gam < Math.asin(clamp((inp.pitch * clamp(Vi * 0.5, 25, AC.vsUp)) / Math.max(Vi, 15), -1, 1)) + 0.03;
-      const gdot = AC.fighter ? clamp((gT - gam) * 1.2, ease ? (-0.5 * G) / Math.max(Vi, 50) : -gl, gl) : clamp((gT - gam) * (AC.resp ? 0.55 : 0.9), -0.25, 0.25);
+      // a propeller aircraft is pushed over no harder than to a tenth of its weight in the seat, not to where things float
+      const push = ap.on || AC.glider || AC.jet ? -0.25 : Math.max(-0.25, ((0.1 * cb - Math.cos(gam)) * G) / Math.max(Vi, 15));
+      const gdot = AC.fighter ? clamp((gT - gam) * 1.2, ease ? (-0.5 * G) / Math.max(Vi, 50) : -gl, gl) : clamp((gT - gam) * (AC.resp ? 0.55 : 0.9), push, 0.25);
       const clReq = (AC.m * (G * Math.cos(gam) + Vi * gdot)) / cb / Math.max(qS, 50), as = (clmax - cl0) / AC.cla;
       const aT = clamp((clReq - cl0) / AC.cla, -0.14, as - 0.035);
       tx = clamp(kp * (aT - alpha) * Math.max(stab, 0.35) + ff, -1.2, 1.2);
       // keep the tail off the runway just after lift-off
       if (AC.rotMax && S.agl < 40) { const th = Math.asin(clamp(_f.y, -1, 1)), lim = AC.rotMax + S.agl * 0.006; if (th > lim) tx = Math.min(tx, -(th - lim) * 4); }
-      tz = -clamp(((ap.on ? ap.bank : inp.roll * AC.bank) - bank) * kb, -AC.roll, AC.roll) * Math.max(stab, 0.4);
-      ty = -inp.yaw * AC.yaw * ctrl - 2.5 * beta * stab;
+      // the stick asks for a bank, but never for more than the speed can carry: in a turn the stall speed grows with the load
+      // (1 / cos bank), and the turn is flown 15 % above it, so that the stick held over ends in a wider turn and not on the stall
+      // warning. 26 degrees are always there. The speed is the one without the gusts, or the wings would rock in them. The glider
+      // flies its own law (gliderVs speeds it up for the turn) and the airliner never banks past 36 degrees
+      const bm = AC.glider || (AC.jet && !AC.fighter) ? 9 : Math.max(0.45, Math.acos(Math.min((1.15 * (vp / 1.22)) / Math.max(airV() * Math.sqrt(S.sig), 1), 1) ** 2));
+      const da = clamp(((ap.on ? ap.bank : clamp(inp.roll * AC.bank, -bm, bm)) - bank) * kb, -AC.roll, AC.roll);
+      tz = -da * Math.max(stab, 0.4);
+      // the nose goes round with the flight path (ffy), so that the turn is flown without a sideslip and the ball stays in the middle
+      ty = 0.9 * ffy - inp.yaw * AC.yaw * ctrl - 2.5 * beta * stab;
+      // the surfaces: ailerons only while the bank is changing, the elevator with the pitch rate, the rudder against a sideslip
+      S.sE = clamp(tx / AC.pitch, -1, 1); S.sA = da / AC.roll; S.sR = clamp(inp.yaw + (2.5 * beta * stab) / AC.yaw, -1, 1);
       S.stalled = false;
     } else if (AC.fighter) {
       // the fighter's control laws: the stick asks for load factor, from what holds the flight path with the stick let go up to
@@ -7411,7 +7822,11 @@ void main() {
   // ay: the sideways acceleration the air gives the aircraft (a crosswind's push on the fuselage and fin), m/s2 to the right
   function groundStep(dt, ctrl, ay = 0) {
     _e.setFromQuaternion(S.q, 'YXZ');
-    let pitch = _e.x, yaw = _e.y;
+    let pitch = _e.x, yaw = _e.y, roll = _e.z;
+    // set down on one main wheel the aircraft comes over onto the other in half a second (a critically damped spring of 9 / s; its rate
+    // is kept in S.w, so that the drawn pose goes along between the steps)
+    let rr = S.w.z; rr -= (18 * rr + 81 * roll) * dt; roll += rr * dt;
+    if (Math.abs(roll) < 1e-4 && Math.abs(rr) < 1e-3) roll = rr = 0;
     // the nose wheel comes up once the elevator (in the airflow and the propeller's slipstream) can lift it, and at a steady rate
     const pm = AC.rotMax || 0.22, el = inp.pitch * (Math.min(ctrl, 1.2) + (AC.jet || AC.glider ? 0 : 0.25 * S.thr)), r0 = AC.rot0 || 0.5, r1 = AC.rot1 || 1;
     pitch = clamp(pitch + clamp(clamp((el - r0) / (r1 - r0), 0, 1) * pm - pitch, -AC.rotR * 1.5 * dt, AC.rotR * dt), 0, pm);
@@ -7438,8 +7853,8 @@ void main() {
       const slip = Math.atan2(S.vel.x * Math.cos(yaw) - S.vel.z * Math.sin(yaw) - hold, Math.max(Math.abs(along), 3)) * (along < 0 ? -1 : 1);
       yaw -= clamp(Math.sign(slip) * Math.max(Math.abs(slip) - 0.02, 0) * 4, -1.2, 1.2) * clamp(Math.abs(along) / 6, 0, 1) * dt;
     }
-    S.q.setFromEuler(_e.set(pitch, yaw, 0, 'YXZ'));
-    S.w.set(0, 0, 0);
+    S.q.setFromEuler(_e.set(pitch, yaw, roll, 'YXZ'));
+    S.w.set(0, 0, rr);
     const nfx = -Math.sin(yaw), nfz = -Math.cos(yaw), rgx = Math.cos(yaw), rgz = -Math.sin(yaw);
     along = S.vel.x * nfx + S.vel.z * nfz;
     // the tyres stop the slide, 10 per second of it while it is slow (taxiing, steering), but with no more force than their grip
@@ -7453,10 +7868,13 @@ void main() {
     S.vel.x = nfx * along + rgx * lat; S.vel.z = nfz * along + rgz * lat;
     S.tyr = along; S.tyrT = turb.t;   // the wheels turn, and go on turning for a while in the air (tyreTouch)
     const sf = surface(S.pos.x, S.pos.z);
+    // leaning, the low wheel carries it: the body comes up (at half a metre a second, as the leg springs back) until that wheel stands on
+    // the ground, and goes down again as the wings come level
+    const lift = roll ? Math.min(AC.mw[0] * Math.abs(Math.sin(roll)), Math.max(S.pos.y - S.surf.h - AC.gear, 0) + 0.5 * dt) : 0;
     S.surf = sf; S.rwy = rw; S.agl = 0;
     if (LND && !LND.done && LND.rw) { if (rw) LND.on = true; else if (LND.on && Math.hypot(S.vel.x, S.vel.z) > 12) LND.off = true; }
     if (S.vel.y > 0.3) { ldLift(); S.ground = false; S.pv.copy(S.vel).normalize(); return; }
-    S.pos.y = sf.h + AC.gear; if (S.vel.y < 0) S.vel.y = 0;
+    S.pos.y = sf.h + AC.gear + lift; if (S.vel.y < 0) S.vel.y = 0;
     if (sf.water || (!rw && rvAt(S.pos.x, S.pos.z))) crash('Zapeljal si v vodo.');
     else if (!rw && slopeAt(S.pos.x, S.pos.z) > 0.28 && Math.hypot(S.vel.x, S.vel.z) > 3) crash('Teren je prestrm, letalo se je prevrnilo.');
   }
@@ -7464,7 +7882,9 @@ void main() {
     basis();
     const p = S.pos, sf = surface(p.x, p.z), gh = gearH(), msg = AC.ptw || PTW;
     S.surf = sf; S.agl = p.y - gh - sf.h; S.rwy = null;
-    for (let i = 0; i < AC.pts.length; i++) {
+    // the points of the airframe, each with the ground under it: not from three wingspans up, where a tip or the nose could only
+    // touch on a slope of over 70 degrees (and the ground under the middle then comes near enough a moment later)
+    if (!(S.agl > 3 * AC.span)) for (let i = 0; i < AC.pts.length; i++) {
       const [bx, by, bz] = AC.pts[i];
       const x = p.x + _r.x * bx + _u.x * by + _f.x * bz, y = p.y + _r.y * bx + _u.y * by + _f.y * bz, z = p.z + _r.z * bx + _u.z * by + _f.z * bz;
       if (y < surface(x, z).h + 0.05) return crash(sf.water || rvAt(p.x, p.z) ? 'Strmoglavil si v vodo.' : S.vel.length() > 25 && y < p.y - 1 && !(AC.jet && S.agl < 15) ? 'Zadel si teren.' : msg[i]);
@@ -7532,7 +7952,7 @@ void main() {
     if (S.crashed) return;
     S.crashed = true; S.thr = 0; setThrUI();
     spawnBoom(S.pos); rig.root.visible = false; sfx.boom();
-    $('cWhy').textContent = why;
+    $('cWhy').textContent = why; $('cOn').hidden = !!MIS.on && !MIS.done;   // not out of a mission that is still to be flown
     state = 'crash';
     setTimeout(() => { if (state === 'crash') $('dCrash').classList.add('on'); }, 1600);
   }
@@ -7604,6 +8024,7 @@ void main() {
     const Va = airV();   // the speed through the air: what the Mach number and the indicated speed go by
     S.n1 = 0.21 + 0.79 * Math.pow(S.spool, 0.62); S.mach = Va / sosAt(S.pos.y); S.sonic = S.mach > 1; S.alpha = 0; S.sig = sigAt(S.pos.y); S.ias = Va * Math.sqrt(S.sig);
     if (AC.heli) heliInit();
+    S.sE = S.sA = S.sR = 0;
     engineRpm(Va);
   }
   // a flight carried over a reload of the page (the snapshot at the end of main): its place, speed, attitude and levers are written
@@ -7722,7 +8143,12 @@ void main() {
     }
     if (state !== 'fly' && state !== 'crash') dt = 0;   // paused or behind the map the camera stands still
     cam.t += dt;
-    if (cam.fresh) { cam.fresh = false; cam.fly = null; cam.q.copy(S.q); cam.v.copy(S.vel); cam.l.set(0, 0, 0); cam.x.set(0, 0, 0); camHead(0, true); }
+    // the attitude the outside camera goes by: an aeroplane's whole, as its nose points where it goes. A helicopter tilts to speed up
+    // and to brake: with all of it the camera sank under the helicopter in a stop and looked at the sky, and the landing place was out
+    // of the picture. It follows the heading, a third of the nose and half of the bank, and the helicopter is seen to tilt
+    if (AC.heli) { _ce.setFromQuaternion(S.q, 'YXZ'); _cq.setFromEuler(_ce.set(0.3 * _ce.x, _ce.y, 0.5 * _ce.z, 'YXZ')); }
+    const att = AC.heli ? _cq : S.q;
+    if (cam.fresh) { cam.fresh = false; cam.fly = null; cam.q.copy(att); cam.v.copy(S.vel); cam.l.set(0, 0, 0); cam.x.set(0, 0, 0); camHead(0, true); }
     if (view === 1) {
       camHead(dt, false);
       // rolling over grass shakes the seat by up to 2.5 mm: 0.2 degrees on the panel, nothing on the horizon
@@ -7748,7 +8174,7 @@ void main() {
       camera.position.copy(cam.fly); camera.up.set(0, 1, 0); camera.lookAt(p); return;
     }
     // the attitude trails too (backward Euler as well); closer on the wheels, where it used to jump to the aircraft's at the touchdown
-    { const k = dt * (S.ground ? 12 : 4); cam.q.slerp(S.q, k / (1 + k)); }
+    { const k = dt * (S.ground ? 12 : 4); cam.q.slerp(att, k / (1 + k)); }
     const d = cam.dist; camLag(dt);
     _t.set(Math.sin(cam.yaw) * Math.cos(cam.pitch) * d, Math.sin(cam.pitch) * d + 1.4, Math.cos(cam.yaw) * Math.cos(cam.pitch) * d).applyQuaternion(cam.q);
     camera.position.copy(p).add(_t).add(_cv);
@@ -7905,22 +8331,53 @@ void main() {
   const brakeEl = $('bBrake');
   brakeEl.addEventListener('pointerdown', (e) => { brakeHeld = true; brakeEl.classList.add('on'); brakeEl.setPointerCapture(e.pointerId); e.preventDefault(); });
   for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) brakeEl.addEventListener(ev, () => { brakeHeld = false; brakeEl.classList.remove('on'); });
+  // The HUD's buttons under the second thumb. A phone's browser makes a click only out of a tap of the first finger down, so while one
+  // thumb held the stick or the lever no button answered the other. A finger that is not the first and goes down on a button is
+  // remembered, and when it is lifted inside that button tapSecond() gives the button to press; the first finger is left to the
+  // browser, which clicks for it. Should a browser click for the second finger as well, tapAgain() knows that click: it is the
+  // browser's own, comes at once, and falls on the button just pressed or on what the press has opened under the finger. The brakes
+  // are held, not clicked, and listen to the pointer themselves
+  const tap2 = { at: new Map(), el: null, t: -1e9, x: 0, y: 0 };
+  function tapSecond(e) {
+    if (e.type === 'pointerdown') {
+      const b = e.pointerType === 'touch' && !e.isPrimary ? e.target.closest('.b,#mm') : null;
+      if (b && b.id !== 'bBrake') tap2.at.set(e.pointerId, b);
+      return null;
+    }
+    const b = tap2.at.get(e.pointerId); tap2.at.delete(e.pointerId);
+    if (!b || e.type !== 'pointerup') return null;
+    const r = b.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return null;
+    tap2.el = b; tap2.t = e.timeStamp; tap2.x = e.clientX; tap2.y = e.clientY;
+    return b;
+  }
+  const tapAgain = (e) => e.isTrusted && Math.abs(e.timeStamp - tap2.t) < 400 && (tap2.el.contains(e.target) || Math.hypot(e.clientX - tap2.x, e.clientY - tap2.y) < 30);
+  for (const ev of ['pointerdown', 'pointerup', 'pointercancel']) $('hud').addEventListener(ev, (e) => { const b = tapSecond(e); if (b) b.click(); });
+  addEventListener('click', (e) => { if (tapAgain(e)) { e.stopPropagation(); e.preventDefault(); } }, true);
   // look around by dragging the picture, pinch with two fingers to zoom
+  // (outside only: the view along the way has nothing to turn, and the distance is the outside camera's). A drag leaves the view turned;
+  // a short tap on the picture, not a drag and not one of two fingers, brings it back to straight ahead. It works as the finger is
+  // lifted, so also with the other thumb on the stick, where a double click never comes
   const ptrs = new Map(); let pinch = null;
+  const lookOff = () => (view === 0 ? Math.max(Math.abs(wrapPi(cam.yaw)), Math.abs(cam.pitch - 0.1)) : view === 1 ? Math.max(Math.abs(cam.cyaw), Math.abs(cam.cpitch)) : 0);   // how far it is turned, in radians
   addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') document.body.classList.add('touch'); }, true);
   canvas.addEventListener('pointerdown', (e) => {
     if (state !== 'fly') return;
-    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); canvas.setPointerCapture(e.pointerId);
+    ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: e.timeStamp, tap: true }); canvas.setPointerCapture(e.pointerId);
+    if (ptrs.size > 1) for (const p of ptrs.values()) p.tap = false;
     if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), dist: cam.dist }; }
   });
   canvas.addEventListener('pointermove', (e) => {
     const p = ptrs.get(e.pointerId); if (!p) return;
     const dx = (e.clientX - p.x) * 0.006, dy = (e.clientY - p.y) * 0.006; p.x = e.clientX; p.y = e.clientY;
-    if (ptrs.size >= 2 && pinch) { const [a, b] = [...ptrs.values()]; cam.dist = clamp((pinch.dist * pinch.d) / Math.max(Math.hypot(a.x - b.x, a.y - b.y), 20), AC.cam * 0.45, AC.cam * 3.5); return; }
+    if (Math.hypot(p.x - p.x0, p.y - p.y0) > 10) p.tap = false;
+    if (ptrs.size >= 2 && pinch) { if (view !== 0) return; const [a, b] = [...ptrs.values()]; cam.dist = clamp((pinch.dist * pinch.d) / Math.max(Math.hypot(a.x - b.x, a.y - b.y), 20), AC.cam * 0.45, AC.cam * 3.5); return; }
     if (view === 1) { cam.cyaw = clamp(cam.cyaw - dx, -2.6, 2.6); cam.cpitch = clamp(cam.cpitch - dy, -1, 1); }
-    else { cam.yaw -= dx; cam.pitch = clamp(cam.pitch + dy, -0.35, 1.3); }
+    else if (view === 0) { cam.yaw -= dx; cam.pitch = clamp(cam.pitch + dy, -0.35, 1.3); }
   });
-  const endLook = (e) => { ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null; };
+  const endLook = (e) => {
+    const p = ptrs.get(e.pointerId); ptrs.delete(e.pointerId); if (ptrs.size < 2) pinch = null;
+    if (p && p.tap && e.type === 'pointerup' && e.timeStamp - p.t < 250 && state === 'fly' && lookOff() > 0.175) { cam.yaw = 0; cam.pitch = 0.1; cam.cyaw = 0; cam.cpitch = 0; }
+  };
   canvas.addEventListener('pointerup', endLook); canvas.addEventListener('pointercancel', endLook);
   canvas.addEventListener('dblclick', () => { cam.yaw = 0; cam.pitch = 0.1; cam.cyaw = 0; cam.cpitch = 0; cam.dist = AC.cam; });
   canvas.addEventListener('wheel', (e) => { cam.dist = clamp(cam.dist * (1 + Math.sign(e.deltaY) * 0.1), AC.cam * 0.45, AC.cam * 3.5); e.preventDefault(); }, { passive: false });
@@ -8001,6 +8458,8 @@ void main() {
     },
     thump(v) { this.burst(0.25, 900, clamp(0.15 + v * 0.1, 0.1, 0.6)); },
     boom() { this.burst(2.2, 500, 1); },
+    // the app is left (gone) or back: update() turns the sound down only from frame(), and behind another app no frame runs
+    away(gone) { const c = this.ctx; if (c) (gone ? c.suspend() : c.resume())?.catch?.(() => {}); },
   };
 
   await tick('Rišem karto …', 0.95);
@@ -8115,7 +8574,7 @@ void main() {
   function openMap() { if (state !== 'fly') return; mapPrev = state; state = 'map'; mapTarget = null; plan.edit = false; plan.cut = -1; planUI(); $('mapOv').classList.add('on'); requestAnimationFrame(drawBig); }
   $('mClose').onclick = () => { $('mapOv').classList.remove('on'); state = 'fly'; last = performance.now(); };
   $('mGo').onclick = () => {
-    if (MIS.on && $('mGo').dataset.m !== 'plan') { $('mapHint').textContent = 'Med nalogo se letalo ne more prestaviti. Načrt leta lahko spremeniš.'; return; }
+    if (MIS.on && !MIS.done && $('mGo').dataset.m !== 'plan') { $('mapHint').textContent = 'Med nalogo se letalo ne more prestaviti. Načrt leta lahko spremeniš.'; return; }
     if ($('mGo').dataset.m === 'tgt') { jumpBehind(); return; }
     if ($('mGo').dataset.m === 'plan') { planGo(); return; }
     if (!mapTarget) return;
@@ -8526,9 +8985,18 @@ void main() {
     if (h > y + Math.max(v.y, 0) * t - clamp((V - 10) / 2, 0, 15) && h > y - S.agl + 10 && ++TA.n > 1) TA.on = true;
     return TA.on;
   }
-  let hudT = 0, lastWarn = '';
+  // Ten times a second, in turn: the readouts and warnings in one frame, the small map in the next, from the seat the panel (with
+  // its texture to send) in the one after that. All of it in the same frame made every sixth one longer than the others.
+  // hudQ: what is still to come, 2 the map, 1 the panel; in frames so long that the readouts are due again, it is made up first
+  let hudT = 0, lastWarn = '', hudQ = 0;
   function updateHUD(dt) {
-    hudT += dt; if (hudT < 0.1) return; hudT = 0;
+    hudT += dt;
+    do {
+      if (hudQ === 2) { drawMini(); tgtCard(); } else if (hudQ === 1 && view === 1) drawPanel();
+      if (hudQ > 0) hudQ--;
+      if (hudT < 0.1) return;
+    } while (hudQ > 0);
+    hudT = 0; hudQ = 2;
     const V = S.vel.length();
     RD.spd.textContent = Math.round(hudSpeed() * 3.6); { const l = AC.fighter ? `km/h · M ${fmt(S.mach, 2)}` : 'Hitrost km/h'; if (RD.spdL.textContent !== l) RD.spdL.textContent = l; }
     RD.alt.textContent = Math.round(S.pos.y - AC.gear);
@@ -8557,8 +9025,6 @@ void main() {
     if (S.ground && !AC.heli && (AC.glider ? S.thr > 0.85 : S.thr < 0.05) && V > 0.5) w.push('<div class="w amb">ZAVORE</div>');
     const s = w.join(''); if (s !== lastWarn) { $('warn').innerHTML = s; lastWarn = s; }
     document.body.classList.toggle('onground', S.ground && state === 'fly');
-    drawMini(); tgtCard();
-    if (view === 1) drawPanel();
   }
 
   // ---------------------------------------------------------------- fighter: the HUD over the view from the seat, the three displays
@@ -8970,7 +9436,10 @@ void main() {
     if (R.prop) spinProp(R, dt);
     if (R.anim) R.anim(dt);
     else {
-      R.ailL.rotation.x = inp.roll * 0.3; R.ailR.rotation.x = -inp.roll * 0.3; R.elev.rotation.x = -inp.pitch * 0.35; R.rud.rotation.y = inp.yaw * 0.4;
+      // the surfaces follow the flight model's commands (S.sA, S.sE, S.sR from step) in a tenth of a second
+      const k = 1 - Math.exp(-dt * 10), a = (S.sA || 0) * 0.3;
+      R.ailL.rotation.x += (a - R.ailL.rotation.x) * k; R.ailR.rotation.x += (-a - R.ailR.rotation.x) * k;
+      R.elev.rotation.x += (-(S.sE || 0) * 0.35 - R.elev.rotation.x) * k; R.rud.rotation.y += ((S.sR || 0) * 0.4 - R.rud.rotation.y) * k;
       R.flapL.rotation.x = R.flapR.rotation.x = THREE.MathUtils.degToRad(Math.min(S.flap, 40));
     }
     if (R.brk) for (const b of R.brk) b.scale.y = Math.max(0.01, S.thr);
@@ -8995,6 +9464,64 @@ void main() {
     if (c.near !== 1 || c.far !== far) { c.near = 1; c.far = far; c.updateProjectionMatrix(); }
     sun.shadow.bias = -0.03 / (far - 1);
   }
+  // The light from the ground on the aircraft (BNC), for each picture: what the sun and the sky send down, times the colour of what
+  // lies below, less what the hemisphere light gives already. So it goes with the sun's height, is weaker under cloud (the sun's
+  // light is) and is gone at night. Right over the ground the aircraft shades what it would get the light from. The ground is looked
+  // up four times a second and its colour goes over in about half a second; above a closed deck the deck is the ground
+  function bounceLight() {
+    if (!BNC.gl) return;
+    const now = performance.now(), c = WX.c, { to, g } = BNC;
+    if (now - BNC.at > 250) {
+      const { x, y, z } = S.pos, sf = surface(x, z), rw = sf.pad ? null : runwayAt(x, z), above = lyUp(y) * c.lyC;
+      const sn = sf.water ? 0 : Math.max(c.snowG * sstep(c.snowH - 120, c.snowH + 120, sf.h), sstep(2750, 3000, sf.h)), k = 0.5 + 0.5 * Math.max(sstep(1, 15, y - sf.h), above);
+      const land = sf.water ? [0.06, 0.08, 0.09] : sf.pad || (rw && rw.paved !== false) ? [0.13, 0.13, 0.12] : [0.14, 0.16, 0.09];   // water; asphalt; meadow and wood
+      for (let i = 0; i < 3; i++) { const a = land[i] + ([0.72, 0.75, 0.8][i] - land[i]) * sn; to[i] = (a + ([0.6, 0.6, 0.62][i] - a) * above) * k; }
+      BNC.at = now;
+    }
+    const e = now - BNC.t > 1000 ? 1 : 1 - Math.exp(-Math.max(now - BNC.t, 0) / 250), sk = hemi.intensity, su = sun.intensity * Math.max(keyDir.y, 0), day = (1 - TOD.night) / Math.PI; BNC.t = now;
+    ['r', 'g', 'b'].forEach((q, i) => { g[i] += (to[i] - g[i]) * e; BNC.u.value[i] = Math.max(g[i] * (hemi.color[q] * sk + sun.color[q] * su) - hemi.groundColor[q] * sk, 0) * day; });
+  }
+  // The aircraft's shadow on woods and houses too: they took none, so over every wood and village it went out. What looks the shadow
+  // up is in their materials already and only switched off (receiveShadow); it is switched on for the chunks the shadow falls in
+  // and nowhere else, so the rest of the forest costs what it did. Off at the lowest graphics level.
+  // shadowSpot: where it may fall, as a box on the map, o = [x0, x1, z0, z1]; false where there is none. The ray of light through
+  // the aircraft is followed to the ground (the place where it meets it is found as on a plane slope, and looked at again), and
+  // back up by 60 m, over the tallest crown and block; round that the shadow box, drawn out as far as the light is low. A ray that
+  // runs out of the ground again, with a low sun on a steep slope, is followed for 6 km as the shadow is
+  const CNS = q3(false, true, true), _ss = [0, 0, 0, 0];
+  function shadowSpot(o) {
+    const { x, y, z } = S.pos, ky = keyDir.y;
+    if (ky < 0.03 || sun.intensity < 0.05 || !rig || !rig.root.visible) return false;
+    const kx = keyDir.x / ky, kz = keyDir.z / ky, e = sun.shadow.camera.right, lim = 6000 * ky, over = (d) => y - d - groundH(x - kx * d, z - kz * d);   // d: metres fallen along the ray
+    // The ray is walked down to the first place under the ground, each step 0.7 of the height it still has over the ground
+    // (50 to 400 m along it). Three secant steps took a later crossing or stopped short over steep land under a low sun, and
+    // the shadow went out on the crowns of a mountain wood. u: where the ray came within 60 m of the ground, w: where it went
+    // under, each halved in between its two steps a few times (and 10 m to spare)
+    let d = 0, v = over(0), u = -1, ld = 0;
+    for (;;) {
+      if (u < 0 && v < 60) { let a = ld, b = d; for (let i = 0; i < 3 && b > a; i++) { const m = (a + b) / 2; if (over(m) >= 60) a = m; else b = m; } u = Math.max(a - 10, ld); }
+      if ((v <= 0 && d > 0) || d >= lim) break;
+      ld = d; d = Math.min(d + clamp(v * 0.7, 50, 400) * ky, lim); v = over(d);
+    }
+    if (u < 0) u = ld;
+    let w = d;
+    if (v <= 0 && d > ld) { let a = ld; for (let i = 0; i < 4; i++) { const m = (a + w) / 2; if (over(m) > 0) a = m; else w = m; } }
+    w += 10;
+    const rx = e * (1 + Math.abs(kx)), rz = e * (1 + Math.abs(kz));
+    o[0] = x - Math.max(kx * u, kx * w) - rx; o[1] = x - Math.min(kx * u, kx * w) + rx; o[2] = z - Math.max(kz * u, kz * w) - rz; o[3] = z - Math.min(kz * u, kz * w) + rz;
+    return true;
+  }
+  function canopyShadow() {
+    if (!CNS) return;
+    const on = shadowSpot(_ss);
+    // (30 m: how far a group of trees or a block may reach over the border of its chunk)
+    for (const [C, h] of [[treeChunks, TREE_CH / 2 + 30], [houses, BL_CH / 2 + 30]]) for (const t of C.values()) {
+      const r = on && t.cx + h > _ss[0] && t.cx - h < _ss[1] && t.cz + h > _ss[2] && t.cz - h < _ss[3];
+      if (t.shd !== r) { t.shd = r; for (const im of t.ims) im.receiveShadow = r; }
+    }
+  }
+  // three.js calls this as it begins to draw a picture: the flight, the camera, the weather and the lights stand as they will be drawn
+  const beforeDraw = (scene.onBeforeRender = () => { bounceLight(); canopyShadow(); });
   function updateWorld(dt) {
     const cp = camera.position;
     sky.position.copy(cp);
@@ -9082,7 +9609,7 @@ void main() {
   [...planesEl.children].forEach((b, i) => { const p = PLANES[i]; b.querySelector('b').textContent = p.name; b.querySelector('span').textContent = p.note; b.querySelector('i').textContent = p.stat; });
   function selectPlane(id) {
     AC = PLANES.find((p) => p.id === id) || PLANES[0]; settings.plane = AC.id; saveSettings();
-    if (!RIGS[AC.id]) RIGS[AC.id] = AC.build();
+    if (!RIGS[AC.id]) { const R = (RIGS[AC.id] = AC.build()); bakeRig(R); rigFirst(R); LMKF.push(...(R.lit || [])); }
     if (rig) { rig.root.visible = false; rig.cockpit.visible = false; }
     rig = RIGS[AC.id]; rig.root.visible = true;
     for (const b of planesEl.children) b.classList.toggle('sel', b.dataset.k === AC.id);
@@ -9092,8 +9619,11 @@ void main() {
     { const e = Math.max(14, (AC.span || 11) * 0.75), c = sun.shadow.camera; c.left = c.bottom = -e; c.right = c.top = e; c.updateProjectionMatrix(); }
     for (const b of startsEl.children) b.hidden = !startOk(STARTS.find((s) => s.key === b.dataset.k));
     if (curStart && !startOk(curStart)) selectStart(STARTS.find(startOk).key); else if (curStart) placeStart(curStart);
-    setView(view); setGearUI(); setFlapUI();
+    setView(view); setGearUI(); setFlapUI(); goUI();
   }
+  // the line beside the start button: what will start. Told anew by whatever changes it: the plane, the start, the time (todSet), the
+  // weather (its cards), and as the menu comes back, for both can be changed in the pause too
+  function goUI() { $('goWhat').textContent = [AC.name, curStart && curStart.name, WXN[settings.wx], TODN[settings.tod]].filter((s) => s).join(' · '); }
   planesEl.addEventListener('click', (e) => { const b = e.target.closest('.pl'); if (b) selectPlane(b.dataset.k); });
   const startsEl = $('starts');
   startsEl.innerHTML = STARTS.map((s) => `<button class="st" data-k="${s.key}"><b></b><span></span></button>`).join('');
@@ -9101,12 +9631,12 @@ void main() {
   function selectStart(k) {
     sel = STARTS.some((s) => s.key === k && startOk(s)) ? k : STARTS.find(startOk).key; settings.start = sel; saveSettings();
     for (const b of startsEl.children) b.classList.toggle('sel', b.dataset.k === sel);
-    curStart = STARTS.find((s) => s.key === sel); placeStart(curStart); cam.orbit = 0.6;
+    curStart = STARTS.find((s) => s.key === sel); placeStart(curStart); cam.orbit = 0.6; goUI();
   }
   startsEl.addEventListener('click', (e) => { const b = e.target.closest('.st'); if (b) selectStart(b.dataset.k); });
   const wxEl = $('wxs');
   wxEl.innerHTML = WXK.map((k) => `<button class="st" data-k="${k}"><b>${WXN[k]}</b><span>${WXD[k]}</span></button>`).join('');
-  wxEl.addEventListener('click', (e) => { const b = e.target.closest('.st'); if (b) wxSet(b.dataset.k); });
+  wxEl.addEventListener('click', (e) => { const b = e.target.closest('.st'); if (b) { wxSet(b.dataset.k); goUI(); } });
   // the graphics level (GQ). What hangs on it is built as the game starts: a choice that changes the level is saved and the page
   // loaded anew. The plane, the start, the weather and the time are in the settings already, so the menu comes back as it was
   const gfxEl = $('gfxs'), GFXN = { auto: 'Samodejno', low: 'Nizka', mid: 'Srednja', high: 'Visoka' };
@@ -9310,7 +9840,7 @@ void main() {
     while (src.trail.length && (now - src.trail[0].t > 39000 || src.trail.length > CT_PTS - 1)) src.trail.shift();
   }
   function drawTrails(now) {
-    const cp = camera.position, srcs = [], tl = clamp(TOD.light * 1.2, 0.05, 1);
+    const cp = camera.position, srcs = [], tl = clamp(TOD.light * 1.2, 0.025, 1);
     if (myTrail.trail.length) srcs.push([myTrail, S.pos.x, S.pos.y, S.pos.z, AC.jet && S.pos.y > 7600 && !S.crashed]);
     for (const t of LIVE.values()) if (t.trail.length && t.obj.visible) srcs.push([t, t.obj.position.x, t.obj.position.y, t.obj.position.z, t.ct]);
     let k = 0;
@@ -9518,7 +10048,7 @@ void main() {
   // put the player behind the target: same height, heading and (as far as the plane can) speed over the ground. A start's speed is
   // one through the air (airStart), so it is given the one that makes the target's speed along its track in the wind up there (va)
   function jumpBehind() {
-    if (MIS.on) { toast('Med nalogo se letalo ne more prestaviti.', 2400); return; }
+    if (MIS.on && !MIS.done) { toast('Med nalogo se letalo ne more prestaviti.', 2400); return; }
     const t = tgt && LIVE.get(tgt); if (!t || t.ground) return;
     const h = t.hd, d = 1200 + t.size * 10, x = t.x + t.ex - Math.sin(h) * d, z = t.z + t.ez + Math.cos(h) * d;
     // aircraft are shown up to 30 km outside the map; out there bounds() would turn the player round at once. On the open map the
@@ -9703,14 +10233,41 @@ void main() {
     } else if (AC.glider) toast(curStart.kind === 'rwy' ? `Vlečno letalo te je odložilo 600 m nad letališčem. ${thTip()}` : curStart.kind === 'app' ? 'Prilet: z zavorami uravnavaš strmino. Več zavor, bolj strmo.' : `Jadraš brez motorja. ${thTip()}`, 6000);
     else if (AC.fighter && curStart.kind === 'rwy') toast(`Potisni plin čez oranžno oznako pri 86 %: vžge se dodatno zgorevanje. Pri ${AC.vr} km/h ${settings.invert ? 'potisni palico navzgor' : 'povleci palico navzdol'}, takoj po vzletu dvigni kolesa.`, 6000);
     else if (AC.jet && curStart.kind === 'rwy') toast(`Zakrilca so na ${S.flapT}°. Dodaj plin do konca - motorja se zavrtita v nekaj sekundah. Pri ${AC.vr} km/h ${settings.invert ? 'potisni palico navzgor' : 'povleci palico navzdol'}, po vzletu dvigni kolesa.`, 5200);
-    else toast(curStart.kind === 'rwy' ? `Dodaj plin do konca in pri ${AC.vr} km/h ${settings.invert ? 'potisni palico navzgor' : 'povleci palico navzdol'}.${AC.retract ? ' Po vzletu dvigni kolesa.' : ''}` : curStart.kind === 'app' ? `Za spuščanje drži palico rahlo ${settings.invert ? 'navzdol' : 'navzgor'}. Lučke PAPI ob stezi: dve beli in dve rdeči pomenita pravilno višino. Če si prenizko (več rdečih kot belih), dodaj plin: samo s palico letala ne dvigneš.` : 'Srečen let!', curStart.kind === 'app' ? 8000 : 4200);
+    else toast(curStart.kind === 'rwy' ? `Dodaj plin do konca in pri ${AC.vr} km/h ${settings.invert ? 'potisni palico navzgor' : 'povleci palico navzdol'}.${AC.retract ? ' Po vzletu dvigni kolesa.' : ''}` : curStart.kind === 'app' ? `Za spuščanje drži palico rahlo ${settings.invert ? 'navzdol' : 'navzgor'}. Če je med lučkami PAPI ob stezi več rdečih kot belih, si prenizko: dodaj plin.` : 'Srečen let!', curStart.kind === 'app' ? 8000 : 4200);
     if (MIS.on) misBegin();
   }
   $('go').onclick = begin;
   function pause() { if (state !== 'fly') return; $('pWx').hidden = $('pTod').hidden = !!MIS.on; state = 'pause'; $('pInfo').textContent = `${Math.round(hudSpeed() * 3.6)} km/h · ${Math.round(S.pos.y)} m n. m. · ${WX.info} · ${todInfo()}`; wxInfo(); $('dPause').classList.add('on'); }
   function resume() { $('dPause').classList.remove('on'); state = 'fly'; last = performance.now(); }
-  function toMenu() { apSet(false); for (const d of ['dPause', 'dCrash', 'dMis']) $(d).classList.remove('on'); document.body.classList.remove('fly'); state = 'menu'; if (MIS.on) misEnd(); else { placeStart(curStart); setView(view); } $('menu').classList.remove('hide'); }
+  function toMenu() { apSet(false); for (const d of ['dPause', 'dCrash', 'dMis']) $(d).classList.remove('on'); document.body.classList.remove('fly'); state = 'menu'; if (MIS.on) misEnd(); else { placeStart(curStart); setView(view); } goUI(); $('menu').classList.remove('hide'); }
   function restart() { apSet(false); for (const d of ['dPause', 'dCrash', 'dMis']) $(d).classList.remove('on'); placeStart(curStart); curCtry = worldT = 0; state = 'fly'; last = performance.now(); setView(view); planBegin(); if (MIS.on) misBegin(); }
+  // 'Nadaljuj od tod': the start in the air that leads on from a crash at (x, z) on the heading hdg (degrees). 500 m over the place, as
+  // the map's 'Leti tja' puts the aircraft into the air, and pointed along the lowest ground of the next minute's flight: of 16 ways the one
+  // with the least of its highest ground, its mean ground and a metre a degree for turning away from the old heading, so that over
+  // flat land it goes straight on. 250 m over all that lies on that way too, and never out over the edge of the map (as in jumpBehind)
+  function crashOn(x, z, hdg) {
+    x = clamp(x, X0 + 1300, XM - 1300); z = clamp(z, Z0 + 1300, ZM - 1300);
+    const g = surface(x, z).h, spd = (AC.apIas || AC.vne * 0.62) / Math.sqrt(sigAt(g + 500)), L = clamp(spd * 60, 4000, 12000);
+    let best = null;
+    for (let i = 0; i < 16; i++) {
+      const turn = (i % 2 ? 22.5 : -22.5) * Math.ceil(i / 2), h = THREE.MathUtils.degToRad(hdg + turn), ux = Math.sin(h), uz = -Math.cos(h);
+      let top = g, sum = 0, n = 0, d = 0;
+      for (; d <= L; d += 200) {
+        const px = x + ux * d, pz = z + uz * d; if (px < X0 + 1200 || px > XM - 1200 || pz < Z0 + 1200 || pz > ZM - 1200) break;
+        const q = surface(px, pz).h; if (q > top) top = q; sum += q; n++;
+      }
+      const cost = top + sum / n + Math.abs(turn) + (d <= L ? 1e4 * (2 - d / L) : 0);
+      if (!best || cost < best.cost) best = { cost, top, hdg: (hdg + turn + 360) % 360 };
+    }
+    return { kind: 'air', x, z, alt: Math.max(g + 500, best.top + 250), hdg: best.hdg, spd, thr: null, flaps: 0 };
+  }
+  function flyOn() {
+    if (state !== 'crash' || (MIS.on && !MIS.done)) return;
+    $('dCrash').classList.remove('on'); apSet(false); placeStart(crashOn(S.pos.x, S.pos.z, heading()));
+    if (planOn() && (plan.a === 0 || plan.a === plan.re)) { plan.sx = S.pos.x; plan.sz = S.pos.z; plan.safe = []; }   // the leg begins here now, as after 'Leti tja'
+    state = 'fly'; last = performance.now(); setView(view); toast('Letiš naprej od kraja nesreče.');
+  }
+  $('cOn').onclick = flyOn;
   $('pWx').onclick = () => { wxSet(WXK[(WXK.indexOf(settings.wx) + 1) % WXK.length]); $('pInfo').textContent = WX.info; };
   $('pTod').onclick = () => { todSet(TODK[(TODK.indexOf(settings.tod) + 1) % TODK.length]); $('pInfo').textContent = todInfo(); };
   $('pTilt').onclick = () => { settings.tilt = !settings.tilt; saveSettings(); optSync(); tiltEnable().then(() => tiltCal()); };
@@ -9720,7 +10277,7 @@ void main() {
   // the sources and licences, from the menu: the box takes the focus, so that the keys scroll it, and the menu gets it back
   $('mSrc').onclick = () => { $('dSrc').classList.add('on'); $('srcBox').scrollTop = 0; $('srcBox').focus(); };
   $('srcOk').onclick = () => { $('dSrc').classList.remove('on'); $('mSrc').focus(); };
-  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); sfx.away(document.hidden); });
   function resize() {
     renderer.setSize(innerWidth, innerHeight, false);
     camera.aspect = innerWidth / innerHeight; camera.fov = (camera.aspect < 1 ? 74 : 62) - (view === 1 && AC.fighter ? 8 : 0); camera.updateProjectionMatrix();
@@ -10020,7 +10577,9 @@ void main() {
   // more for checks in the browser, kept off the long line above: the terrain shadows (tshNow sweeps at once), the shadow of
   // the aircraft, the terrain levels, the runway heights, the governor of the pixel ratio (PRG), the sea state and the deck
   // (by property descriptors, so that the getters stay getters: PRG is declared further down and must not be read here)
-  Object.defineProperties(window.__sim, Object.getOwnPropertyDescriptors({ GQ, q3, gfxLevel, gfxSet, RV, rvAt, glBack, CAB, CABF, cabinLight, panelDim, panelM, dialM, TSH, tsSweep, tsPack, tsStrength, tshUpdate, tshNow: () => { TSH.ok = false; tshJob = null; for (let k = 0; k < 2000 && !TSH.ok; k++) tshUpdate(camera.position); return TSH.ok; }, get tshJob() { return tshJob; }, shadowReach, updateShadow, buildNode, buildNodeG, updateTerrain, get nJob() { return nJob; }, getNode, tcolG, waterH, mipH, relData, rwElev, poseAhead, poseBack, get PRG() { return PRG; }, prGovern, planEnd, planAlt, ZGTALL, tallOn, hovAlt, TA, terrAhead, idleMs, get drawnS() { return drawnS; }, seaState, foamLevel, updateSea, lyIn, lyUp, lyTop, lyBot, sunLook, spinProp, TRU, treeSize, treeMat, treeSort, treeEye, rain, snow, PU, updatePrecip, cl, csSort, updateClouds, farReg, camLag, camHead, flyLens, updateCamera, FX, FXT, fxPuff, fxClear, washK, washOn, updateFx, TY, tyreK, tyreTouch, M, gloss }));
+  Object.defineProperties(window.__sim, Object.getOwnPropertyDescriptors({ GQ, q3, gfxLevel, gfxSet, RV, rvAt, glBack, CAB, CABF, cabinLight, panelDim, panelM, dialM, TSH, tsSweep, tsPack, tsStrength, tshUpdate, tshNow: () => { TSH.ok = false; tshJob = null; for (let k = 0; k < 2000 && !TSH.ok; k++) tshUpdate(camera.position); return TSH.ok; }, get tshJob() { return tshJob; }, shadowReach, updateShadow, buildNode, buildNodeG, updateTerrain, get nJob() { return nJob; }, getNode, tcolG, waterH, mipH, relData, rwElev, poseAhead, poseBack, get PRG() { return PRG; }, prGovern, planEnd, planAlt, ZGTALL, tallOn, hovAlt, TA, terrAhead, idleMs, get drawnS() { return drawnS; }, seaState, foamLevel, updateSea, lyIn, lyUp, lyTop, lyBot, sunLook, spinProp, TRU, treeSize, treeMat, treeSort, treeEye, rain, snow, PU, updatePrecip, cl, csSort, updateClouds, farReg, camLag, camHead, flyLens, updateCamera, FX, FXT, fxPuff, fxClear, washK, washOn, updateFx, TY, tyreK, tyreTouch, M, gloss,
+    // round 5: the wood's border, the builders' budget, houses, airports, the put-together aircraft, the phone's helpers
+    crashOn, flyOn, goUI, tap2, tapSecond, tapAgain, lookOff, crash, leafC, houseMeshes, houseSeat, zgGeo, zgMat, wallMat, roofMat, BL_R, aptVis, updateAirports, rwDraw, RIGS, bakeRig, bounceLight, shadowSpot, canopyShadow, woodAt, detRd, glowMat, hudSpeed, toMenu, restart, pause, resume, updateHUD, GLOSS, SLICE, sliceDl, BNC }));
   setLoad('Pripravljeno', 1);
   $('load').classList.add('hide');
   if (state === 'menu') $('menu').classList.remove('hide');
@@ -10124,7 +10683,13 @@ void main() {
       updateShadow();
       updateCamera(dt);
       drawHud(dt);
+      // the builders' time in this frame (see SLICE): shared in flight, except while the governor waits for the ground of a new place.
+      // 8 ms at the phone's level and not 5: with 5 the houses, which come last and cost most, fell behind a fast aircraft on a slow
+      // phone (a town without houses round the aircraft). It is time per frame, so a frame twice as long gets twice as much: at 30
+      // frames a second the builders would otherwise have half the time a second that they have at 60
+      SLICE.left = state === 'fly' && !(PRG.hold > 0) ? q3(4, 8, 8) * clamp(dt * 60, 1, 2) : Infinity;
       updateTerrain(camera.position, state !== 'fly' ? 12 : q3(2, 3, 5));
+      updateAirports(camera.position, dt);
       updateWorld(dt);
       tshUpdate(camera.position); updateSea(dt);
       updateTraffic();
@@ -10134,7 +10699,7 @@ void main() {
       if (state === 'fly' || state === 'crash') updateHUD(dt);
       sfx.update(state === 'fly');
       renderer.render(scene, camera);
-    } finally { if (ex) poseBack(); }
+    } finally { SLICE.left = Infinity; if (ex) poseBack(); }
     if (window.__fin) renderer.getContext().finish();
     // the pixel ratio follows the real frame time (not the clamped dt) while flying; a jump of the aircraft (a new start,
     // 'Za njim', the map) loads new ground like a start does

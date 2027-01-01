@@ -102,7 +102,7 @@ public class MainActivity extends Activity {
             try {
                 c = (HttpURLConnection) new URL(Feeds.url(f, lat, lon, (int) r)).openConnection();
                 c.setConnectTimeout(6000); c.setReadTimeout(8000);
-                c.setRequestProperty("User-Agent", "CessnaSLO/2.12 (flight sim)");
+                c.setRequestProperty("User-Agent", "CessnaSLO/2.13 (flight sim)");
                 c.setRequestProperty("Accept", "application/json");
                 int code = c.getResponseCode();
                 if (code != 200) { FEEDS.failed(f, code, c.getHeaderField("Retry-After"), c.getHeaderField("x-ratelimit-reset"), SystemClock.elapsedRealtime()); continue; }

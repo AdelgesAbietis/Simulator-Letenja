@@ -189,10 +189,10 @@ test('the cooling tower collides as the hyperboloid that is drawn, not as a cyli
 // B5
 test('a house collides up to the roof that is drawn, not up to twice its height', () => {
   // the roof as houseMeshes draws it: roofG (with its vertices, set by the statement after its declaration) in the house's instance
-  const hm = load(['boxG', 'roofG', 'wallMat', 'WALLC', 'ROOFC', 'BLOCKC', 'roofH', '_m4', 'houseMeshes'], { THREE, V3, scene: { add() {} } });
+  const hm = load(['boxG', 'roofG', 'wallMat', 'WALLC', 'ROOFC', 'BLOCKC', 'roofH', '_m4', 'hDL', 'houseMeshes'], { THREE, V3, scene: { add() {} } });
   new Function('__s', `"use strict"; let { THREE, roofG } = __s;\n${statement("roofG.setAttribute('position'", 'const roofG')}`)({ THREE, roofG: hm.roofG });
   const house = [20, 100, -30, 10, 6, 8, 0.4, false, 0.5], [hx, hy, hz, , hh] = house;   // x, ground, z, width, wall height, depth, angle, big, c
-  const [, roofs] = hm.houseMeshes([house]), roof = new THREE.Mesh(hm.roofG, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+  const [, roofs] = hm.houseMeshes([house]).next().value, roof = new THREE.Mesh(hm.roofG, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
   roofs.getMatrixAt(0, roof.matrixWorld);
   const rc = new THREE.Raycaster(), down = new THREE.Vector3(0, -1, 0), roofAt = (x, z) => { rc.set(new THREE.Vector3(x, hy + 100, z), down); return rc.intersectObject(roof)[0]?.point.y; };
   const sim = obstacles();
