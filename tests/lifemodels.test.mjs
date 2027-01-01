@@ -1,7 +1,7 @@
 // Regression tests for the aircraft models and their lights (glider, A320) and for the traffic on the ground and on the water.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { allBlocks, index, load, three } from './harness.mjs';
+import { allBlocks, index, load, quality, three } from './harness.mjs';
 
 const THREE = await three();
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -10,7 +10,7 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const ctx2d = new Proxy({}, { get: (t, k) => (k in t ? t[k] : () => {}), set: (t, k, v) => { t[k] = v; return true; } });
 const document = { createElement: () => ({ width: 0, height: 0, getContext: () => ctx2d }) };
 // what the aircraft models are built with
-const KIT = ['newRig', 'hexa', 'P', 'sec', 'panel', 'LM', 'M', 'box', 'rod', 'wheel', 'pant', 'lightM', 'panelCv', 'panelTex', 'addReg', 'addPanel', 'addLights', 'addProp', 'propMat', 'YUP', 'V3',
+const KIT = ['newRig', 'hexa', 'P', 'sec', 'panel', 'LM', 'GLOSS', 'gloss', 'GM', 'M', 'box', 'rod', 'wheel', 'pant', 'lightM', 'panelCv', 'panelTex', 'addReg', 'addPanel', 'addLights', 'addProp', 'propMat', 'YUP', 'V3',
   'panelM', 'dialM', 'CABF', '_cl', 'cabSh', 'cabM', 'CAB', 'cabTub', 'beaconOn'];
 const kit = () => ({ THREE, document, scene: { add() {} } });
 
@@ -456,11 +456,11 @@ test('buses run on motorways and expressways too, where lorries stay at about on
 });
 
 // D1: with the traffic off, the meshes were hidden only when cars, trains, lights or obstacles were left; ships seen by day
-// from afar stayed on screen, frozen, when the traffic was switched off or the live ships went away
-const lifeSim = (settings, AIS) => {
-  const sim = load(['lifeUpdate2', 'lifeFlush', 'updateShips', 'updateCars', 'updateTrains', 'aisRender', 'lPut', 'lPutS', 'shipBox', 'lLight', 'pingPong', 'MODELS',
-    '_q', 'V', 'WH', 'LLN', 'llPts', 'llN', 'lifeOb', 'cars', 'trains', 'FER', 'ANCH', 'PLET', 'SHIP_R', '_so', 'BCELL', 'lJob'], {
-    THREE, settings, AIS, aisOn: () => !!settings.ships, TOD: { night: 0 }, S: { pos: V(0, 300, 0) }, isTouch: false, glowMat: new THREE.PointsMaterial(),
+// from afar stayed on screen, frozen, when the traffic was switched off
+const lifeSim = (settings) => {
+  const sim = load(['lifeUpdate2', 'lifeFlush', 'updateShips', 'updateCars', 'updateTrains', 'lPut', 'shipBox', 'lLight', 'pingPong', 'MODELS',
+    '_q', 'V', 'WH', 'LLN', 'llPts', 'llN', 'lifeOb', 'cars', 'trains', 'FER', 'ANCH', 'PLET', 'SHIP_R', '_so', 'lAtXZ', 'BCELL', 'lJob', 'sstep', 'clamp'], {
+    THREE, settings, TOD: { night: 0 }, S: { pos: V(0, 300, 0) }, ...quality(false), glowMat: new THREE.PointsMaterial(),
     turb: { wind: V(0, 0, 0) }, bCell: () => [], state: 'fly', LIM: {},
   });
   // the instanced meshes, one per model, as the block makes them
@@ -475,25 +475,13 @@ const shown = (sim) => Object.entries(sim.LIM).filter(([, M]) => M.m.visible || 
 
 // D1
 test('switching the ground and water traffic off hides the ships drawn before, also high up by day', () => {
-  const settings = { life: true, ships: false }, sim = lifeSim(settings, { ships: new Map(), nearN: 0, last: 0 });
+  const settings = { life: true }, sim = lifeSim(settings);
   sim.ANCH.push({ x: 3000, z: 0, kind: 'cargoA', sw: 0, dh: 0 });   // a ship at anchor 3 km away
   const cp = V(0, 11000, 0);
   sim.lifeUpdate2(0.016, cp, 11000);
   assert.deepEqual(shown(sim), ['cargoA:1']);
   settings.life = false;
   sim.lifeUpdate2(0.016, cp, 11000); sim.lifeUpdate2(0.016, cp, 11000);
-  assert.deepEqual(shown(sim), []);
-});
-
-// D1
-test('with the traffic off, the live ships go from the screen when they go away', () => {
-  const ship = { has: true, K: { k: 'tanker', L: 180, B: 32, H: 33, sx: 1, sy: 1, sz: 1 }, dx: 5000, dz: 0, dh: 0, sp: 0 };
-  const settings = { life: false, ships: true }, AIS = { ships: new Map([[1, ship]]), nearN: 1, last: 0 }, sim = lifeSim(settings, AIS);
-  const cp = V(0, 300, 0);
-  sim.lifeUpdate2(0.016, cp, 300);
-  assert.deepEqual(shown(sim), ['tanker:1']);
-  AIS.ships.clear();   // all timed out, or 'Ladje v živo' switched off (aisClear)
-  sim.lifeUpdate2(0.016, cp, 300); sim.lifeUpdate2(0.016, cp, 300);
   assert.deepEqual(shown(sim), []);
 });
 
@@ -511,4 +499,130 @@ test('a ferry route with a dry midpoint takes the level of the water along it, a
   const sim = load(['lEdge', 'lAtXZ', '_hz', 'clamp', 'strSeed'], { LAD, surface, LMG: [] });
   const FER = runBetween('FER', 'ANCH', sim, 'FER');
   assert.deepEqual(FER.map((F) => [Math.round(F.e.L), F.kind, F.wl]), [[1000, 'bus2', 92], [3000, 'bus2', 287], [600, 'bus2', 0], [5000, 'ferry', 0]]);
+});
+
+// Every vehicle at night was one white and one red point, both seen from all sides: pink pairs, no white and red streams, and no
+// light on the road. Lamps now shine the way they point, and the dipped beam lies on the asphalt ahead when seen from above
+test('at night cars and trains are white from ahead and red from behind, and from above they light the road', () => {
+  const lights = (kind, cam) => {
+    const sim = load(['updateCars', 'updateTrains', 'lLight', 'llN', 'LLN', 'llPts', 'llPos', 'llCol', 'llGp', 'cars', 'trains', 'lEdge', 'lAtXZ', 'lAt', '_hz', '_lo', '_ta', '_tb', 'trainAt', 'cand', 'carSpeed', 'CAR_V', 'CAR_DEN', 'CAR_OFF',
+      'CAR_R', 'CAR_MAX', 'TRN_R', 'TRN_MAX', 'CC', 'RC', 'LN', 'nKey', 'endXZ', 'cpx', 'cpz', 'clamp', 'sstep'], {
+      THREE, scene: { add() {} }, glowMat: new THREE.PointsMaterial(), ...quality(false), S: { pos: V(0, 1e5, 0) }, lifeOb: [], LIM: {}, lPut() {}, groundH: () => 100, brProf() {}, carNew: () => null, trainNew: () => null, carOut: () => null,
+    });
+    // one line along +x with one car, or a train of a locomotive and two coaches, near x = 0
+    const train = kind === 'train', e = sim.lEdge(1, new Float32Array([-2000, 0, 2000, 0]), train ? 13 : 0, null);
+    e.ow = 1; sim.LN.edges.push(e); sim.LN.ver = 1; sim.cpx = cam.x; sim.cpz = cam.z;
+    if (train) sim.trains.push({ path: [{ e, dir: 1, sIn: 0, s: 2010 }], v: 0, pass: true, n: 2, carL: 26.6, len: 72.8, over: 0 });
+    else sim.cars.push({ e, s: 2000, dir: 1, kind, vf: 1, lane: 1, col: null });
+    sim[train ? 'updateTrains' : 'updateCars'](0, cam, true, true);
+    return [...Array(sim.llN).keys()].map((k) => ({ p: V(0, 0, 0).fromArray(sim.llPos, k * 3), c: [...sim.llCol.subarray(k * 3, k * 3 + 3)], size: +sim.llGp[k * 4].toFixed(2) }));
+  };
+  const red = (l) => l.c[1] < 0.3 * l.c[0], head = (l) => !red(l) && (l.size === 2.2 || l.size === 2.6), pool = (l) => l.size === 7;
+  for (const kind of ['car', 'truck', 'bus', 'train']) {
+    const ahead = lights(kind, V(500, 130, 0)), behind = lights(kind, V(-500, 130, 0)), up = lights(kind, V(0, 600, 0));
+    assert.ok(ahead.some((l) => head(l) && l.c[0] > 0.95) && !ahead.some(red), `${kind} from ahead: ${JSON.stringify(ahead)}`);
+    assert.ok(behind.some((l) => red(l) && l.c[0] > 0.95) && !behind.some(head), `${kind} from behind: ${JSON.stringify(behind)}`);
+    assert.ok(up.filter((l) => head(l) || red(l)).every((l) => l.c[0] < 0.3), `${kind} from above: ${JSON.stringify(up)}`);
+    if (kind === 'train') { const r = behind.find(red); assert.ok(r.p.x < -60 && r.p.x > -66, `the tail light at ${r.p.x}`); continue; }
+    // the pool: ahead of the nose, over the road, on the line of sight to the asphalt; along the road it does not wash the red out
+    const q = up.filter(pool); assert.equal(q.length, 1, kind);
+    assert.ok(q[0].c[0] > 0.35 && q[0].p.x > 10 && q[0].p.x < 20 && q[0].p.y > 100 && q[0].p.y < 106, JSON.stringify(q[0]));
+    for (const l of [...ahead, ...behind].filter(pool)) assert.ok(l.c[0] < 0.05, `${kind}: a pool of ${l.c[0]} at a glancing angle`);
+  }
+});
+
+// The pilot's head moves with the load (camHead): from where the eye can get to, up to 2.6 cm up (a push), 4.6 cm down (over 9 g, with
+// the shake of the stall) and 2 cm to the side, the way back to its seat is clear and nothing comes nearer than the near plane (8 cm)
+test('wherever the load moves the pilot\'s head, it stays inside the cabin of every type', () => {
+  const none = () => {}, { PLANES } = load(['PLANES'], { buildCessna: none, buildVirus: none, buildGlider: none, buildPC9: none, buildAirliner: none, buildTyphoon: none, buildGripen: none, buildBlackHawk: none });
+  for (const [id, build] of SKINS) {
+    const R = skinRig(build), eye = V(...PLANES.find((p) => p.id === id).eye), T = [], v = V(0, 0, 0), c = V(0, 0, 0);
+    R.cockpit.visible = true; for (const o of R.hide) o.visible = false; if (R.hideM) for (const m of R.hideM) m.visible = false;
+    R.root.updateMatrixWorld(true);
+    R.root.traverse((m) => {
+      if (!m.isMesh || mats(m).every((q) => !q.visible)) return;
+      for (let p = m; p; p = p.parent) if (!p.visible) return;
+      const P = m.geometry.attributes.position, ix = m.geometry.index, n = ix ? ix.count : P.count;
+      for (let k = 0; k < n; k += 3) T.push(new THREE.Triangle(...[0, 1, 2].map((q) => v.fromBufferAttribute(P, ix ? ix.getX(k + q) : k + q).applyMatrix4(m.matrixWorld).clone())));
+    });
+    for (const [x, y] of [[0, 0], [-0.02, -0.046], [0.02, -0.046], [-0.02, 0.026], [0.02, 0.026]]) {
+      const e = eye.clone().add(V(x, y, 0)); let d = 9;
+      for (const t of T) { t.closestPointToPoint(e, c); const x = c.distanceTo(e); if (x < d) d = x; }   // (not a number for a triangle without an area)
+      assert.ok(d > 0.1, id + ', head at ' + x + ', ' + y + ': ' + d.toFixed(3) + ' m to the nearest wall');
+    }
+  }
+});
+
+test('the tyres smoke where the main wheels of the models stand', () => {
+  const { PLANES } = load(['PLANES'], { buildCessna() {}, buildVirus() {}, buildGlider() {}, buildPC9() {}, buildAirliner() {}, buildTyphoon() {}, buildGripen() {}, buildBlackHawk() {} });
+  for (const [id, build] of SKINS) {
+    const p = PLANES.find((q) => q.id === id); if (id === 'uh60') { assert.equal(p.mw, undefined); continue; }
+    const R = skinRig(build), at = []; R.root.updateMatrixWorld(true);
+    R.root.traverse((m) => { if (m.geometry?.type === 'CylinderGeometry' && m.material.color?.getHex() === 0x18191b) at.push(new THREE.Vector3().setFromMatrixPosition(m.matrixWorld)); });
+    const [x, z] = p.mw, near = at.filter((w) => Math.abs(Math.abs(w.x) - x) < 0.45 && Math.abs(w.z - z) < 0.05);
+    assert.ok(near.length >= (x ? 2 : 1), `${id}: the wheels stand at ${at.map((w) => `${w.x.toFixed(2)}/${w.z.toFixed(2)}`).join(', ')}, smoke at ${x}/${z}`);
+  }
+});
+
+// ------------------------------------------------------------------ glossy paint and glass
+// a glossy material's shader, as three hands it to onBeforeCompile
+const glossed = (mat) => { const sh = { uniforms: {}, vertexShader: THREE.ShaderLib.phong.vertexShader, fragmentShader: THREE.ShaderLib.phong.fragmentShader }; mat.onBeforeCompile(sh); return sh; };
+
+test("the gloss goes into three's own Phong shader once, with each material's own strength and one program for all of them", () => {
+  const { M, gloss } = load([...KIT], kit()), sh = glossed(M.white), fs = sh.fragmentShader, n = (t) => fs.split(t).length - 1;
+  assert.deepEqual([n('hzSky('), n('#include <opaque_fragment>'), n('uniform vec2 uGloss;'), n('#include <common>')], [1, 1, 1, 1]);
+  // after the light has been summed and before it is written out; the names it takes from three are there by then
+  const at = (t) => { assert.ok(fs.includes(t), t); return fs.indexOf(t); };
+  assert.ok(at('#include <lights_fragment_begin>') < at('vec3 outgoingLight =') && at('vec3 outgoingLight =') < at('hzSky(') && at('hzSky(') < at('#include <opaque_fragment>') && at('uniform vec2 uGloss;') < at('void main()'));
+  const C = THREE.ShaderChunk;
+  assert.ok(/vec3 geometryNormal = normal;/.test(C.lights_fragment_begin) && /vec3 geometryViewDir =/.test(C.lights_fragment_begin) && /vec3 inverseTransformDirection\(/.test(C.common) && /struct HemisphereLight \{[^}]*vec3 groundColor;/.test(C.lights_pars_begin));
+  assert.equal((fs.match(/#if/g) || []).length, (fs.match(/#endif/g) || []).length);
+  const own = gloss(new THREE.MeshPhongMaterial(), 0.03, 0.5);
+  assert.deepEqual(glossed(own).uniforms.uGloss.value.toArray(), [0.03, 0.5]); assert.deepEqual(sh.uniforms.uGloss.value.toArray(), [0.04, 1]);
+  assert.equal(glossed(M.white).uniforms.uGloss, sh.uniforms.uGloss); assert.notEqual(glossed(M.blue).uniforms.uGloss, sh.uniforms.uGloss);
+  assert.equal(own.customProgramCacheKey(), M.white.customProgramCacheKey()); assert.notEqual(own.customProgramCacheKey(), new THREE.MeshPhongMaterial().customProgramCacheKey());
+});
+
+test('a clear coat mirrors 4 % of the sky seen straight on and all of it at a grazing look, matt paint half as much, glass more and never over the whole', () => {
+  const { GLOSS } = load(['GLOSS']), line = /float gF = (.*);/.exec(GLOSS)[1];
+  assert.match(GLOSS, /float gX = 1\.0 - saturate\(dot\(geometryNormal, geometryViewDir\)\), gX2 = gX \* gX;/);
+  const F = (nv, x, y) => new Function('uGloss', 'gX', 'gX2', 'min', `return ${line};`)({ x, y }, 1 - nv, (1 - nv) ** 2, Math.min);
+  assert.ok(Math.abs(F(1, 0.04, 1) - 0.04) < 1e-12 && Math.abs(F(0, 0.04, 1) - 1) < 1e-12);
+  assert.ok(F(0.2, 0.04, 1) > 0.3 && F(0.2, 0.04, 1) < 0.4); assert.ok(F(0.7, 0.04, 1) < 0.05);
+  assert.ok(Math.abs(F(0, 0.03, 0.5) - 0.5) < 1e-12 && F(1, 0.08, 1.4) > 0.1 && F(0, 0.08, 1.4) === 1);
+});
+
+test('the paint and the windows of the light aircraft and the airliner are glossy, the fighters\' greys faintly; tyres, cabins and the Black Hawk are not', () => {
+  const g = (k) => /uGloss/.test(k.onBeforeCompile.toString());
+  for (const [id, build] of SKINS) {
+    const R = skinRig(build), seen = new Map();
+    R.ext.traverse((m) => { if (m.isMesh) for (const k of mats(m)) seen.set(k, (seen.get(k) || 0) + 1); });
+    const shiny = [...seen.keys()].filter(g), f = shiny.map((k) => glossed(k).uniforms.uGloss.value.toArray());
+    R.cockpit.traverse((m) => { if (m.isMesh) for (const k of mats(m)) assert.ok(!g(k), `${id}: gloss in the cabin`); });
+    for (const k of seen.keys()) if (k.color?.getHex() === 0x18191b) assert.ok(!g(k), `${id}: glossy tyres`);
+    if (id === 'uh60') { assert.equal(shiny.length, 0); continue; }
+    if (id === 'ef' || id === 'gr') { assert.ok(shiny.length >= 3 && f.every(([, k]) => k === 0.5), `${id}: ${f}`); continue; }
+    assert.ok(shiny.length >= 3 && f.some(([a]) => a === 0.08) && f.some(([a, k]) => a === 0.04 && k === 1), `${id}: ${f}`);
+    for (const k of shiny) assert.ok(k.isMeshPhongMaterial && k.shininess >= 60 && !k.transparent);
+  }
+});
+
+// The live ships (AIS) are gone with their service; the game's own ships shared lPut, shipBox, lLight and the models with them.
+// Their models, places and boxes must be as they were: a ferry on its route, a cargo ship at anchor head to wind, a sailing boat
+test('the ferries, the ships at anchor and the boats sail on without the live ships', () => {
+  const settings = { life: true }, sim = lifeSim(settings), cp = V(0, 300, 0);
+  assert.deepEqual(Object.keys(sim.LIM).slice(6), ['ferry', 'bus2', 'cargoA', 'cargoB', 'cargoC', 'boat', 'sail', 'row', 'pletna']);
+  const { lEdge } = load(['lEdge'], {});
+  sim.FER.push({ e: lEdge(0, new Float32Array([-2000, 100, 2000, 100]), 99, null), wl: 0, kind: 'ferry', v: 6.5, ph: 0.22, dwell: 120, x0: -2000, x1: 2000, z0: 100, z1: 100 });
+  sim.ANCH.push({ x: 200, z: 0, kind: 'cargoB', sw: 0, dh: 0 });
+  sim.bCell = (i, j) => (i === 0 && j === 0 ? [{ ax: 100, az: 200, bx: 100, bz: 900, len: 700, kind: 'sail', wl: 0, v: 3, ph: 0, col: null }] : []);
+  sim.lClock = 0; sim.lifeUpdate2(0.016, cp, 4000);   // too high above the ground for cars and trains
+  assert.deepEqual(shown(sim), ['ferry:1', 'cargoB:1', 'sail:1']);
+  assert.deepEqual(sim.lifeOb.map((o) => [o.msg, o.hl, o.hw, o.y0, o.y1]), [['Zadel si trajekt.', 40, 8.5, -2, 17.5], ['Zadel si tovorno ladjo.', 95, 15, -2, 35], ['Zadel si čoln.', 5, 1.7, -1, 14.5]]);
+  assert.equal(sim.llN, 0, 'no lights by day');
+  for (const [k, n] of [['position', 3], ['color', 3], ['gp', 4]]) sim.llPts.geometry.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n), n));
+  sim.TOD = { night: 1 }; sim.lifeUpdate2(0.016, cp, 4000);
+  assert.equal(sim.llN, 3 + 12 + 2 + 6 + 1, 'lights of the ferry, the ship at anchor and the boat');
+  settings.life = false; sim.lifeUpdate2(0.016, cp, 4000);
+  assert.deepEqual([shown(sim), sim.lifeOb.length, sim.llPts.visible], [[], 0, false], 'all of it off with the switch, at night too');
 });

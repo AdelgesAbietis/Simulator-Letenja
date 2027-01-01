@@ -246,3 +246,127 @@ test('Android Back pauses the flight through window.__pause, and changes nothing
     assert.ok(!isOn($, 'dPause'), `no pause menu in state ${st}`);
   }
 });
+
+// ------------------------------------------------------------------ the sources and licences, opened from the main menu
+test('the sources open from the menu with the focus in the box, scroll with the keys, and P, Escape or the pad close them', () => {
+  const handlers = line("$('mSrc').onclick") + line("$('srcOk').onclick");
+  const ready = ($) => { const f = []; for (const id of ['srcBox', 'mSrc']) $(id).focus = () => f.push(id); return f; };
+  {
+    const $ = fakeDom(), on = {}, focus = ready($);
+    loadWith([], between('expo', 'readKeys') + handlers, { ...dialogStubs($), state: 'menu', keys: new Set(), addEventListener: (type, f) => { on[type] = f; } });
+    const key = (k) => { let kept = true; on.keydown({ key: k, target: null, preventDefault() { kept = false; } }); return kept; };
+    assert.equal(key('ArrowDown'), false, 'outside the dialog the arrows are the game\'s');
+    for (const k of ['Escape', 'p']) {
+      $('srcBox').scrollTop = 300; focus.length = 0;
+      $('mSrc').click();
+      assert.ok(isOn($, 'dSrc')); assert.equal($('srcBox').scrollTop, 0, 'from the top');
+      for (const a of ['ArrowDown', 'PageDown', ' ']) assert.equal(key(a), true, a + ' is left to the browser, which scrolls the box');
+      key(k);
+      assert.ok(!isOn($, 'dSrc'), k + ' closes the dialog');
+      assert.deepEqual(focus, ['srcBox', 'mSrc']);
+    }
+  }
+  for (const i of [0, 1, 9]) {   // A, B, Menu
+    const { sim, $, calls, press } = gamepad('menu');
+    $('srcOk').onclick = () => $('dSrc').classList.remove('on');
+    $('dSrc').classList.add('on');
+    press(i);
+    assert.ok(!isOn($, 'dSrc'), 'button ' + i + ' closes the dialog');
+    assert.deepEqual(calls, [], 'and starts no flight'); assert.equal(sim.state, 'menu');
+  }
+});
+
+// ------------------------------------------------------------------ keys held down; the map and the briefing closed with the keys
+test('a key held down switches once, and P, Escape or M close the map, P or Escape a mission\'s briefing', () => {
+  const $ = fakeDom(), on = {}, did = [];
+  const sim = loadWith(['pause', 'resume', 'openMap'], between('expo', 'readKeys') + line("$('mClose').onclick") + line("$('mbX').onclick"), {
+    ...dialogStubs($), keys: new Set(), addEventListener: (type, f) => { on[type] = f; }, mapPrev: '', mapTarget: null, plan: {}, planUI() {}, requestAnimationFrame() {}, drawBig() {},
+    view: 0, setView: (v) => { sim.view = v; did.push('view'); }, toggleGear: () => did.push('gear'), flapStep() {}, clamp: (v, a, b) => Math.min(b, Math.max(a, v)), cam: { dist: 10 }, AC: { cam: 10 },
+  });
+  let kept; const key = (k, repeat = false) => { kept = true; on.keydown({ key: k, repeat, target: null, preventDefault() { kept = false; } }); }, hold = (k) => { key(k); for (let i = 0; i < 16; i++) key(k, true); on.keyup({ key: k }); };
+  hold('g'); assert.deepEqual(did, ['gear']); hold('c'); hold('V'); assert.deepEqual([did.length, sim.view], [3, 2]);
+  hold('p'); assert.equal(sim.state, 'pause'); hold('Escape'); assert.equal(sim.state, 'fly');
+  for (const k of ['m', 'Escape', 'p']) { hold('m'); assert.ok(sim.state === 'map' && isOn($, 'mapOv')); hold(k); assert.ok(sim.state === 'fly' && !isOn($, 'mapOv'), k + ' closes the map and nothing more'); }
+  // what is meant to go on while the key is down still does, and the page does not scroll
+  for (let i = 0; i < 5; i++) key('[', i > 0); assert.ok(sim.cam.dist < 6); key('ArrowDown', true); assert.equal(kept, false);
+  sim.state = 'menu';
+  for (const k of ['Escape', 'p']) { $('dMisB').classList.add('on'); key('m'); assert.ok(isOn($, 'dMisB')); hold(k); assert.ok(!isOn($, 'dMisB') && sim.state === 'menu', k); }
+});
+
+// ------------------------------------------------------------------ the plan drawn on the open map
+// the plan editor with its buttons on a map where a pixel is 100 m; tap(km east) puts a point there
+function planner(saved = []) {
+  const $ = fakeDom(), { src } = index(), a = src.indexOf("$('mUndo').onclick"), b = src.indexOf('// fly it; the autopilot takes it'), go = src.indexOf("$('mGo').onclick"), goEnd = src.indexOf('// ----', go);
+  assert.ok(a > 0 && b > a && go > 0 && goEnd > go && goEnd < a);
+  for (const id of ['mGo', 'mPlan']) $(id).dataset = {};
+  const writes = [], settings = { plan: saved };
+  const sim = loadWith(['plan', 'planOn', 'planSave', 'planTap', 'planUI', 'planTotal', 'planRest', 'planCruise', 'planGo', 'planBegin', 'legFrom', 'openMap', 'fmtMin', 'fmt', 'misEnd'], "if (settings.plan.length) plan.pts = settings.plan.slice(); plan.a = plan.pts.length;" + src.slice(go, goEnd) + src.slice(a, b), {
+    heading: () => 0, surface: () => ({ h: 0 }), jumpBehind() {}, placeStart: (st) => { sim.S.pos.x = st.x; sim.S.pos.z = st.z; },
+    ...dialogStubs($), settings, saveSettings: () => writes.push(settings.plan.map((q) => q.n).join()), S: { pos: { x: 0, y: 2000, z: 0 }, vel: { x: 60, y: 0, z: 0 }, agl: 1500 }, AC: { vne: 80 }, MIS: { on: null },
+    mapFit: { ox: 0, oy: 0, s: 1, dpr: 1 }, X0: 0, Z0: 0, MC: 100, RW: [], PADS: [], D: { places: [], peaks: [] }, toast() {}, drawBig() {}, apUI: () => { sim.cards++; }, cards: 0, requestAnimationFrame() {}, mapPrev: '', mapTarget: null, tgt: null, setTarget() {},
+    ap: { on: true, mode: 'nav' }, apHold() {}, apSet() {}, planApMsg: () => '', LND: null, document: { body: { classList: { remove() {} } } }, wxOver: null, todOver: null, TOD: {}, curStart: null, selectPlane() {}, selectStart() {}, todUI() {},
+  });
+  const map = () => { sim.state = 'fly'; sim.openMap(); sim.plan.edit = true; sim.planUI(); }, tap = (km) => sim.planTap(km * 10, 100), flown = () => (sim.planOn() ? sim.plan.pts[sim.plan.a].x / 1000 : null);
+  return { sim, $, map, tap, flown, writes, settings };
+}
+
+test('the last point of a plan replaced while flying to it: the plan goes on with the new one, not from the start', () => {
+  for (const back of [1, 2]) {
+    const { sim, $, map, tap, flown } = planner(); map(); for (const k of [10, 40, 70]) tap(k); assert.equal(flown(), null, 'only drawn so far');
+    sim.planGo(); sim.plan.a = 2; map();
+    for (let i = 0; i < back; i++) $('mUndo').click(); assert.equal(flown(), null);
+    const c = sim.cards; tap(90); assert.equal(flown(), 90); assert.equal(sim.plan.pts.length, 4 - back); assert.ok(sim.cards > c, 'its card comes back');
+    tap(120); assert.equal(flown(), 90, 'the point after it is flown to after it'); sim.planGo(); assert.equal(flown(), 90);
+  }
+  // the new point is flown to from where the aircraft is, as a plan newly started would be: not back onto the line from the old start
+  // (a plan of one point), and so its safe height is looked for along the way really flown
+  const from = (sim, i) => { const A = sim.legFrom(i); return [A.x, A.z]; }, there = (sim, $, x, z) => { sim.state = 'fly'; sim.openMap(); sim.mapTarget = { x, z }; $('mGo').click(); };   // there: Leti tja
+  {
+    const { sim, $, map, tap, flown } = planner(); map(); tap(10); sim.planGo(); assert.deepEqual(from(sim), [0, 0]);
+    Object.assign(sim.S.pos, { x: 8000, z: 500 }); map(); $('mUndo').click(); sim.plan.safe = [1]; tap(90);
+    assert.equal(flown(), 90); assert.deepEqual(from(sim), [8000, 500]); assert.deepEqual(sim.plan.safe, [], 'the height of the leg is found anew');
+    sim.planGo(); assert.deepEqual([flown(), from(sim)], [90, [8000, 500]], 'Leti po načrtu leaves the leg as it is');
+    // moved elsewhere with Leti tja, the leg begins there, as the first leg of a plan does
+    there(sim, $, 30000, -4000); assert.deepEqual([sim.state, flown(), from(sim)], ['fly', 90, [30000, -4000]]);
+  }
+  // nor back onto the line from the point before (a longer plan); the legs after it and a plan started anew are as ever
+  {
+    const { sim, $, map, tap, flown } = planner(); map(); for (const k of [10, 40, 70]) tap(k); sim.planGo(); sim.plan.a = 2; assert.equal(from(sim)[0], 40000);
+    Object.assign(sim.S.pos, { x: 55000, z: 3000 }); map(); $('mUndo').click(); tap(90); tap(120);
+    assert.deepEqual([flown(), from(sim), from(sim, 3)], [90, [55000, 3000], [90000, 10000]]);
+    there(sim, $, 60000, 9000); assert.deepEqual(from(sim), [60000, 9000], 'Leti tja');
+    sim.plan.a = 3; assert.equal(from(sim)[0], 90000, 'the point passed');
+    sim.plan.a = 4; Object.assign(sim.S.pos, { x: 0, z: 0 }); sim.planGo(); assert.deepEqual([flown(), from(sim), from(sim, 2)[0]], [10, [0, 0], 40000], 'started anew with Leti po načrtu');
+    sim.plan.a = 2; map(); $('mUndo').click(); $('mUndo').click(); tap(90); assert.deepEqual(from(sim), [0, 0]); Object.assign(sim.S.pos, { x: 10000, z: 10000 }); sim.planBegin(); assert.deepEqual([flown(), from(sim, 2)[0]], [40, 40000], 'or by a new flight at its first point');
+  }
+  // a point further on taken back changes nothing about the leg being flown
+  { const { sim, $, map, tap, flown } = planner(); map(); for (const k of [10, 40, 70]) tap(k); sim.planGo(); sim.plan.a = 1; map(); $('mUndo').click(); assert.equal(flown(), 40); tap(90); assert.equal(flown(), 40); assert.equal(from(sim)[0], 10000); }
+  // cleared, or left without a new point: a plan drawn after that starts at its first point
+  { const { sim, $, map, tap, flown } = planner(); map(); for (const k of [10, 40, 70]) tap(k); sim.planGo(); sim.plan.a = 2; map(); $('mUndo').click(); $('mClr').click(); for (const k of [20, 50, 80]) tap(k); assert.equal(flown(), null); sim.planGo(); assert.equal(flown(), 20); }
+  { const { sim, $, map, tap, flown } = planner(); map(); for (const k of [10, 40, 70]) tap(k); sim.planGo(); sim.plan.a = 2; map(); $('mUndo').click(); map(); tap(90); assert.equal(flown(), null); }
+  // one that is not being flown is only drawn
+  { const { $, map, tap, flown } = planner(); map(); for (const k of [10, 40, 70]) tap(k); $('mUndo').click(); tap(90); assert.equal(flown(), null); }
+});
+
+// The open map covers the toasts: 'je že zadnja točka načrta' and 'največ 30 točk' were never seen, the tap just did nothing
+test('a tap the plan refuses says why in the map\'s own line, and the next change brings the usual line back', () => {
+  const { sim, $, map, tap } = planner(), said = [], line = () => $('mapHint').textContent; sim.toast = (t) => said.push(t);
+  map(); tap(10); const usual = line(); assert.match(usual, /Tapni naslednjo točko/);
+  tap(10); assert.equal(sim.plan.pts.length, 1); assert.match(line(), /^Točka 1 je že zadnja točka načrta\.$/);
+  tap(40); assert.equal(sim.plan.pts.length, 2); assert.match(line(), /Tapni naslednjo točko/);
+  for (let k = 3; k <= 30; k++) tap(40 + k * 3); assert.equal(sim.plan.pts.length, 30); assert.match(line(), /Tapni naslednjo točko/);
+  tap(200); assert.equal(sim.plan.pts.length, 30); assert.equal(line(), 'Načrt ima lahko največ 30 točk.');
+  $('mUndo').click(); assert.equal(sim.plan.pts.length, 29); assert.match(line(), /Tapni naslednjo točko/);
+  assert.deepEqual(said, [], 'nothing is said where the map hides it');
+});
+
+test('changing the plan of a mission leaves the player\'s own plan in the settings, which comes back after it', () => {
+  const own = [{ x: 1000, z: 0, n: 'MOJ 1', k: 'pt' }, { x: 50000, z: 0, n: 'MOJ 2', k: 'pt' }];
+  const { sim, $, map, tap, writes, settings } = planner(own), names = () => settings.plan.map((q) => q.n).join();
+  sim.MIS.keep = { plane: 'c172', start: 'LJBL:32', pts: sim.plan.pts.slice() }; sim.MIS.on = { id: 'triglav' }; sim.plan.pts = [{ x: 20000, z: 0, n: 'Triglav' }]; sim.plan.a = 0;
+  map(); sim.plan.safe = [1]; tap(90); assert.equal(sim.plan.pts.length, 2, 'the mission\'s plan can be changed'); assert.deepEqual(sim.plan.safe, [], 'and its heights are found anew');
+  $('mUndo').click(); $('mClr').click(); assert.equal(sim.plan.pts.length, 0);
+  assert.equal(names(), 'MOJ 1,MOJ 2', 'closed now, the app would start with this plan'); assert.deepEqual(writes, []);
+  sim.misEnd(); assert.equal(sim.plan.pts.map((q) => q.n).join(), 'MOJ 1,MOJ 2'); assert.equal(names(), 'MOJ 1,MOJ 2');
+  map(); tap(90); assert.equal(settings.plan.length, 3, 'and in a free flight every change is kept');
+});

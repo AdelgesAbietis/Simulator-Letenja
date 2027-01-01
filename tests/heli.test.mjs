@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { index, load, three } from './harness.mjs';
+import { index, load, quality, three } from './harness.mjs';
 
 const THREE = await three();
 const D = JSON.parse(readFileSync(new URL('../app/assets/teren.json', import.meta.url), 'utf8'));
@@ -31,10 +31,10 @@ function heli({ elev = 0, assist = true, names = [], stubs = {} } = {}) {
     'PADS', 'padTop', 'padAt', 'HC', 'heliInflow', 'heliRotor', 'heliForces', 'heliVz', 'heliLever', 'heliCtl', 'heliAtt', 'HW', 'heliWheels', 'heliGround', 'heliTouch', 'heliStep', 'heliTrim', 'heliInit', 'wrapPi', ...names], Object.fromEntries(Object.entries({
     THREE, D, Math: Object.assign(Object.create(Math), { random: () => 0.3 }),
     buildCessna() {}, buildGlider() {}, buildPC9() {}, buildAirliner() {}, buildTyphoon() {}, buildGripen() {}, buildBlackHawk() {},
-    WX: { c: { we: 0, wn: 0, gst: 0, turb: 0 } }, conv: 0, liftAt: () => 0, groundH: () => elev,
-    surface: () => ({ h: elev, water: false }), runwayAt: () => null, slopeAt: () => 0,
+    WX: { c: { we: 0, wn: 0, gst: 0, turb: 0 } }, conv: 0, toLL: () => [46.1, 14.8], convLL: () => 0, liftAt: () => 0, groundH: () => elev,
+    surface: () => ({ h: elev, water: false }), rvAt: () => false, runwayAt: () => null, slopeAt: () => 0,
     sfx: { burst() {}, thump() {}, boom() {} }, toast: (m) => log.toasts.push(m), crash: (why) => { log.crash ??= why; },
-    setThrUI() {}, setFlapUI() {}, setGearUI() {}, primeTerrain() {}, wxAnchor() {}, updateTrees() {}, obstacleCheck() {}, landedOk() { log.landed++; },
+    setThrUI() {}, setFlapUI() {}, setGearUI() {}, fxClear() {}, primeTerrain() {}, wxAnchor() {}, updateTrees() {}, obstacleCheck() {}, landedOk() { log.landed++; },
     ldTouch(rw, vs) { log.touch.push(vs); }, ldLift() {},
     groundStep() { throw new Error('the helicopter took the aeroplanes\' ground roll'); }, LND: null, boom: null, scene: { remove() {} }, ...stubs,
   }).filter(([k]) => !names.includes(k))));
@@ -269,7 +269,7 @@ test('with the assist a hover into a strong wind holds its spot, and stops again
   const shake = (air, ground) => {
     let moved = 0;
     const cam = load(['buffet', 'sstep', 'clamp'], { state: 'fly', S: { ground: false, vel: new THREE.Vector3(0, 0, -ground), vrs: 0, nr: 1, ias: air }, AC: { heli: true }, HA: { u: air },
-      camera: { position: { add: (v) => { moved = v.length(); } } }, _t: new THREE.Vector3() });
+      camera: { position: { add: (v) => { moved = v.length(); } } }, _t: new THREE.Vector3(), cam: { t: 0.01 } });
     cam.buffet(1);
     return moved;
   };
@@ -1205,4 +1205,326 @@ test('rolling on costs points with the engines running, but not out of an autoro
   const sc = (engOut) => { const { sim } = padLanding({ hs: 20 }); sim.S.engOut = engOut; sim.ldTouch(PAD, -0.4); sim.ldStop(PAD); return sim.LND.sc; };
   assert.equal(sc(true), 100);
   assert.equal(sc(false), 80);
+});
+
+test('the Black Hawk that sets down on a drawn river or rolls into one is in the water; low over it, it flies', () => {
+  const sim = heli({ stubs: { rvAt: () => true } }), { S } = sim;
+  sim.air(12, 0); assert.ok(sim.run(3, () => { S.thr = 0.5; }) && !S.ground, sim.log.crash || 'on the ground');
+  assert.equal(sim.run(30, () => { S.thr = 0; }), false); assert.match(sim.log.crash, /v vodi/);
+  const two = heli({ stubs: { rvAt: (x, z) => z < -15 } }); two.air(two.AC.gear, 8); two.basis(); two.S.vel.y = -0.5; two.heliTouch({ h: 0, water: false });
+  assert.ok(two.S.ground && !two.log.crash, two.log.crash); assert.equal(two.run(10, () => { two.S.thr = 0; two.S.vel.z = -8; }), false);
+  assert.match(two.log.crash, /zapeljal v vodo/);
+});
+
+// ------------------------------------------------------------------ the rotor's wash: spray, blown snow and dust
+// The Black Hawk over flat ground with the game's own puffs, their buffer, geometry and material (three.js's own), and the
+// scene's lights as they are at the day preset. water: over water; wx: the weather; land: more stubs for the ground
+function washRig({ water = false, wx = {}, land = {}, touch = true } = {}) {
+  let seed = 7; const random = () => (seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) / 4294967296;
+  const sim = heli({
+    names: ['FXS', 'FXN', 'FX', 'FXT', 'fxBuf', 'fxGeo', 'fxMat', 'fxMesh', 'fxPuff', 'fxClear', 'fxStep', 'fxDraw', 'washK', 'washOn', '_wo', '_fw', 'WASH_N', 'updateWash', 'updateFx', 'TY', '_tr', 'updateTyres', 'HZ_GLSL', 'CS_SH', '_cl'],
+    stubs: {
+      Math: Object.assign(Object.create(Math), { random }), ...quality(touch), X0: 0, Z0: 0, CELL: 100, treeAt: () => 0, urbAt: () => 0, cropAt: () => 0, rvAt: () => false, surface: () => ({ h: 0, water }),
+      WX: { c: { we: 0, wn: 0, gst: 0, turb: 0, rain: 0, snow: 0, snowG: 0, snowH: 4000, ...wx } }, csMat: { uniforms: { cTex: { value: null } } },
+      camera: { position: new THREE.Vector3(0, 6, 24) }, view: 0, state: 'fly', sun: { color: new THREE.Color(0xfff1dd), intensity: 3.2 },
+      hemi: { color: new THREE.Color(0xa9c8ec), groundColor: new THREE.Color(0x4a5236), intensity: 0.8 }, landL: { intensity: 0 }, ...land,
+    },
+  });
+  after('fxGeo', { THREE, fxBuf: sim.fxBuf, fxGeo: sim.fxGeo }); after('fxMesh', { scene: { add() {} }, fxMesh: sim.fxMesh });
+  // how hard the wake blows h m under the wheels as the helicopter flies now
+  sim.blow = (h) => { const { S, HA } = sim; return sim.washK(h, S.vi / (1 - HA.ge) + HA.vc, S.sig, HA.u, sim.AC.R); };
+  // a hover h m over the ground for some seconds, at 30 frames a second; each: after every frame
+  sim.hover = (h, secs = 5, each) => { sim.air(h + sim.AC.gear, 0); for (let i = 0; i < secs * 30; i++) { sim.run(1 / 30); sim.updateFx(1 / 30); each?.(); } return sim; };
+  sim.puffs = () => Array.from({ length: sim.FX.m }, (_, i) => { const p = sim.FX.d.subarray(i * sim.FXS, (i + 1) * sim.FXS); return { x: p[0], y: p[1], z: p[2], t: p[6], life: p[7], g: p[8], kind: p[10], a: p[11] }; });
+  return sim;
+}
+const [SPRAY, FOAM, SNOW, DUST] = [0, 1, 2, 3];
+
+test("the rotor's wash is that of its thrust: full in a low hover, gone 37 m up, at speed, with the lever down, in an autorotation and with the rotor stopped", () => {
+  const sim = washRig(), { S } = sim, at = (h) => { sim.air(h + 1.6, 0); sim.run(3); return sim.blow(h); };
+  const k = [1, 3, 5, 10, 20, 30, 38].map(at);
+  assert.ok(k[0] > 0.85 && k[0] < 1.1, `1 m up: ${k[0].toFixed(2)}`);
+  for (let i = 1; i < k.length; i++) assert.ok(k[i] < k[i - 1], `it gets weaker with height: ${k.map((x) => x.toFixed(2)).join(', ')}`);
+  assert.ok(k[3] > 0.4 && k[5] < 0.05); assert.equal(k[6], 0);
+  // flying on: about as strong at walking pace, nothing at 20 m/s
+  const run = (v) => { sim.air(5, v); sim.run(1); return sim.blow(3); };
+  assert.ok(run(3) > 0.7 && run(15) < 0.3); assert.equal(run(22), 0);
+  // on the wheels: nothing with the lever down, more than half once the rotor carries most of the weight
+  sim.placeStart({ kind: 'pad', p: { x: 0, z: 0, h: 0, hdg: 0, r: 11 } }); sim.run(3);
+  assert.ok(sim.blow(0) < 0.01);
+  S.thr = 0.8; assert.ok(sim.run(5, null, () => { if (S.ground && S.tw > 0.9) k.push(sim.blow(0)); }) && Math.max(...k.slice(7)) > 0.6);
+  // an autorotation by hand with the lever down, over the same ground: the air comes up through the rotor
+  sim.settings.assist = false; sim.air(400, 30); S.thr = 0; S.engOut = true; sim.run(5);
+  assert.ok(S.tw > 0.5, 'the rotor still carries the helicopter'); assert.equal(sim.blow(2), 0);
+  sim.HA.vc = 0; sim.S.vi = 0; assert.equal(sim.blow(0), 0);
+});
+
+test('the ground decides what the wash raises: spray, snow where the ground is white, dust on dry fields, nothing on a clean pad or runway', () => {
+  const crop = { v: 0 }, tree = { v: 0 }, rw = { v: null }, o = {};
+  const sim = washRig({ land: { cropAt: () => crop.v, treeAt: () => tree.v, runwayAt: () => rw.v } }), c = sim.WX.c, on = (sf) => ({ ...sim.washOn(0, 0, { h: 300, water: false, ...sf }, o) });
+  assert.equal(on({ water: true }).k, 1); assert.ok([SPRAY, FOAM].includes(on({ water: true }).t));
+  const grass = on({}); crop.v = 1; const field = on({}); tree.v = 1; const wood = on({}); tree.v = 0;
+  assert.equal(grass.t, DUST); assert.ok(field.k > 2 * grass.k && grass.k > 0.2 && wood.k < 0.2 * field.k);
+  c.rain = 0.85; assert.equal(on({}).k, 0); c.rain = 0;
+  assert.deepEqual([on({ pad: {} }).k, on({ pad: {} }).hard], [0, true]);
+  rw.v = { paved: true }; assert.equal(on({}).k, 0); rw.v = { paved: false }; assert.ok(on({}).k > 0.2, 'a grass runway is a field'); rw.v = null;
+  // the snow line of the live weather: white above it, a field below it
+  Object.assign(c, { snowG: 1, snowH: 1000 });
+  assert.equal(on({ h: 1300 }).t, SNOW); assert.equal(on({ h: 1300 }).k, 1); assert.equal(on({ h: 700 }).t, DUST);
+  assert.equal(on({ h: 1300, pad: {} }).k, 0); c.snow = 0.9; { const p = on({ h: 1300, pad: {} }); assert.ok(p.t === SNOW && p.k > 0.2 && p.k < 0.4, 'falling snow lies loose on the pad'); }
+  Object.assign(c, { snowG: 0, snow: 0 }); assert.equal(on({ h: 3300 }).t, SNOW);
+});
+
+test('over water a ring of spray and foam stands round the helicopter, wider from higher up, and none in its middle', () => {
+  const ring = (h) => { const r = []; const s = washRig({ water: true }); s.hover(h, 5, () => { for (const p of s.puffs()) if (p.t < 0.05) r.push(Math.hypot(p.x - s.S.pos.x, p.z - s.S.pos.z)); }); return { s, lo: Math.min(...r), mean: r.reduce((a, b) => a + b) / r.length }; };
+  const a = ring(2), b = ring(14), R = a.s.AC.R;
+  assert.ok(a.lo > 0.6 * R && a.mean > R && a.mean < 1.5 * R, `from 2 m: ${a.lo.toFixed(1)} to a mean of ${a.mean.toFixed(1)} m`);
+  assert.ok(b.mean > a.mean + 2, `from 14 m: ${b.mean.toFixed(1)} m`);
+  assert.ok(a.s.puffs().some((p) => p.kind === SPRAY) && a.s.puffs().some((p) => p.kind === FOAM) && a.s.puffs().every((p) => p.kind < 2 && p.y >= p.g));
+  // the foam lies on the water, across the way it runs; the spray faces the camera (no direction)
+  const v = a.s.FX.v; let flat = 0;
+  for (let i = 0; i < a.s.fxGeo.instanceCount; i++) { const d = Math.hypot(v[i * 12 + 9], v[i * 12 + 10]); assert.ok(d === 0 || Math.abs(d - 1) < 1e-6); if (d) flat++; }
+  assert.ok(flat > 0 && flat < a.s.fxGeo.instanceCount);
+});
+
+test('off a clean pad the wash lifts the snow that lies round it, and nothing from the pad itself', () => {
+  const pad = { x: 0, z: 0, h: 0, r: 11 }, sim = washRig({ wx: { snowG: 1, snowH: -400 }, land: { surface: (x, z) => (x * x + z * z < 121 ? { h: 0, water: false, pad } : { h: -2, water: false }) } });
+  let born = 0; sim.hover(1.5, 3, () => { for (const p of sim.puffs()) if (p.t < 0.05) { born++; assert.ok(Math.hypot(p.x, p.z) > 9.5 && p.kind === SNOW, `a puff ${Math.hypot(p.x, p.z).toFixed(1)} m from the middle`); } });
+  assert.ok(born > 20);
+});
+
+test('the pool never overflows, its puffs all die, and then nothing is drawn; after a restart none are left over', () => {
+  for (const touch of [true, false]) {
+    const sim = washRig({ wx: { snowG: 1, snowH: -400 }, touch }), { FX, fxGeo, fxMesh } = sim, d = FX.d, v = FX.v;
+    let top = 0; sim.hover(1, 8, () => { top = Math.max(top, FX.m); assert.ok(fxGeo.instanceCount <= FX.m); });
+    assert.ok(top > 40 && top < FX.n, `${top} of ${FX.n} alive at most`); assert.equal(fxMesh.visible, true);
+    for (const p of sim.puffs()) assert.ok(p.t < p.life && Number.isFinite(p.x + p.y + p.z));
+    // more than it holds: taken no more
+    for (let i = 0; i < 500; i++) sim.fxPuff(SNOW, 0, 1, 0, 1, 1, 1, 0, 0, 1, 1);
+    assert.equal(FX.m, FX.n);
+    sim.AC = sim.PLANES.find((p) => p.id === 'c172');   // no rotor over it any more
+    for (let i = 0; i < 90; i++) sim.updateFx(1 / 30);
+    assert.deepEqual([FX.m, fxGeo.instanceCount, fxMesh.visible], [0, 0, false]);
+    assert.ok(FX.d === d && FX.v === v, 'the same arrays all along');
+    sim.AC = sim.PLANES.find((p) => p.id === 'uh60'); sim.hover(1, 2); assert.ok(FX.m > 0);
+    sim.placeStart({ kind: 'pad', p: { x: 0, z: 0, h: 0, hdg: 0, r: 11 } }); assert.equal(FX.m, 0);
+    sim.updateFx(1 / 30); assert.equal(fxMesh.visible, false);
+  }
+});
+
+test('paused and behind the map the puffs hang still, in a wind they drift with it', () => {
+  const sim = washRig({ wx: { snowG: 1, snowH: -400 } }); sim.hover(2, 3);
+  const was = [...sim.FX.d];
+  for (const st of ['pause', 'map']) { sim.state = st; for (let i = 0; i < 30; i++) sim.updateFx(1 / 30); assert.deepEqual([...sim.FX.d], was, st); assert.equal(sim.fxMesh.visible, true); }
+  // after a crash no new ones come, those in the air go on
+  sim.state = 'crash'; const m = sim.FX.m; sim.updateFx(1 / 30); assert.ok(sim.FX.m <= m && sim.FX.d[0] !== was[0]);
+  // 10 m/s from the west, seven tenths of it near the ground
+  const w = washRig({ wx: { we: 10 } }); w.fxPuff(SNOW, 0, 1, 0, 0, 0, 0, 0, 0, 1, 1); w.AC = w.PLANES.find((p) => p.id === 'c172');
+  for (let i = 0; i < 45; i++) w.updateFx(1 / 30);
+  const p = w.puffs()[0]; assert.ok(p.x > 5 && p.x < 10.5 && Math.abs(p.z) < 1e-9, `${p.x.toFixed(1)} m in a second and a half`);
+});
+
+test('from the seat the wash never whites out the windscreen: puffs close by are gone and none is dense', () => {
+  const sim = washRig({ wx: { snowG: 1, snowH: -400 } }), v = sim.FX.v; sim.view = 1;
+  let seen = 0;
+  sim.hover(1, 6, () => {
+    sim.camera.position.copy(new THREE.Vector3(...sim.AC.eye).applyQuaternion(sim.S.q).add(sim.S.pos)); sim.fxDraw();
+    // the light that comes through all the puffs in the way of a level look ahead, each at its thickest
+    let through = 1;
+    for (let i = 0; i < sim.fxGeo.instanceCount; i++) {
+      const [x, y, z, s, , , , a] = v.subarray(i * 12, i * 12 + 8), r2 = (x * x + y * y) / (s * s); seen++;
+      assert.ok(Math.hypot(x, y, z) > 6 && a < 0.4);
+      if (z < 0 && r2 < 1) through *= 1 - a * (1 - r2) ** 2;
+    }
+    assert.ok(through > 0.35, `only ${(through * 100).toFixed(0)} % of the view ahead comes through`);
+  });
+  assert.ok(seen > 1000);
+});
+
+test('the puffs are lit like the ground: dark at night, and by day no more than half as bright again as snow', () => {
+  const sim = washRig({ water: true }), lum = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b, U = sim.fxMat.uniforms;
+  const all = () => { sim.fxDraw(); return lum(U.uSunL.value) + lum(U.uAmb.value); }, snow = (sy) => (lum(sim.sun.color) * sim.sun.intensity * sy + lum(sim.hemi.color) * sim.hemi.intensity) / Math.PI;
+  sim.hover(2, 2);
+  const day = all(); assert.ok(day > snow(0.53) && day < 1.5 * snow(0.53), `day ${day.toFixed(2)}, snow ${snow(0.53).toFixed(2)}`);
+  sim.sun.color.setRGB(0.6, 0.68, 0.88); sim.sun.intensity = 0.15; sim.hemi.color.set(0x3c4a6c); sim.hemi.intensity = 0.14;   // a high moon
+  const night = all(); assert.ok(night < 0.05 && night < day / 15, `night ${night.toFixed(3)}, day ${day.toFixed(2)}`);
+});
+
+test('all puffs are one draw call, and their shader writes every varying it hands on', () => {
+  const { fxGeo, fxMat, fxMesh, FX, CS_SH } = washRig(), vs = fxMat.vertexShader, fs = fxMat.fragmentShader;
+  assert.ok(fxGeo.isInstancedBufferGeometry && fxGeo.attributes.iP.data === fxGeo.attributes.iD.data && fxGeo.attributes.iC.data.array === FX.v);
+  assert.ok(fxMat.transparent && !fxMat.depthWrite && fxMat.forceSinglePass && fxMat.fog && fxMat.blending === THREE.NormalBlending && !fxMesh.frustumCulled);
+  assert.ok(vs.includes(CS_SH) && /directLight/.test(CS_SH) === false);
+  const out = [...vs.matchAll(/varying (\w+) (\w+);/g)].map((m) => m.slice(1)), inn = [...fs.matchAll(/varying (\w+) (\w+);/g)].map((m) => m.slice(1));
+  assert.deepEqual(out, inn); assert.ok(out.length <= 8);
+  for (const [, n] of out) assert.match(vs, new RegExp(`\\b${n} = `));
+  // the outline holds the unit circle but for its last twentieth, where the disc has faded out
+  const p = fxGeo.attributes.position; for (let i = 0; i < 8; i++) { const j = (i + 1) % 8; assert.ok(Math.hypot(p.getX(i) + p.getX(j), p.getY(i) + p.getY(j)) / 2 > 0.95); }
+});
+
+// The autopilot on a flight plan: its own code and the plan's with the flight model, over the ground surface() gives (flat at elev when
+// there is none), called at 60 frames a second as readKeys() and planMarker() do. start(): in the air h metres over elev, v m/s north
+function planned({ elev = 0, assist = true, ground = null, tall = [] } = {}) {
+  const sim = heli({ elev, assist, names: ['apHold', 'apSet', 'apStep', 'plan', 'planOn', 'planEnd', 'HOV', 'apClr', 'tallTop', 'tKey', 'TALL', 'tallOn', 'hovAlt', '_pa', '_pb', 'planMove', 'planTick', 'planSteer', 'planOrbit', 'planAlt', 'planSafe', 'legFrom', 'planApMsg', 'kmTxt', 'hdgOf'],
+    stubs: { ZGTALL: tall, zgBase: (q) => q.y0, tgt: null, LIVE: new Map(), apUI() {}, state: 'fly', X0: -2e5, XM: 2e5, Z0: -2e5, ZM: 2e5, ...(ground ? { surface: (x, z) => ({ h: ground(x, z), water: false }), groundH: ground } : {}) } });
+  sim.start = (h, v, pts) => { sim.log.crash = null; sim.inp.pitch = sim.inp.roll = 0; airIn(sim, elev + h, v); sim.apSet(false); Object.assign(sim.plan, { pts, a: 0, sx: 0, sz: 0, safe: [], orb: false }); sim.apSet(true); };
+  sim.fly = (secs, watch) => { for (let i = 0; i < secs * 120 && !sim.log.crash; i++) { if (i % 2 === 0) { sim.apStep(1 / 60); sim.planTick(); } sim.step(1 / 120); if (watch) watch(i / 120); } return !sim.log.crash; };
+  return sim;
+}
+
+test('on a flight plan the autopilot ends in a hover 60 m over the last point and holds it, in still air and in 15 m/s from any side, at Kredarica\'s height too', () => {
+  for (const elev of [0, 2515]) for (const [from, spd] of [[0, 0], [0, 15], [180, 15], [90, 15]]) {
+    const sim = planned({ elev }), { S, ap } = sim, what = `${elev} m, ${spd} m/s from ${from}`; blow(sim, from, spd);
+    sim.start(300, 50, [{ x: 0, z: -4000, n: 'T', k: 'pt' }]);
+    let past = 0, trq = 0, far = 0, fast = 0, got = null; const at = () => Math.hypot(S.pos.x, S.pos.z + 4000);
+    assert.ok(sim.fly(200, (t) => { past = Math.max(past, -4000 - S.pos.z); if (t > 5) trq = Math.max(trq, S.trq); if (!sim.planOn()) got ??= t; if (t > 150) { far = Math.max(far, at()); fast = Math.max(fast, sim.hs()); } }), `${what}: ${sim.log.crash}`);
+    assert.ok(got < 130 && past < 10 && far < 2 && fast < 0.5, `${what}: there after ${got} s, ${past.toFixed(1)} m past it, then within ${far.toFixed(1)} m at up to ${fast.toFixed(2)} m/s`);
+    assert.ok(ap.on && ap.mode === 'hold' && Math.abs(S.pos.y - elev - 60) < 1 && trq < 1.01, `${what}: ${(S.pos.y - elev).toFixed(1)} m over the point, torque up to ${trq.toFixed(2)}`);
+    assert.match(sim.log.toasts.at(-1), /^Cilj dosežen: T\. Avtopilot lebdi 60 m nad njim\./);
+  }
+});
+
+test('on the way down to the hover the autopilot clears the ground before the point, and a mountain behind it does not lift it', () => {
+  // a sharp ridge 400 m high 900 m before the point, a higher mountain 900 m behind it
+  const ground = (x, z) => Math.max(0, 400 - 1.2 * Math.abs(z + 5100), 700 - 0.9 * Math.abs(z + 7000));
+  const sim = planned({ ground }), { S } = sim; sim.start(900, 60, [{ x: 0, z: -6000, n: 'T', k: 'pt' }]);
+  let over = 1e9, lo = 1e9; assert.ok(sim.fly(420, () => { if (Math.abs(S.pos.z + 5100) < 60) over = Math.min(over, S.pos.y - 400); lo = Math.min(lo, S.agl); }), String(sim.log.crash));
+  assert.ok(over > 90 && lo > 55, `${over.toFixed(0)} m over the ridge, never under ${lo.toFixed(0)} m over the ground`);
+  assert.ok(Math.hypot(S.pos.x, S.pos.z + 6000) < 2 && Math.abs(S.pos.y - 60) < 2, `at the end ${S.pos.y.toFixed(0)} m over the point`);
+});
+
+test('taken over at any moment on the way to that hover and in it, the helicopter flies on: with the assist as it was, by hand with the attitude it had', () => {
+  for (const assist of [true, false]) for (const T of [30, 60, 75, 90, 110, 160]) {
+    const sim = planned({ assist }), { S, ap } = sim, what = `${assist ? 'assist' : 'by hand'}, ${T} s`; blow(sim, 0, 8);
+    sim.start(300, 50, [{ x: 0, z: -4000, n: 'T', k: 'pt' }]); assert.ok(sim.fly(T), what);
+    const v = sim.hs(), th = sim.att().th; sim.apSet(false, 'x'); assert.ok(sim.fly(2) && !ap.on, what);
+    if (assist) { assert.ok(sim.fly(30), `${what}: ${sim.log.crash}`); assert.ok(Math.abs(S.vel.y) < 0.2 && Math.abs(sim.hs() - v) < 8, `${what}: ${v.toFixed(1)} -> ${sim.hs().toFixed(1)} m/s`); }
+    else assert.ok(Math.abs(sim.att().th - th) < 7 && (T < 160 || sim.hs() < 0.3), `${what}: the nose from ${th.toFixed(1)} to ${sim.att().th.toFixed(1)} degrees, ${sim.hs().toFixed(1)} m/s`);
+  }
+});
+
+// The warning of ground ahead: the flight model over ground(x, z), terrAhead() called ten times a second as updateHUD() calls it;
+// warn: the times it was on (s), looks: how many look-ups it made
+function ahead(ground, { assist = true, names = [] } = {}) {
+  const sim = heli({ assist, names: ['TA', 'terrAhead', ...names], stubs: { surface: (x, z) => { sim.n++; return { h: ground(x, z), water: false }; }, groundH: ground } }); sim.n = 0;
+  sim.go = (secs, ctl) => { const warn = []; sim.looks = 0; for (let i = 0; i < secs * 120 && !sim.log.crash; i++) { if (i % 12 === 0) { const n = sim.n; if (sim.terrAhead()) warn.push(i / 120); sim.looks += sim.n - n; } if (ctl) ctl(i / 120, warn); sim.step(1 / 120); } return warn; };
+  return sim;
+}
+
+test('flying level at rising ground the helicopter is warned in time to turn away or to stop; over flat ground, in a hover or climbing over it, it is not', () => {
+  const slope = (x, z) => Math.min(450, Math.max(0, (-z - 3000) * 0.6));   // a mountain 450 m high
+  for (const v of [30, 50, 70]) {
+    const act = { none: null, turn: (t, w) => { if (w.length && t > w[0] + 2) { sim.S.thr = 1; sim.inp.roll = t < w[0] + 12 ? 1 : 0; sim.inp.pitch = sim.inp.roll / 2; } }, stop: (t, w) => { if (w.length && t > w[0] + 2) { sim.S.thr = 1; sim.inp.pitch = 1; } } };
+    let sim = ahead(slope); airIn(sim, 200, v); const w = sim.go(150), hit = (3000 + 200 / 0.6) / v;
+    assert.ok(sim.log.crash && hit - w[0] > 6 && hit - w[0] < 16, `${v} m/s: warned after ${w[0]} s, the slope after ${hit.toFixed(0)} s`);
+    for (const k of ['turn', 'stop']) { sim = ahead(slope); airIn(sim, 200, v); sim.go(w[0] + 25, act[k]); assert.equal(sim.log.crash, null, `${v} m/s, 2 s to react, then ${k}`); }
+    sim = ahead(slope); airIn(sim, 200, v); sim.S.thr = 1; assert.deepEqual(sim.go((3000 / v) * 0.8), [], `${v} m/s: climbing over it in good time`);
+  }
+  const flat = ahead(() => 0); airIn(flat, 12, 60); assert.deepEqual(flat.go(20), [], 'low over flat ground'); assert.ok(flat.looks <= 200, `${flat.looks} look-ups in 20 s`);
+  const near = ahead((x, z) => (z < -40 ? 300 : 0)); airIn(near, 60, 0); assert.deepEqual(near.go(20), [], 'in a hover 40 m from a wall');
+  near.S.engOut = true; near.S.vel.z = -40; assert.equal(near.terrAhead(), false, 'in an autorotation');
+  near.S.engOut = false; near.S.ground = true; assert.equal(near.terrAhead(), false, 'on the ground');
+});
+
+test('an approach to a heliport on a mountain\'s side does not set off the warning, nor does one flown on round a valley\'s bend', () => {
+  // the pad 500 m up on a shelf 25 m deep, the ground falling away before it and rising to a wall behind it; slowing down at 1.2 and 2 m/s2
+  const shelf = (x, z) => (z < -25 ? 500 + Math.min(600, (-z - 25) * 1.5) : z < 15 ? 500 : Math.max(0, 500 - (z - 15) * 0.7));
+  const sim = ahead(shelf), { S, TA } = sim;
+  for (const glide of [4, 6, 10]) for (const a of [1.2, 2]) {
+    airIn(sim, 900, 40); sim.terrAhead(); Object.assign(TA, { k: 0, n: 0, on: false }); const tan = Math.tan((glide * Math.PI) / 180);
+    for (let d = 1200; d > 1;) { const V = Math.min(45, Math.sqrt(2 * a * d)); S.pos.set(0, 503 + d * tan, d); S.vel.set(0, -V * tan, -V); S.agl = S.pos.y - 1.6 - shelf(0, d); assert.equal(sim.terrAhead(), false, `${glide} degrees, ${a} m/s2, ${d.toFixed(0)} m before the pad at ${V.toFixed(0)} m/s`); d -= Math.max(V, 1) * 0.1; }
+  }
+  // a narrow valley that bends on a circle of 700 m: at 45 m/s along its middle, banked for it, the wall ahead is not in the way; wings level it is
+  const bend = (x, z) => Math.max(0, Math.abs(Math.hypot(x - 700, z) - 700) - 40) * 2, b = ahead(bend), V = 45, bank = Math.atan((V * V) / (700 * 9.81));
+  const on = (ph) => { Object.assign(b.TA, { k: 0, n: 0, on: false }); b.HC.ph0 = 0; b.S.pos.set(0, 150, 0); b.S.vel.set(0, 0, -V); b.S.agl = 148.4; b.S.ground = false; b.S.q.setFromEuler(new THREE.Euler(0, 0, -ph, 'YXZ')); let w = false; for (let i = 0; i < 9; i++) w = b.terrAhead(); return w; };
+  assert.deepEqual([on(bank), on(0)], [false, true]);
+});
+
+// The ground on the way down was looked up only for the last 6 km: a ridge farther out, higher than the 1 in 10 line to the point, was
+// flown into (Triglav on the way to Bled, the Kamnik Alps on the way to Brnik)
+test('a ridge 8 to 20 km before a low point keeps the autopilot up until it is passed, then it goes down to the hover', () => {
+  for (const before of [8000, 12000, 20000]) for (const top of [1500, 2400]) {
+    const Z = -before - 6000, ground = (x, z) => Math.max(0, top - 0.8 * Math.abs(z + 6000)), sim = planned({ ground }), { S } = sim, what = `${top} m, ${before / 1000} km before the point`;
+    sim.start(top + 450, 60, [{ x: 0, z: Z, n: 'T', k: 'pt' }]);
+    let lo = 1e9; assert.ok(sim.fly((before + 6000) / 50 + 700, () => { if (S.pos.z > Z + 1500) lo = Math.min(lo, S.agl); }), `${what}: ${sim.log.crash}`);
+    assert.ok(lo > 120, `${what}: down to ${lo.toFixed(0)} m over the ground`);
+    assert.ok(Math.hypot(S.pos.x, S.pos.z - Z) < 2 && Math.abs(S.pos.y - 60) < 2, `${what}: at the end at ${S.pos.y.toFixed(0)} m, ${Math.abs(S.pos.z - Z).toFixed(0)} m from the point`);
+  }
+});
+
+// The way down knew the ground but not what stands on it: it led through the bell towers of Zagreb cathedral, 186 and 221 m before the point
+test('on the way to the hover the autopilot passes over towers, chimneys and masts, slowing down where it has to climb first, and hovers over one that stands at the point', () => {
+  const at = (x, d, H, r = 5) => ({ k: 3, x, z: -4000 + d, r, R: r + 1, h: H, H, y0: 0 }), sets = { cathedral: [at(8, 186, 108), at(-8, 221, 108)], chimney: [at(0, 900, 360, 12)], mast: [at(3, 0, 160, 1)], beside: [at(30, 10, 120)] };
+  for (const [name, tall] of Object.entries(sets)) for (const [d0, h, v] of [[4000, 300, 50], [1500, 70, 55], [500, 70, 30], [500, 120, 0]]) {
+    if (d0 < 900 && name === 'chimney') continue;
+    const sim = planned({ tall }), { S, ap } = sim, what = `${name}, from ${d0} m, ${h} m up, ${v} m/s`;
+    sim.start(h, v, [{ x: 0, z: -4000, n: 'T', k: 'pt' }]); S.pos.z = -4000 + d0; sim.plan.sz = S.pos.z;
+    let over = 1e9; assert.ok(sim.fly(330, () => { for (const q of tall) if (Math.hypot(S.pos.x - q.x, S.pos.z - q.z) < q.r + 12) over = Math.min(over, S.pos.y - q.H); }), `${what}: ${sim.log.crash}`);
+    assert.ok(over > 8, `${what}: ${over.toFixed(0)} m over the top`);
+    const y = name === 'mast' ? 185 : name === 'beside' ? 145 : 60;
+    assert.ok(!sim.planOn() && ap.on && Math.hypot(S.pos.x, S.pos.z + 4000) < 2 && Math.abs(S.pos.y - y) < 2, `${what}: at the end at ${S.pos.y.toFixed(0)} m, ${Math.hypot(S.pos.x, S.pos.z + 4000).toFixed(0)} m from the point`);
+    assert.match(sim.log.toasts.at(-1), new RegExp(`${y} m nad njim\\.`));
+  }
+  // what stands beside the way does not lift it
+  const sim = planned({ tall: [at(80, 200, 108)] }); sim.start(300, 50, [{ x: 0, z: -4000, n: 'T', k: 'pt' }]); assert.equal(sim.tallOn({ x: 0, z: -4000 }, sim.S.pos).length, 0);
+});
+
+// The turn at the map's edge turned the helicopter but not the heading its control laws hold: a slow one swung its nose back, flew out
+// again and was turned round every 15 to 25 s; by hand it ended in a crash
+test('a slow helicopter too is turned round at the map\'s edge once, with the assist and by hand, and goes on inwards', () => {
+  const E = 1e5;
+  for (const [v, assist] of [[6, true], [8, true], [14, true], [30, true], [6, false], [40, false]]) for (const [dx, dz, h] of [[300, 300, 60], [300, 9e4, 90], [300, 300, 10]]) {
+    const sim = heli({ assist, names: ['bounds'], stubs: { X0: -E, XM: E, Z0: -E, ZM: E, apHold() {}, setTarget() {}, tgt: null } }), { S } = sim, a = (h * Math.PI) / 180, what = `${v} m/s, ${assist ? 'assist' : 'by hand'}, heading ${h}, ${dx}/${dz} m from the edges`;
+    airIn(sim, 300, v); S.pos.set(E - 1200 - dx, 300, -E + 1200 + dz); S.vel.set(Math.sin(a) * v, 0, -Math.cos(a) * v); S.q.copy(sim.headingQuat(a)); sim.heliInit();
+    for (let i = 0; i < 300 * 60 && !sim.log.crash; i++) { sim.step(1 / 120); sim.step(1 / 120); sim.bounds(); }
+    assert.equal(sim.log.crash, null, what); assert.equal(sim.log.toasts.filter((m) => /^Konec/.test(m)).length, 1, what);
+  }
+});
+
+// The way down was looked up on the straight line to the point. From beside the leg the autopilot flies back onto the leg's line first,
+// and there it met ridges that the straight line does not cross (the Karavanke on the way to Bled)
+test('switched on beside the last leg the autopilot looks up the way down where it flies, on the leg\'s line', () => {
+  for (const side of [1, -1]) for (const [off, ahead] of [[1500, 2500], [1200, 2000], [2000, 2500]]) {
+    // the leg runs north, `off` beside the helicopter; a ridge 1000 m high crosses it `ahead` and ends 600 m beside it
+    const ground = (x, z) => Math.max(0, Math.min(1000 - 2.5 * Math.abs(z + ahead), 5 * (side * x - off + 600)));
+    const w = { x: side * off, z: -ahead - 6800, n: 'T', k: 'pt' }, sim = planned({ ground }), { S, plan } = sim, what = `${side * off} m beside it`;
+    sim.start(850, 55, [{ x: side * off, z: 3000, n: 'A', k: 'pt' }, w]); plan.a = 1;
+    sim.planAlt(); assert.ok(plan.end.h > 900, `${what}: the way down over ${plan.end.h.toFixed(0)} m`);
+    let lo = 1e9; assert.ok(sim.fly(900, () => { if (S.pos.z > w.z + 1500) lo = Math.min(lo, S.agl); }), `${what}: ${sim.log.crash}`);
+    assert.ok(lo > 80, `${what}: down to ${lo.toFixed(0)} m over the ground`);
+    assert.ok(Math.hypot(S.pos.x - w.x, S.pos.z - w.z) < 2 && Math.abs(S.pos.y - 60) < 2, `${what}: at the end at ${S.pos.y.toFixed(0)} m`);
+  }
+  // what stands tall on the leg's line is on the list too, and what stands on the straight line only is not
+  const q = (x, z) => ({ k: 3, x, z, r: 5, R: 6, h: 200, H: 200, y0: 0 }), on = q(1500, -8000), beside = q(800, -8000), sim = planned({ tall: [on, beside] });
+  sim.start(300, 55, [{ x: 1500, z: 3000, n: 'A', k: 'pt' }, { x: 1500, z: -15000, n: 'T', k: 'pt' }]); sim.plan.a = 1; sim.planAlt();
+  assert.deepEqual(sim.plan.end.t, [on]);
+});
+
+// Every 50 m of the last leg went twice through all the tall structures, some 6300, once for the hover, which stays the same
+test('the tall structures by a line are found without going through them all, the same ones, and the hover is worked out once a leg', () => {
+  let seed = 7, reads = 0; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const tall = Array.from({ length: 6000 }, () => { const x = (rnd() - 0.5) * 60000, z = (rnd() - 0.5) * 60000, H = 31 + rnd() * 100; return { k: 0, get x() { reads++; return x; }, z, R: rnd() < 0.02 ? 300 * rnd() : 5 + 30 * rnd(), H, y0: 0 }; });
+  const sim = planned({ tall }), { S } = sim; let found = 0;
+  for (let i = 0; i < 400; i++) {
+    const a = { x: (rnd() - 0.5) * 6e4, z: (rnd() - 0.5) * 6e4 }, L = i % 4 === 0 ? 0 : i % 4 === 1 ? 200 : rnd() * 20000, h = i % 8 === 1 ? 0 : rnd() * 7, b = { x: a.x + Math.sin(h) * L, z: a.z - Math.cos(h) * L };
+    const near = tall.filter((q) => { const t = L ? Math.min(1, Math.max(0, ((q.x - a.x) * (b.x - a.x) + (q.z - a.z) * (b.z - a.z)) / (L * L))) : 0; return Math.hypot(q.x - a.x - (b.x - a.x) * t, q.z - a.z - (b.z - a.z) * t) < q.R + 40; });
+    const got = sim.tallOn(a, b); found += got.length; assert.equal(got.length, near.length, `line ${i}, ${L.toFixed(0)} m`); assert.ok(near.every((q) => got.includes(q)));
+  }
+  assert.ok(found > 300, `${found} found`);
+  let hover = 0; const w = { get x() { return 0; }, z: -24000, n: 'T', k: 'pt' }, count = planned({ tall, ground: (x, z) => { if (x === 0 && z === -24000) hover++; return 0; } });
+  count.start(600, 60, [w]); count.planAlt(); assert.equal(hover > 0, true); hover = reads = 0;
+  for (let i = 0; i < 20; i++) { count.S.pos.z -= 60; count.planAlt(); }
+  assert.ok(reads / 20 < 1200 && hover === 0, `${reads / 20} reads a refresh, the point looked up ${hover} times`);
+});
+
+// surface() knows only the water of the mesh, under half of a river's length: over the rest of the drawn river the wash raised
+// brown dust, in winter dry snow, a few metres beside white spray
+test('over a drawn river the wash raises spray and foam in every weather, and dust or snow only over its banks', () => {
+  for (const [wx, bank] of [[{}, DUST], [{ rain: 0.85 }, null], [{ snowG: 1, snowH: -400 }, SNOW]]) {
+    // the ground is dry everywhere to surface(), a river 16 m wide runs north under the helicopter
+    const sim = washRig({ wx, land: { rvAt: (x) => Math.abs(x) < 8 } }), seen = { river: new Set(), bank: new Set() };
+    sim.hover(3, 5, () => { for (const p of sim.puffs()) if (p.t < 0.05 && Math.abs(Math.abs(p.x) - 8) > 1.5) seen[Math.abs(p.x) < 8 ? 'river' : 'bank'].add(p.kind); });
+    assert.deepEqual([...seen.river].sort(), [SPRAY, FOAM], JSON.stringify(wx));
+    assert.deepEqual([...seen.bank], bank === null ? [] : [bank], JSON.stringify(wx));
+  }
 });

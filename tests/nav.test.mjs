@@ -78,7 +78,7 @@ function edgeSim(extra = {}) {
     X0, XM: 200000, Z0: -150000, ZM: 150000, _dq: new THREE.Quaternion(), YUP: new THREE.Vector3(0, 1, 0), toast: (m) => toasts.push(m), THREE, G: 9.81,
     AC: { bank: 0.6, vs: 25, vne: 80, mmo: 0, vsDn: 5, vsUp: 4, m: 1000, tst: 3000, pw: 120000 }, inp: { pitch: 0, roll: 0 }, state: 'fly',
     tgt: null, LIVE: new Map(), planOn: () => false, sigAt: () => 1, sosAt: () => 340, thrFor: () => 0.5, surface: () => ({ h: 300 }), setThrUI() {}, apUI() {},
-    turb: { wind: new THREE.Vector3() },
+    turb: { wind: new THREE.Vector3() }, cam: {},
     tgtEl: el(), mkEl: el(), arEl: el(), $: () => btn, tgtCard() {}, ...extra,
   });
   return { sim, toasts, track: () => Math.atan2(sim.S.vel.x, -sim.S.vel.z) };
@@ -100,7 +100,7 @@ test('after the map-edge turnaround the autopilot holding a heading keeps the ai
 
 // F3: following a live aircraft that left the map, the autopilot kept chasing it into the edge after every turnaround
 test('after the map-edge turnaround the autopilot stops following an aircraft off the map and holds the new heading', () => {
-  const t = { name: 'ABC123', x: -208000, z: 0, y: 1600, ex: 0, ey: 0, ez: 0, hdg: -Math.PI / 2, size: 40, sp: 120, vs: 0, trate: 0, ground: false };
+  const t = { name: 'ABC123', x: -208000, z: 0, y: 1600, ex: 0, ey: 0, ez: 0, hdg: -Math.PI / 2, hd: -Math.PI / 2, size: 40, sp: 120, vs: 0, trate: 0, ground: false };
   const { sim, toasts, track } = edgeSim({ tgt: 'abc123', LIVE: new Map([['abc123', t]]) });
   sim.ap.on = true; sim.apHold(); sim.apStep(1 / 60);
   assert.equal(sim.ap.mode, 'follow');
@@ -153,4 +153,46 @@ test('the fighter HUD shows a vertical speed that rounds to zero as 0, without a
   assert.equal(hud(-0.26)[i], '\u2212100', '51 ft/min down');
   assert.equal(hud(0.1)[i], '0', '20 ft/min up');
   assert.equal(hud(0.3)[i], '100', '59 ft/min up');
+});
+
+// The pilot's head turned far aside put the inner end of a line of the pitch ladder behind the camera and its outer end not: drawHud()
+// threw, and with it went the rest of every frame for as long as the head stayed there
+test('the fighter HUD is drawn with the head turned in any direction', () => {
+  const texts = [], hc = new Proxy({ fillText: (s) => texts.push(s) }, { get: (o, k) => (k in o ? o[k] : () => {}) });
+  const camera = new THREE.PerspectiveCamera(62, W / H, 0.08, 84000), bank = new THREE.Quaternion(), head = new THREE.Quaternion();
+  const sim = load(['drawHud', 'hudPt', 'basis', 'heading', 'hudShown', 'clamp', 'fmt'], {
+    state: 'fly', view: 1, AC: { fighter: true }, ap: { on: false }, conv: 0, G: 9.81, HDEG: Math.PI / 180, camera,
+    S: { pos: new THREE.Vector3(0, 3000, 0), vel: new THREE.Vector3(0, 0, -200), q: new THREE.Quaternion(), ias: 180, mach: 0.6, nz: 1, alpha: 0.05, agl: 2500, ab: 0, flap: 0, gearPos: 0 },
+    gvEl: { style: {} }, hudCv: { width: 0, height: 0 }, hc, devicePixelRatio: 1, innerWidth: W, innerHeight: H,
+    _f: new THREE.Vector3(), _u: new THREE.Vector3(), _r: new THREE.Vector3(), _hv: new THREE.Vector3(), _hd: new THREE.Vector3(),
+    Path2D: class { moveTo() {} lineTo() {} arc() {} rect() {} },
+  });
+  const lost = []; let n = 0;
+  for (const b of [0, 0.7, -1.2]) {
+    sim.S.q.copy(bank.setFromAxisAngle(new THREE.Vector3(0, 0, 1), b));
+    for (let yaw = -2.6; yaw <= 2.6; yaw += 0.05) for (let pitch = -1; pitch <= 1; pitch += 0.05) {
+      camera.quaternion.copy(bank).multiply(head.setFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ'))); n++;
+      try { sim.drawHud(1 / 60); } catch (e) { lost.push([b, yaw.toFixed(2), pitch.toFixed(2), e.message].join(' ')); }
+    }
+  }
+  assert.equal(lost.length, 0, lost.length + ' of ' + n + ' pictures lost, the first: ' + lost[0]);
+  camera.quaternion.copy(sim.S.q.identity()); texts.length = 0; sim.drawHud(1 / 60);
+  assert.ok(['5', '10', '15'].every((s) => texts.filter((x) => x === s).length >= 2), 'looking ahead the ladder has its numbers on both sides: ' + texts.join(' '));
+});
+
+// 'Sledi' of an earlier flight stayed on in a mission: the card showed that aircraft in place of the mission's plan, and the autopilot flew after it
+test('a mission begins with its own plan on the card and for the autopilot, also when an aircraft was followed before', () => {
+  const els = {}, $ = (id) => (els[id] ??= el2()), cards = [];
+  const el2 = () => ({ hidden: false, textContent: '', style: {}, classList: { toggle() {}, add() {} } });
+  const go = (goalPlan) => {
+    const sim = load(['misBegin', 'setTarget', 'plan', 'planOn', 'planBegin', 'apUI', 'apSet', 'ap', 'wrapPi'], {
+      $, settings: {}, MIS: { on: { go: 'Vzleti.', plan: goalPlan } }, turb: { t: 5 }, LND: null, S: { pos: { x: 0, y: 1500, z: 0 }, vel: { x: 0, y: 0, z: -60 }, ground: false, crashed: false, agl: 900 },
+      document: { body: { classList: { add() {} } } }, toast() {}, misBar() {}, AC: {}, state: 'fly', tgt: 'aa', LIVE: new Map([['aa', { name: 'ADR123', type: 'A320', ground: false }]]),
+      tgtEl: el2(), mkEl: el2(), arEl: el2(), tgtCard: () => cards.push(sim.tgt ? 'aircraft' : sim.planOn() ? 'plan' : ''), planApMsg: () => '', apHold() {},
+    });
+    sim.misBegin(); const card = cards.at(-1);
+    sim.apSet(true); return [sim.tgt, card, sim.ap.mode, $('bFollow').textContent];
+  };
+  assert.deepEqual(go(() => [{ x: 100, z: 0, n: 'A' }, { x: 40000, z: 0, n: 'B' }]), [null, 'plan', 'nav', 'Sledi']);
+  assert.deepEqual(go(null), [null, '', 'hold', 'Sledi'], 'a mission without a plan');
 });

@@ -4,7 +4,7 @@
 // and the governor of the pixel ratio.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { index, load, three } from './harness.mjs';
+import { index, load, quality, three } from './harness.mjs';
 
 const THREE = await three();
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -88,19 +88,19 @@ test('the depth the shadow needs stays finite and short: a light at or below the
 // frame() with the game's own poseAhead(), poseBack() and clock variables. Everything else it calls is a stub; those that
 // draw note the pose they were given. step() is the flight's integrator in small: position by the velocity, attitude
 // turned by the body rates, as step() and heliAtt() do it. `phys` is the same flight stepped on its own, never drawn.
-function loop({ vel = V(3, -1.5, -70), w = V(0, 0, 0), ground = false } = {}) {
+function loop({ vel = V(3, -1.5, -70), w = V(0, 0, 0), ground = false, isTouch = true } = {}) {
   const S = { pos: V(1200, 500, -3400), vel, q: new THREE.Quaternion(), w, ground, crashed: false };
-  const phys = { pos: S.pos.clone(), q: S.q.clone() }, log = { steps: 0, frames: [], dts: [], fail: null };
+  const phys = { pos: S.pos.clone(), q: S.q.clone() }, log = { steps: 0, frames: [], dts: [], fail: null, built: 0, pads: 0 };
   const turn = (q, dt) => { const a = S.w.length() * dt; if (a > 1e-9) q.multiply(new THREE.Quaternion().setFromAxisAngle(S.w.clone().normalize(), a)).normalize(); };
   let cur = [];
   const note = (name) => (dt) => { if (log.fail === name) throw new Error(`${name} failed`); cur.push({ name, pos: S.pos.clone(), q: S.q.clone() }); if (name === 'updateWorld') log.dts.push(dt); };
-  const sim = load(['frame', 'poseAhead', 'poseBack', '_xp', '_dq', 'V3', 'STEP', 'acc', 'clamp', 'PRG', 'prGovern'], {
+  const sim = load(['frame', 'poseAhead', 'poseBack', '_xp', '_dq', 'V3', 'STEP', 'acc', 'clamp', 'PRG', 'prGovern', 'idleMs'], {
     THREE, S, performance: { now: () => 0 }, settings: { start: null }, window: {}, requestAnimationFrame() {},
-    padFrame() {}, readKeys() {}, bounds() {}, MIS: { on: null }, misTick() {}, engineRpm() {},
+    padFrame() { log.pads++; }, ...quality(isTouch), buildOn() { log.built++; }, readKeys() {}, bounds() {}, MIS: { on: null }, misTick() {}, engineRpm() {},
     step(dt) { log.steps++; for (const o of [S, phys]) { o.pos.addScaledVector(S.vel, dt); turn(o.q, dt); } },
     updateBoom() {}, boom: null, updatePlane: note('updatePlane'), updateShadow: note('updateShadow'), updateCamera: note('updateCamera'), drawHud: note('drawHud'),
-    updateTerrain() {}, camera: { position: V(0, 0, 0) }, updateAis() {}, updateWorld: note('updateWorld'), tshUpdate() {}, updateSea() {}, updateTraffic: note('updateTraffic'),
-    updateLights: note('updateLights'), view: 1, cabinLight: note('cabinLight'), updateHUD: note('updateHUD'), sfx: { update() {} }, scene: {}, pr: 1,
+    updateTerrain() {}, camera: { position: V(0, 0, 0) }, updateWorld: note('updateWorld'), tshUpdate() {}, updateSea() {}, updateTraffic: note('updateTraffic'),
+    updateLights: note('updateLights'), updateFx: note('updateFx'), view: 1, cabinLight: note('cabinLight'), updateHUD: note('updateHUD'), sfx: { update() {} }, scene: {}, pr: 1,
     renderer: { render() { note('render')(); log.frames.push(cur); cur = []; }, getContext: () => ({ finish() {} }), setPixelRatio() {} },
   });
   // the pose the picture of frame i was rendered with
@@ -181,7 +181,7 @@ test('everything that draws is given the same pose: the aircraft, its shadow, th
   for (const t of times(60, 1000 / 90)) sim.frame(t);
   for (const calls of log.frames) {
     const names = calls.map((c) => c.name), k = (n) => names.indexOf(n);
-    for (const n of ['updatePlane', 'updateShadow', 'updateCamera', 'drawHud', 'updateWorld', 'updateTraffic', 'updateLights', 'cabinLight', 'updateHUD', 'render']) assert.ok(k(n) >= 0, `${n} was not called`);
+    for (const n of ['updatePlane', 'updateShadow', 'updateCamera', 'drawHud', 'updateWorld', 'updateTraffic', 'updateLights', 'updateFx', 'cabinLight', 'updateHUD', 'render']) assert.ok(k(n) >= 0, `${n} was not called`);
     // the shadow's light is placed after the aircraft and before the picture is rendered
     assert.ok(k('updatePlane') < k('updateShadow') && k('updateShadow') < k('render'), names.join(' '));
     for (const c of calls) { assert.deepEqual(c.pos.toArray(), calls[0].pos.toArray(), c.name); assert.deepEqual(c.q.toArray(), calls[0].q.toArray(), c.name); }
@@ -220,7 +220,7 @@ test('a part of the drawing that fails does not leave the flight moved', () => {
   const { sim, log, untouched } = loop();
   sim.state = 'fly';
   for (const t of times(10, 1000 / 90)) sim.frame(t);
-  for (const name of ['updatePlane', 'updateCamera', 'updateWorld', 'updateLights', 'render']) {
+  for (const name of ['updatePlane', 'updateCamera', 'updateWorld', 'updateLights', 'updateFx', 'render']) {
     log.fail = name;
     assert.throws(() => sim.frame(sim.last + 11), new RegExp(`${name} failed`));
     untouched(`after ${name} failed`);
@@ -325,7 +325,7 @@ function shaderSetup(isTouch = false) {
   const T = { ...THREE, ShaderChunk: { ...THREE.ShaderChunk }, UniformsLib: { ...THREE.UniformsLib, fog: { ...THREE.UniformsLib.fog } },
     ShaderLib: Object.fromEntries(Object.entries(THREE.ShaderLib).map(([k, v]) => [k, { ...v, uniforms: { ...v.uniforms } }])) };
   const code = src.slice(main.byName.get('HZ_GLSL').to, main.byName.get('D').from);
-  const out = new Function('THREE', 'HZ', 'HZU', 'HZ_GLSL', 'isTouch', 'setLoad', `${code}\nreturn { CSH, TSH };`)(T, sim.HZ, sim.HZU, sim.HZ_GLSL, isTouch, () => {});
+  const out = new Function('THREE', 'HZ', 'HZU', 'HZ_GLSL', 'q3', 'setLoad', `${code}\nreturn { CSH, TSH };`)(T, sim.HZ, sim.HZU, sim.HZ_GLSL, quality(isTouch).q3, () => {});
   // the patch stands in front of three's own lights_fragment_begin; `lights` is what follows it
   const begin = T.ShaderChunk.lights_fragment_begin, cut = begin.indexOf(THREE.ShaderChunk.lights_fragment_begin.slice(0, 80));
   return { T, HZU: sim.HZU, ...out, patch: begin.slice(0, cut), lights: begin.slice(cut) };
@@ -791,13 +791,13 @@ test('the glitter: a small bright image of the sun on calm water, a wide dimmer 
 function deckSim(preset, far = 84000) {
   const C = () => new THREE.Color();
   const camera = { position: { x: 0, y: 500, z: 0 }, far, updateProjectionMatrix() {} };
-  const sim = load(['WXF', 'WXP', 'WX', 'wxTarget', 'wxStep', 'wxWindAt', 'wxVisAt', 'lyIn', 'lyMat', 'lyTop', 'updateWeather', 'updateWorld', 'worldT', 'clamp', 'sstep'], {
+  const sim = load(['WXF', 'WXP', 'WX', 'wxTarget', 'wxStep', 'wxWindAt', 'wxVisAt', 'lyIn', 'lyMat', 'lyTop', 'LYG', 'updateWeather', 'updateWorld', 'worldT', 'clamp', 'sstep'], {
     THREE, conv: 0, camera, performance: { now: () => 0 }, todStep() {}, todSky() {}, strike() {}, state: 'menu', boltT: 0, bolt: {}, CSI: 0,
-    TOD: { light: 1, top: C(), hor: C(), hemi: C(), sunVis: 1, keyI: 1, hemiI: 1 }, TOP: C(), HOR: C(), _wc: C(), _wv: V(0, 0, 0),
+    TOD: { light: 1, top: C(), hor: C(), hemi: C(), sunVis: 1, keyI: 1, hemiI: 1, day: 1, night: 0, warm: 0 }, keyDir: V(0, 1, 0), TOP: C(), HOR: C(), _wc: C(), _wv: V(0, 0, 0),
     scene: { background: C(), fog: { color: C(), near: 0, far: 20000 } }, sky: { position: { copy() {} }, material: { uniforms: { sunV: { value: 0 } } } },
     sun: { intensity: 1, color: C() }, hemi: { intensity: 1, color: C() }, csMat: { uniforms: { cAlb: { value: C() }, cSunC: { value: C() }, cSky: { value: C() } } },
-    TU: { uSnow: {}, uSnowH: {}, uT: {} }, roofMat: { emissive: C() }, rain: {}, snow: {}, prG: { setDrawRange() {} }, snG: { setDrawRange() {} }, PN: 0,
-    PU: { uO: { value: V(0, 0, 0) }, uF: { value: V(0, 0, 0) }, uR: { value: V(0, 0, 0) }, uT: { value: 0 }, uA: { value: 0 }, uPx: { value: 0 } }, S: { pos: V(0, 0, 0), vel: V(0, 0, 0) }, surface: () => ({ h: 300 }), renderer: { getPixelRatio: () => 1 },
+    TU: { uSnow: {}, uSnowH: {}, uT: {} }, updatePrecip() {},
+    S: { pos: V(0, 0, 0), vel: V(0, 0, 0) }, surface: () => ({ h: 300 }), renderer: { getPixelRatio: () => 1 },
     labels: [], settings: { labels: false }, papiList: [], papi: { instanceColor: {} }, HZK: { h: 1700, vis: 0.75, near: 1500, clean: 1 }, HZ: { p: {}, q: {} },
     updateClouds() {}, updateRoads() {}, updateTall() {}, updateBridges() {}, updateThermals() {}, updateLife() {}, updateTrees() {}, updateHouses() {},
   });
@@ -950,15 +950,15 @@ test('moonlight comes in as the sun goes down, and the dusk preset has it howeve
   assert.ok(Math.abs(b.TOD.keyI / a.TOD.keyI - 1) < 0.01 && b.keyDir.distanceTo(a.keyDir) < 1e-6, `eased: key light ${b.TOD.keyI}, snapped: ${a.TOD.keyI}`);
 });
 
-// GLSL leaves smoothstep(a, b, x) undefined where a >= b. Three shaders relied on it: the snowflake, the star and the
-// approach flasher went from 1 to 0 by handing the edges over reversed
+// GLSL leaves smoothstep(a, b, x) undefined where a >= b. Three shaders relied on it: the snowflake (since redrawn
+// without one), the star and the approach flasher went from 1 to 0 by handing the edges over reversed
 test('no shader calls smoothstep with its first edge at or above its second', () => {
   const src = index().src, calls = [...src.matchAll(/smoothstep\(\s*(-?[0-9.]+)\s*,\s*(-?[0-9.]+)\s*,/g)];
   assert.ok(calls.length > 40, `only ${calls.length} calls with two numbers were found`);
   const bad = calls.filter((m) => +m[1] >= +m[2]).map((m) => src.slice(m.index, m.index + 60).replace(/\s+/g, ' '));
   assert.deepEqual(bad, []);
-  // the three, turned round: 1 at the centre of a flake or a star and at the start of a flash, 0 at the rim and after it
-  for (const [text, x0, x1] of [['1.0 - smoothstep(0.15, 0.5, d)', 0.1, 0.5], ['1.0 - smoothstep(0.05, 0.5, length(gl_PointCoord - 0.5))', 0.02, 0.5], ['1.0 - smoothstep(0.0, 0.07, fract(uT * 2.0 - gp.z))', 0, 0.07]]) {
+  // the two that are left, turned round: 1 at the centre of a star and at the start of a flash, 0 at the rim and after it
+  for (const [text, x0, x1] of [['1.0 - smoothstep(0.05, 0.5, length(gl_PointCoord - 0.5))', 0.02, 0.5], ['1.0 - smoothstep(0.0, 0.07, fract(uT * 2.0 - gp.z))', 0, 0.07]]) {
     assert.ok(src.includes(text), `${text} is not in the script`);
     const f = new Function('smoothstep', 'x', `return ${text.replace(/, [^,]*\)$/, ', x)')};`);
     assert.equal(f(smoothstep, x0), 1); assert.equal(f(smoothstep, x1), 0);
@@ -968,16 +968,16 @@ test('no shader calls smoothstep with its first edge at or above its second', ()
 // ------------------------------------------------------------------ the pixel ratio follows the frame rate
 // The game's prGovern() on a device whose frame time (ms) at pixel ratio pr and time t (s) is ms(pr, t); cap is the ratio
 // it starts with (1.5 on a phone). run(seconds) flies on and notes every change of the ratio as [time, ratio].
-function governor(ms, cap = 1.5) {
-  const { PRG, prGovern } = load(['PRG', 'prGovern'], { pr: cap });
+function governor(ms, cap = 1.5, gfx = 'auto') {
+  const { PRG, prGovern } = load(['PRG', 'prGovern'], { ...quality(true, gfx), pr: cap });
   const g = { PRG, t: 0, changes: [], flying: true, jump: false };
   g.run = (seconds) => {
     for (const end = g.t + seconds; g.t < end;) {
       const dt = Math.min(ms(PRG.pr, g.t) / 1000, 0.1), was = PRG.pr, r = prGovern(PRG, dt, g.flying, g.jump);
       g.t += dt; g.jump = false;
       assert.equal(r !== 0, PRG.pr !== was, 'the return value says whether the ratio changed');
-      // never under 1 nor over what it started with, and in steps of an eighth from there
-      assert.ok(PRG.pr >= Math.min(1, cap) && PRG.pr <= cap && Math.abs((cap - PRG.pr) * 8 - Math.round((cap - PRG.pr) * 8)) < 1e-9, `ratio ${PRG.pr} at ${g.t.toFixed(1)} s`);
+      // never under 1 (0.75 at the low graphics level) nor over what it started with, and in steps of an eighth from there
+      assert.ok(PRG.pr >= Math.min(gfx === 'low' ? 0.75 : 1, cap) && PRG.pr <= cap && Math.abs((cap - PRG.pr) * 8 - Math.round((cap - PRG.pr) * 8)) < 1e-9, `ratio ${PRG.pr} at ${g.t.toFixed(1)} s`);
       if (r) g.changes.push([+g.t.toFixed(1), PRG.pr]);
     }
     return g;
@@ -1152,4 +1152,797 @@ test('the pixel ratio stays between 1 and what it started with, whatever the fra
   for (let k = 0; k < 110; k++) sim.frame((t += 80));            // then 12 fps for nine seconds
   assert.ok(sim.PRG.ft > 0.07, `the governor saw frames of ${(sim.PRG.ft * 1000).toFixed(0)} ms`);
   assert.deepEqual(set.slice(0, 1), [1.25]);
+});
+
+// ------------------------------------------------------------------ rain and snow
+// GLSL cannot run in node, and the drops exist only in their vertex shader. This runs the text of such a shader: plain
+// statements with float, vec2..4 and mat3, no branches or loops. It is as strict as GLSL ES 3.0 about what this shader could
+// get wrong: a number without a point is an int and does not mix with floats, vectors of different sizes do not mix, a name
+// is declared before it is used, a division by zero, smoothstep with its edges reversed and a root of a negative number
+// throw. glsl(src) returns run(values), which returns all variables after main(). more: functions of the test's own.
+function glsl(src, more = {}) {
+  const toks = src.match(/\d+\.\d*|\d+|[A-Za-z_]\w*|[-+*/]=|[<>=]=|[-+*/<>=?:;,.(){}]/g); let i = 0;
+  const eat = (t) => { if (toks[i] !== t) throw new SyntaxError(`expected ${t}, found ${toks.slice(i, i + 6).join(' ')}`); i++; };
+  const TY = ['float', 'vec2', 'vec3', 'vec4', 'mat3'], size = (v) => (typeof v === 'number' ? 1 : v.length), need = (ok, what) => { if (!ok) throw new TypeError(what); };
+  const each = (f, ...v) => { if (typeof v[0] === 'number' && typeof v[1] !== 'object') return f(...v); const n = Math.max(...v.map(size)); need(v.every((u) => size(u) === n || size(u) === 1), 'sizes do not match'); return n === 1 ? f(...v) : Array.from({ length: n }, (_, k) => f(...v.map((u) => (size(u) === 1 ? u : u[k])))); };
+  const dot = (a, b) => { need(size(a) === size(b), 'dot'); return a.reduce((s, x, k) => s + x * b[k], 0); };
+  const mul = (a, b) => { const n = Math.sqrt(size(a)); if (n <= 2) return times(a, b); need(size(b) === n, 'matrix * vector'); return b.map((_, r) => b.reduce((s, x, c) => s + a[c * n + r] * x, 0)); };
+  const FN = {
+    mod: (a, b) => each((x, y) => x - y * Math.floor(x / y), a, b), length: (a) => Math.hypot(...a), dot, min: (a, b) => each(Math.min, a, b), max: (a, b) => each(Math.max, a, b),
+    clamp: (x, a, b) => each((u, l, h) => Math.min(Math.max(u, l), h), x, a, b), mix: (a, b, k) => each((x, y, t) => x + (y - x) * t, a, b, k),
+    smoothstep: (a, b, x) => { need(a < b, 'smoothstep edges'); return smoothstep(a, b, x); }, sqrt: (x) => { need(x >= 0, 'root of a negative number'); return Math.sqrt(x); }, sin: Math.sin, cos: Math.cos,
+    cross: (a, b) => { need(size(a) === 3 && size(b) === 3, 'cross'); return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; },
+    mat3: (m) => { need(size(m) === 16, 'mat3'); return [0, 1, 2, 4, 5, 6, 8, 9, 10].map((k) => m[k]); }, float: (x) => x,
+    ...Object.fromEntries([2, 3, 4].map((n) => [`vec${n}`, (...v) => { const o = []; for (const u of v) if (typeof u === 'number') o.push(u); else o.push(...u); if (o.length !== n) need(false, `vec${n} of ${o.length}`); return o; }])), ...more,
+  };
+  const two = (f) => (a, b) => {
+    if (typeof a === 'number') return typeof b === 'number' ? f(a, b) : b.map((y) => f(a, y));
+    if (typeof b === 'number') return a.map((x) => f(x, b));
+    need(a.length === b.length, 'sizes do not match'); return a.map((x, k) => f(x, b[k]));
+  };
+  const times = two((x, y) => x * y);
+  const OP = { '+': two((x, y) => x + y), '-': two((x, y) => x - y), '*': mul, '/': (a, b) => each((x, y) => { need(y !== 0, 'division by zero'); return x / y; }, a, b), '<': (a, b) => a < b, '>': (a, b) => a > b };
+  const known = new Set(['position', 'viewMatrix', 'projectionMatrix', 'gl_Position', 'gl_FragColor']), decl = { uniform: [], attribute: [], varying: [] };
+  const list = () => { const a = []; eat('('); while (toks[i] !== ')') { a.push(expr()); if (toks[i] === ',') i++; } eat(')'); return a; };
+  const atom = () => {
+    const t = toks[i++]; let e;
+    if (t === '(') { e = expr(); eat(')'); } else if (t === '-') { const a = atom(); return (v) => OP['*'](-1, a(v)); }
+    else if (/^\d/.test(t)) { need(t.includes('.'), `${t} is an int`); const x = Number(t); e = () => x; }
+    else if (toks[i] === '(') { need(FN[t], `no function ${t}`); const f = FN[t], a = list(); e = (v) => f(...a.map((x) => x(v))); }
+    else { need(known.has(t), `${t} is not declared`); e = (v) => v[t]; }
+    while (toks[i] === '.') { const o = e, k = [...toks[i + 1]].map((c) => ('xyzw'.includes(c) ? 'xyzw' : 'rgba').indexOf(c)); i += 2; e = (v) => { const a = o(v); need(k.every((q) => q < size(a)), 'swizzle'); return k.length === 1 ? a[k[0]] : k.map((q) => a[q]); }; }
+    return e;
+  };
+  const bin = (ops, next) => () => { let a = next(); while (ops.includes(toks[i])) { const f = OP[toks[i++]], l = a, r = next(); a = (v) => f(l(v), r(v)); } return a; };
+  const cmp = bin(['<', '>'], bin(['+', '-'], bin(['*', '/'], atom)));
+  const expr = () => { const c = cmp(); if (toks[i] !== '?') return c; i++; const a = expr(); eat(':'); const b = expr(); return (v) => (c(v) ? a(v) : b(v)); };
+  while (decl[toks[i]]) { const k = toks[i], ty = toks[i + 1], n = toks[i + 2]; need(TY.includes(ty), ty); decl[k].push(n); known.add(n); i += 3; eat(';'); }
+  for (const t of ['void', 'main', '(', ')', '{']) eat(t);
+  const body = [], set = new Set();
+  while (toks[i] !== '}') {
+    const ty = TY.includes(toks[i]) && toks[i + 1] !== '(' ? toks[i++] : null, n = toks[i++], part = toks[i] === '.' ? 'xyz'.indexOf(toks[(i += 2) - 1]) : -1, op = toks[i++], e = expr(); eat(';');
+    need(ty ? !known.has(n) : known.has(n), `${n}: declared twice or not at all`); need(!decl.uniform.includes(n) && !decl.attribute.includes(n), `${n} is read only`); known.add(n); set.add(n);
+    const want = ty && { float: 1, vec2: 2, vec3: 3, vec4: 4, mat3: 9 }[ty];
+    body.push((v) => {
+      let x = e(v); const old = part < 0 ? v[n] : v[n][part]; if (op !== '=') x = OP[op[0]](old, x);
+      if (size(x) !== (want || (old === undefined ? size(x) : size(old)))) need(false, `${n} gets a value of size ${size(x)}`); if (!(typeof x === 'number' ? Number.isFinite(x) : x.every(Number.isFinite))) need(false, `${n} is not finite`);
+      if (part < 0) v[n] = x; else (v[n] = [...v[n]])[part] = x;
+    });
+  }
+  const run = (values) => { const v = { ...values }; for (const f of body) f(v); return v; };
+  return Object.assign(run, { decl, set });
+}
+
+// The game's drops in a weather preset over ground at 300 m, the camera at `cam`, looking along `look`, on a screen w x h.
+// step(dt) runs updatePrecip(); drops(m) runs the vertex shader of rain or snow for every drop that is drawn and gives, for
+// those that show (of every n-th drop, to save time): head and tail (world, from the camera), the corners on the screen (pixels), their strength and colour
+function precip(preset, { vel = V(0, 0, 0), cam = V(41000, 500, -63000), look = V(0, 0, -1), state = 'fly', view = 1, ac = {}, light: L = 1, night = 0, land = null, w = 1280, h = 720, touch = true } = {}) {
+  const camera = new THREE.PerspectiveCamera(62, w / h, 0.08, 84000); camera.position.copy(cam); camera.lookAt(cam.clone().add(look)); camera.updateMatrixWorld(true);
+  const landL = { position: V(0, 0, 0), target: { position: V(0, 0, 0) } }; if (land) { landL.position.copy(cam).add(land.at); landL.target.position.copy(landL.position).addScaledVector(land.dir, 100); }
+  let r = 7; const math = Object.create(Math, { random: { value: () => (r = (Math.imul(r, 1103515245) + 12345) >>> 0) / 4294967296 } });
+  const sim = load(['WXF', 'WXP', 'WX', 'wxTarget', 'wxWindAt', 'PN', 'PBOX', 'PAH', 'prA', 'PU', 'drops', 'rain', 'snow', 'PRM', 'updatePrecip', 'clamp', 'V3'], {
+    THREE, Math: math, conv: 0, ...quality(touch), camera, scene: { add() {} }, surface: () => ({ h: 300 }), S: { vel }, AC: ac, state, view, _wv: V(0, 0, 0),
+    // (the lamps' scale is that of the picture before, whatever the lens is now: the drops must not go by it)
+    GLOW: { uScale: { value: h / 2 / Math.tan(rad(31)) } }, renderer: { domElement: { width: w, height: h } }, TOD: { light: L, night }, landOn: !!land, landL,
+  });
+  Object.assign(sim.WX.c, sim.wxTarget(sim.WXP[preset], 300));
+  sim.step = (dt) => sim.updatePrecip(dt, camera.position, sim.WX.c.rain, sim.WX.c.snow, sim.TOD.light);
+  sim.runs = new Map([sim.rain, sim.snow].map((m) => [m, glsl(m.material.vertexShader)]));
+  sim.drops = (m, every = 1) => {
+    const run = sim.runs.get(m), g = m.geometry, P = g.attributes.position, E = g.attributes.e, out = [];
+    const base = { viewMatrix: camera.matrixWorldInverse.elements, projectionMatrix: camera.projectionMatrix.elements };
+    for (const [k, u] of Object.entries(m.material.uniforms)) base[k] = u.value.isVector3 ? u.value.toArray() : u.value;
+    for (let q = 0; q < g.drawRange.count / 6; q += every) {
+      const one = (k) => { const n = g.index.array[q * 6 + [0, 1, 2, 5][k]]; return run({ ...base, position: [P.getX(n), P.getY(n), P.getZ(n)], e: [E.getX(n), E.getY(n)] }); }, v = [one(0)];
+      if (v[0].gl_Position[2] === 2 && v[0].gl_Position[3] === 1) continue;   // put outside the picture: not drawn
+      v.push(one(1), one(2), one(3));
+      out.push({ q, head: V(...v[0].q), tail: V(...v[2].q), f: v[0].f, a: v.map((o) => o.vC[3]), li: v.map((o) => o.li), col: v.map((o) => o.vC.slice(0, 3)), clip: v.map((o) => o.gl_Position), px: v.map((o) => [(o.gl_Position[0] / o.gl_Position[3] * 0.5 + 0.5) * w, (0.5 - o.gl_Position[1] / o.gl_Position[3] * 0.5) * h]) });
+    }
+    return out;
+  };
+  sim.size = [w, h]; sim.step(0);
+  return sim;
+}
+// the share of the screen under the quads of all drops, each counted for itself (overdraw), clipped at the near plane and the edges
+function covered(sim, m) {
+  const [w, h] = sim.size; let sum = 0;
+  for (const d of sim.drops(m)) {
+    let poly = [0, 1, 3, 2].map((k) => d.clip[k]);
+    for (const side of [(p) => p[2] + p[3], (p) => p[3] - p[0], (p) => p[3] + p[0], (p) => p[3] - p[1], (p) => p[3] + p[1]]) {
+      const o = [];
+      poly.forEach((a, k) => { const b = poly[(k + 1) % poly.length], x = side(a), y = side(b); if (x >= 0) o.push(a); if (x >= 0 !== y >= 0) o.push(a.map((c, n) => c + (b[n] - c) * x / (x - y))); });
+      poly = o; if (!poly.length) break;
+    }
+    const s = poly.map((p) => [p[0] / p[3] * w / 2, p[1] / p[3] * h / 2]); let A = 0;
+    s.forEach((a, k) => { const b = s[(k + 1) % s.length]; A += a[0] * b[1] - a[1] * b[0]; });
+    sum += Math.abs(A) / 2;
+  }
+  return sum / (w * h);
+}
+
+const HOVER = V(0, 0, 0), KMH900 = V(0, 0, -250);
+test('rain and snow are quads that hold up in the shader at any speed: finite, declared, never through the cabin, a small share of the screen', () => {
+  for (const [p, vel, look, ac = {}] of [['rain', HOVER, V(0, 0, -1)], ['rain', V(0, 0, -70), V(0, 0, -1), { heli: true }], ['rain', V(0, 0, -70), V(0, 0, -1), { jet: true }], ['storm', V(20, -3, -60), V(0, 0, -1)], ['storm', KMH900, V(0, 0, -1)], ['storm', KMH900, V(1, 0, 0.1)], ['storm', HOVER, V(0.1, -1, 0)], ['snow', HOVER, V(0, 0, -1)], ['snow', KMH900, V(0, 0, -1)]]) {
+    const sim = precip(p, { vel, look, ac }), clear = ac.heli || ac.jet ? 2.6 : 1.3, m = p === 'snow' ? sim.snow : sim.rain, run = sim.runs.get(m), what = `${p} at ${vel.length().toFixed(0)} m/s`;
+    assert.ok(m.visible && (m === sim.snow ? sim.rain : sim.snow).visible === false, what);
+    // the two halves fit together: every uniform the shader names is there, every varying is written, every corner has its data
+    for (const u of run.decl.uniform) assert.ok(u in m.material.uniforms, `${u} is not among the uniforms`);
+    for (const u of run.decl.varying) assert.ok(run.set.has(u), `${u} is not written`);
+    for (const u of run.decl.attribute) assert.ok(m.geometry.attributes[u], `${u} is no attribute`);
+    assert.equal(m.geometry.drawRange.count, Math.round(sim.PN * (sim.WX.c.rain || sim.WX.c.snow)) * 6);
+    assert.ok(m.geometry.drawRange.count <= m.geometry.index.count && m.material.side === THREE.DoubleSide && !m.material.depthWrite);
+    const D = sim.drops(m);   // (a value that is not finite, or an undefined operation, throws in here)
+    assert.ok(D.length > 300, `${what}: ${D.length} drops`);
+    for (const d of D) {
+      const t = d.tail.clone().sub(d.head), k = Math.min(Math.max(-d.head.dot(t) / t.lengthSq(), 0), 1);
+      assert.ok(d.head.clone().addScaledVector(t, k).length() > clear, `${what}: a streak passes ${d.head.clone().addScaledVector(t, k).length().toFixed(2)} m from the eye`);
+      for (const a of d.a) assert.ok(a >= 0 && a <= 0.95);
+    }
+    const c = covered(sim, m);
+    assert.ok(c > 0.002 && c < 0.12, `${what}: the quads cover ${(100 * c).toFixed(1)} % of the screen`);
+  }
+});
+
+// The streak is what the drop does in the eye of the camera: its fall in the wind less the camera's motion
+test('streaks fall in a hover and come at the windscreen at speed; flakes are round at rest and stream past; the view from the wayside stands still', () => {
+  const dir = (sim, m) => { const D = sim.drops(m, 100), d = D[0].tail.clone().sub(D[0].head); return { len: d.length(), way: d.normalize().negate() }; };
+  for (const p of ['rain', 'storm', 'snow']) for (const vel of [HOVER, V(0, 0, -70), KMH900]) for (const [state, view, rides] of [['fly', 1, 1], ['fly', 0, 1], ['pause', 1, 1], ['fly', 2, 0], ['crash', 0, 0], ['menu', 0, 0]]) {
+    const sim = precip(p, { vel, state, view }), m = p === 'snow' ? sim.snow : sim.rain, w = sim.wxWindAt(200, 500, V(0, 0, 0)), s = m === sim.snow ? 0.8 : 1;
+    const want = V(w.x * s, m === sim.snow ? -1.3 : -9, w.z * s).addScaledVector(vel, -rides), { len, way } = dir(sim, m), what = `${p}, ${vel.length()} m/s, ${state}, view ${view}`;
+    assert.ok(way.distanceTo(want.clone().normalize()) < 1e-3, `${what}: the drops go ${way.toArray().map((x) => x.toFixed(2))}`);
+    const most = m === sim.snow ? [0.02, 0.04, 4] : [0.07, 1.1, 8];
+    assert.ok(Math.abs(len - Math.min(Math.max(want.length() * most[0], most[1]), most[2])) < 1e-3, `${what}: a streak of ${len.toFixed(2)} m`);
+  }
+  // the helicopter in a hover: on the screen the head of nearly every raindrop is under its tail, and the streak has a length
+  const rain = precip('rain'), R = rain.drops(rain.rain).filter((d) => d.clip.every((c) => c[3] > 1)), mid = (d, k) => (d.px[k][1] + d.px[k + 1][1]) / 2;
+  const fall = R.filter((d) => mid(d, 0) > mid(d, 2) + 5).length; assert.ok(fall > 0.9 * R.length, `${fall} of ${R.length} streaks fall`);
+  // a flake with no wind: about as wide as long (they are seen askew towards the edges of the screen)
+  const still = precip('snow'); still.WX.c.we = still.WX.c.wn = 0; still.step(0);
+  for (const d of still.drops(still.snow).filter((q) => q.clip.every((c) => c[3] > 1 && Math.abs(c[0]) < c[3] && Math.abs(c[1]) < c[3]))) {
+    const W = Math.hypot(d.px[0][0] - d.px[1][0], d.px[0][1] - d.px[1][1]), L = Math.hypot((d.px[0][0] + d.px[1][0] - d.px[2][0] - d.px[3][0]) / 2, mid(d, 0) - mid(d, 2));
+    assert.ok(L > 0.6 * W && L < 1.8 * W, `a flake ${W.toFixed(1)} x ${L.toFixed(1)} pixels`);
+  }
+  // a streak that points at the eye exactly is a dot, not nothing and not a number out of range
+  const sim = precip('rain', { vel: V(0, 0, -70) }), m = sim.rain, run = sim.runs.get(m), v = { uB: [56, 56, 56], uC: [0, 0, 0], uOf: [28, 28, 28], uR: [0, 0, 70], uT: 0, uA: 0.5, uPx: 0.001, uLp: [0, 0, 0], uLd: [0, 0, -1], uLi: 0, uNr: 1.3, uZ: 1, viewMatrix: new THREE.Matrix4().elements, projectionMatrix: sim.camera.projectionMatrix.elements };
+  const c = [[-1, -1], [-1, 1]].map((e) => run({ ...v, position: [0, 0, 1 - 10 / 56], e })); assert.deepEqual(c[0].q, [0, 0, c[0].q[2]]); assert.ok(Math.abs(c[0].c[0] - c[1].c[0]) > 0.01);
+});
+
+// The field stood at the wind times the time since the page was loaded: after ten minutes a climb of 5 m moved the rain by
+// metres, and the drops fell on while the game was paused
+test('drops move with the air and nothing else, whatever the wind did before; paused they hang where they are, and are still drawn', () => {
+  const B = 56, at = (sim, m) => new Map(sim.drops(m, 4).map((d) => [d.q, d.head.clone().add(sim.camera.position)]));
+  // of the drops that show both times, those that came round the box at its other side aside, all must have gone the way `move`
+  const same = (a, b, move, what) => { let n = 0, k = 0; for (const [i, p] of a) { const o = b.get(i); if (!o) continue; k++; if (o.distanceTo(p.clone().add(move)) < 0.02) n++; } assert.ok(k > 0.4 * a.size && n > 0.95 * k, `${what}: ${n} of ${k} drops are where the air took them`); };
+  for (const p of ['rain', 'storm', 'snow']) {
+    const sim = precip(p, { vel: V(0, 0, -40) }), m = p === 'snow' ? sim.snow : sim.rain, cam = sim.camera.position;
+    for (let k = 0; k < 12000; k++) sim.step(0.05);   // ten minutes
+    sim.PU.uT.value = 0; const a = at(sim, m), y = cam.y;
+    // a climb of 5 m and a wind that changes, within a twentieth of a second
+    cam.y += 5; sim.camera.updateMatrixWorld(true); sim.WX.c.we += 3; sim.step(0.05); sim.PU.uT.value = 0;
+    same(a, at(sim, m), m.material.uniforms.uR.value.clone().add(sim.S.vel).multiplyScalar(0.05), `${p}, climbing`);
+    cam.y = y; sim.camera.updateMatrixWorld(true); sim.step(0);
+    // paused: a second of frames, and the player looks round
+    for (const state of ['pause', 'map']) {
+      sim.state = 'fly'; sim.step(0); const b = at(sim, m), t = sim.PU.uT.value; sim.state = state;
+      for (let k = 0; k < 60; k++) sim.step(1 / 60);
+      assert.ok(m.visible); assert.equal(sim.PU.uT.value, t); same(b, at(sim, m), HOVER, `${p}, ${state}`);
+      sim.camera.rotateY(0.15); sim.camera.updateMatrixWorld(true); sim.step(1 / 60); same(b, at(sim, m), HOVER, `${p}, ${state}, looking round`);
+    }
+    for (const k of ['x', 'y', 'z']) assert.ok(m.material.uniforms.uOf.value[k] >= 0 && m.material.uniforms.uOf.value[k] <= B);
+  }
+  // the sway goes on without a jump where its clock starts again, and rain that turns to snow has each fall in its own way
+  const sim = precip('snow'); sim.PU.uT.value = 20 * Math.PI - 0.001; const a = sim.drops(sim.snow); sim.step(0.002); const b = sim.drops(sim.snow);
+  assert.ok(sim.PU.uT.value < 0.01 && a[0].head.distanceTo(b[0].head) < 0.05);
+  sim.WX.c.rain = 0.5; sim.step(0.01);
+  assert.ok(sim.rain.visible && sim.snow.visible && sim.rain.material.uniforms.uR.value.y === -9 && sim.snow.material.uniforms.uR.value.y === -1.3);
+  assert.equal(sim.rain.geometry.drawRange.count, Math.round(sim.PN * 0.5) * 6); assert.equal(sim.snow.geometry.drawRange.count, Math.round(sim.PN * 0.9) * 6);
+});
+
+test('at night the landing light picks the drops in its beam out of the dark, a flash of lightning all of them; by day neither shows', () => {
+  const land = { at: V(0.27, -1, -1.4), dir: V(0, -0.14, -1).normalize() };
+  for (const [p, vel] of [['rain', HOVER], ['storm', V(0, 0, -60)], ['snow', V(0, 0, -60)]]) {
+    const mk = (o) => { const sim = precip(p, { vel, touch: false, ...o }), m = p === 'snow' ? sim.snow : sim.rain; return { sim, m, D: sim.drops(m, 2) }; };
+    const day = mk({ night: 0, land }), dark = mk({ light: 0.04, night: 1 }), lit = mk({ light: 0.04, night: 1, land });
+    const sum = (D) => D.reduce((s, d) => s + d.a[0], 0);
+    assert.ok(day.D.every((d) => d.li.every((x) => x === 0)), 'the light is out by day'); assert.ok(sum(dark.D) < 0.4 * sum(day.D), 'dark at night');
+    let inn = 0, out = 0;
+    lit.D.forEach((d, k) => {
+      const r = d.head.clone().sub(land.at), ang = r.angleTo(land.dir) * 180 / Math.PI, gain = d.a[0] / dark.D[k].a[0];
+      if (ang < 10 && r.length() < 30) { inn++; assert.ok(gain > 1.6, `${p}: a drop ${r.length().toFixed(0)} m ahead in the beam is ${gain.toFixed(1)} times as bright`); assert.ok(d.col[0][0] > d.col[0][2], 'in the warm colour of the lamp'); }
+      if (ang > 20) { out++; assert.ok(Math.abs(gain - 1) < 1e-9, `${p}: a drop ${ang.toFixed(0)} degrees off the beam is lit`); }
+    });
+    assert.ok(inn >= 3 && out > 100, `${inn} drops in the beam, ${out} out of it`);
+    dark.sim.WX.flash = 1; dark.sim.step(0); assert.ok(sum(dark.sim.drops(dark.m, 2)) > 0.95 * sum(day.D), 'a flash of lightning');
+  }
+});
+
+// ------------------------------------------------------------------ the top of the cloud deck, lit
+// The deck's top was white times the light of the hour, with a print of noise: the same from every side, grey under an
+// orange sky at sunrise, and not a trace of the moon. litDeck(): the real texture (made with a canvas that only keeps its
+// pixels), the real updateWeather() with the light of todStep() for the given sun and moon, and the deck's fragment shader
+// run by glsl(). at(x, z) is the colour of the top there before tone mapping, lo and hi whether it falls or rises to the light
+function litDeck(preset, tod, up = 1000) {
+  let img; const ctx = { createImageData: (w, h) => (img = { data: new Uint8ClampedArray(w * h * 4) }), putImageData() {} };
+  const T = load(['cloudTex', 'LYG', 'hash2', 'clamp'], { THREE, document: { createElement: () => ({ getContext: () => ctx }) } }), tx = T.cloudTex(), C = () => new THREE.Color();
+  assert.ok(tx.flipY && tx.wrapS === THREE.RepeatWrapping && tx.colorSpace === THREE.NoColorSpace);
+  // the texture as the GPU reads it: bilinear, repeating, its first row at the far end
+  const px = (i, j) => { const k = ((255 - (j & 255)) * 256 + (i & 255)) * 4; return [0, 1, 2].map((c) => img.data[k + c] / 255); };
+  const texel = ([u, v]) => { const x = u * 256 - 0.5, y = v * 256 - 0.5, i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, q = [px(i, j), px(i + 1, j), px(i, j + 1), px(i + 1, j + 1)]; return [0, 1, 2].map((c) => (q[0][c] * (1 - a) + q[1][c] * a) * (1 - b) + (q[2][c] * (1 - a) + q[3][c] * a) * b); };
+  const day = load(['todStep', 'TOD', 'TKC', 'TODP', 'todTarget', 'sunLook', 'clamp', 'lerp', 'sstep', 'C3', 'angTo', 'dirOf', 'moonDir', 'V3'], {
+    THREE, conv: 0, sunDir: V(0, 0, 0), keyDir: V(0, 0, 0), sun: { color: C() }, TU: { uSpecC: { value: C() }, uLt: {}, uKy: {} }, sky: { material: { uniforms: { sunC: { value: C() }, sunP: { value: V(0, 0, 0) } } } }, renderer: {}, NIGHT: {}, settings: {}, todOver: null, S: {},
+  });
+  day.TOD.tgt = typeof tod === 'string' ? day.TODP[tod] : tod; day.TOD.clk = 10; day.todStep(0.016);
+  const sim = deckSim(preset); sim.TOD = day.TOD; sim.keyDir = day.keyDir; sim.sun.color = day.sun.color;
+  const m = sim.lyTop.material, fs = m.fragmentShader, src = fs.replace(/\/\/.*|#include.*|uniform sampler2D uTex;|if \(a < 0\.01\) discard;/g, '').replace(/if \(uLit > 0\.0\) \{([^}]*)\}/, '$1').replaceAll('texture2D(uTex, ', 'texel(');
+  const run = glsl(src, { texel });
+  sim.go = (d) => { sim.at(sim.WX.c.lyTop + d); const val = {}; for (const k of run.decl.uniform) { const u = m.uniforms[k].value; val[k] = typeof u === 'number' ? u : u.toArray(); } sim.shade = (x, z) => run({ ...val, vW: [x, z] }); };
+  sim.go(up); sim.T = T; sim.texel = texel; sim.fs = fs;
+  // the mean colour of the slopes that face the light, of those that face away, and of all
+  sim.sides = () => {
+    const k = sim.keyDir, l = Math.hypot(k.x, k.z), sum = { sun: [0, 0, 0, 0], off: [0, 0, 0, 0], all: [0, 0, 0, 0] }, add = (o, c) => { for (let q = 0; q < 3; q++) o[q] += c[q]; o[3]++; };
+    for (let i = 0; i < 40; i++) for (let j = 0; j < 40; j++) {
+      const x = i * 331, z = j * 317, r = (s) => sim.shade(x + (k.x / l) * s, z + (k.z / l) * s).n, rise = (r(60) - r(-60)) / 120 * 380, c = sim.shade(x, z).gl_FragColor;
+      add(sum.all, c); if (rise < -0.1) add(sum.sun, c); if (rise > 0.1) add(sum.off, c);
+    }
+    return Object.fromEntries(Object.entries(sum).map(([n, o]) => (assert.ok(o[3] > 100), [n, o.slice(0, 3).map((q) => q / o[3])])));
+  };
+  return sim;
+}
+const lum = (c) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+
+test('the texture of the deck carries the slope of its own pattern, along x and z of the world', () => {
+  const { texel, T } = litDeck('cloudy', 'day'), h = 6 / 256; let err = 0, sq = 0, dot = 0, n = 0;
+  for (let i = 0; i < 60; i++) for (let j = 0; j < 60; j++) {
+    const u = (i * 4 + 0.5) / 256, v = (j * 4 + 0.5) / 256, g = texel([u, v]);
+    for (const [c, a, b] of [[1, [u + h, v], [u - h, v]], [2, [u, v + h], [u, v - h]]]) {
+      const real = (texel(a)[0] - texel(b)[0]) / (2 * h), said = (g[c] * 255 - 128) / 127 * T.LYG;
+      err = Math.max(err, Math.abs(real - said)); sq += real * real; dot += real * said; n++;
+    }
+  }
+  assert.ok(err < 0.15 && Math.sqrt(sq / n) > 1 && Math.abs(dot / sq - 1) < 0.01, `off by ${err.toFixed(3)} at most, slopes of ${Math.sqrt(sq / n).toFixed(2)}`);
+});
+
+test('from above the deck is a relief lit by the sun or the moon, orange at sunrise, and as bright at noon as it was', () => {
+  for (const preset of ['cloudy', 'rain', 'storm', 'snow']) {
+    const d = litDeck(preset, 'day'), s = d.sides(), flat = d.lyTop.material.uniforms.uCol.value.r * 0.99;
+    assert.ok(lum(s.sun) > 1.25 * lum(s.off), `${preset}, day: the sunny sides ${lum(s.sun).toFixed(2)}, the shaded ${lum(s.off).toFixed(2)}`);
+    assert.ok(Math.abs(lum(s.all) / flat - 1) < 0.15, `${preset}, day: ${lum(s.all).toFixed(2)} on average, it was ${flat.toFixed(2)}`);
+    assert.ok(s.all[2] > 0.8 * s.all[0], `white by day, not ${s.all}`);
+  }
+  const dawn = litDeck('cloudy', 'dawn').sides();
+  assert.ok(dawn.sun[0] > 2 * dawn.sun[2] && dawn.sun[0] > 1.6 * dawn.off[0], `sunrise: ${dawn.sun} towards the sun, ${dawn.off} away from it`);
+  assert.ok(dawn.off[2] / dawn.off[0] > 1.5 * (dawn.sun[2] / dawn.sun[0]), 'the shadow sides are bluer');
+  const moon = litDeck('cloudy', 'night').sides();
+  assert.ok(lum(moon.sun) > 1.25 * lum(moon.off) && moon.sun[2] > moon.sun[0] && lum(moon.all) < 0.1, `moonlight: ${moon.sun}, ${moon.off}`);
+  // no moon: dark, but no darker than the sky at the horizon, where the two meet
+  const none = litDeck('cloudy', { az: 0, el: -40, maz: 0, mel: -40, mil: 0 }), k = lum(none.sides().all) / lum(none.TOD.hor.toArray());
+  assert.ok(k > 1 && k < 4, `no moon: ${k.toFixed(2)} times the horizon`);
+  // valley fog is flatter than a deck
+  const con = (p) => { const s = litDeck(p, 'day').sides(); return lum(s.sun) / lum(s.off); };
+  assert.ok(con('fog') > 1.02 && con('fog') < 0.85 * con('cloudy'));
+});
+
+test('the light on the deck does not depend on where the camera is, only the last 60 m over it go over to the grey of the mist, and its base stays a grey ceiling', () => {
+  const sim = litDeck('cloudy', 'day'), u = sim.lyTop.material.uniforms, c = sim.WX.c, get = () => [...u.uSunC.value.toArray(), ...u.uAmb.value.toArray()];
+  const far = get(); assert.equal(u.uLit.value, 1);
+  sim.go(20); assert.ok(sim.sun.intensity < 0.5 * sim.TOD.keyI, 'the light that reaches the camera is dimmed there');
+  assert.deepEqual(get(), far);
+  let prev = null;
+  for (let d = 90; d >= 10; d -= 0.5) { sim.go(d); const l = lum(sim.shade(1234, 777).gl_FragColor); if (prev != null) assert.ok(Math.abs(l - prev) < 0.02, `a step at ${d} m`); prev = l; }
+  sim.go(10); const o = sim.shade(1234, 777); assert.ok(sim.lyTop.visible && u.uLit.value < 0.05, 'where the plane dissolves in the mist it is as it always was');
+  o.gl_FragColor.slice(0, 3).forEach((q) => assert.ok(Math.abs(q - u.uCol.value.r * (0.84 + 0.3 * o.n)) < 0.01));
+  // from below: the base is drawn, without the relief
+  sim.at(c.lyBot - 200); assert.ok(sim.lyBot.visible); assert.equal(sim.lyBot.material.uniforms.uLit.value, 0);
+  // two texture reads as before, both ahead of the discard and outside the branch (their mip level needs the neighbours)
+  assert.equal(sim.fs.split('texture2D(').length, 3);
+  assert.ok(sim.fs.lastIndexOf('texture2D(') < sim.fs.indexOf('discard') && sim.fs.indexOf('discard') < sim.fs.indexOf('if (uLit > 0.0)'));
+});
+
+test('the relief of the deck does not jump while the weather goes over from fog to an overcast', () => {
+  const sim = litDeck('fog', 'day'), u = sim.lyTop.material.uniforms, to = sim.WX.c.lyTop + 400, c = sim.WX.c;
+  let prev = null, first = 0;
+  for (let b = -3000; b <= 1600; b += 10) { c.lyBot = b; sim.WX.t = { ...c }; sim.at(to); const r = u.uRe.value; if (prev != null) assert.ok(r >= prev && r - prev < 0.02 * r, `base at ${b} m`); else first = r; prev = r; }
+  assert.ok(prev > 3 * first);
+});
+
+// ------------------------------------------------------------------ the 256 steps of the screen
+// The night sky's gradient was drawn in bands: 8 bits a colour, nothing between two steps. The noise is evaluated from the
+// shader text as JavaScript; a picture is what the screen makes of it, rounded to whole steps
+test('the night sky has no bands: its steps are mixed pixel by pixel, in place, and whole steps stay as they are', () => {
+  const { T } = shaderSetup(), chunk = T.ShaderChunk.dithering_fragment;
+  const m = /^gl_FragColor\.rgb \+= (.*);$/.exec(chunk); assert.ok(m, chunk);
+  assert.ok(!/uniform|uT|time|#if/i.test(chunk), 'nothing in it changes from frame to frame');
+  const fract = (x) => x - Math.floor(x), dot = (a, b) => a[0] * b[0] + a[1] * b[1];
+  const noise = new Function('fract', 'dot', 'vec2', 'gl_FragCoord', `return ${m[1]};`), at = (x, y) => 255 * noise(fract, dot, (a, b) => [a, b], { xy: [x + 0.5, y + 0.5] });
+  let sum = 0, lo = 1, hi = -1; const N = 256, bins = new Array(8).fill(0);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const v = at(x, y); sum += v; lo = Math.min(lo, v); hi = Math.max(hi, v); bins[Math.floor((v + 0.5) * 8)]++; }
+  assert.ok(Math.abs(sum) / (N * N) < 0.002 && lo >= -0.5 && hi < 0.5, `mean ${sum / (N * N)}, from ${lo} to ${hi} steps`);
+  for (const b of bins) assert.ok(Math.abs(b / (N * N) - 1 / 8) < 0.005, 'evenly spread');
+  // a colour that is a whole step (the instruments, the screens) is not touched
+  for (const c of [0, 1, 40, 255]) for (let x = 0; x < 50; x++) assert.equal(Math.round(Math.min(Math.max(c + at(x, 7), 0), 255)), c);
+  // the blue of the sky, 32 down to 14, over 1080 rows (60 rows a step): the mean of 8 x 8 pixels is within a quarter of a
+  // step of the true colour everywhere; without the noise it is half a step off, over many rows
+  const worst = (nz) => { let w = 0; for (let y0 = 0; y0 < 1080; y0 += 8) for (let x0 = 0; x0 < 64; x0 += 8) { let e = 0; for (let y = y0; y < y0 + 8; y++) for (let x = x0; x < x0 + 8; x++) { const c = 32 - y / 60; e += Math.round(c + (nz ? at(x, y) : 0)) - c; } w = Math.max(w, Math.abs(e / 64)); } return w; };
+  assert.ok(worst(false) > 0.4 && worst(true) < 0.25, `${worst(false).toFixed(2)} and ${worst(true).toFixed(2)} of a step`);
+});
+test('sky, terrain, water, objects, cloud deck and cumulus all end with the dither, once, after the haze', () => {
+  const inc = '#include <dithering_fragment>', { src } = index(), last = (s, what) => {
+    assert.equal(s.split(inc).length, 2, `${what}: ${s.split(inc).length - 1} times`);
+    assert.ok(!/gl_FragColor|#include/.test(s.slice(s.indexOf(inc) + inc.length)), `${what}: something is drawn after it`);
+    assert.ok(s.indexOf(inc) > s.indexOf('<colorspace_fragment>') && s.indexOf('<colorspace_fragment>') > 0, what);
+  };
+  // (terrain and water are one Lambert material)
+  for (const k of ['basic', 'lambert', 'phong', 'standard', 'physical']) { last(THREE.ShaderLib[k].fragmentShader, k); assert.ok(THREE.ShaderLib[k].fragmentShader.indexOf('<fog_fragment>') < THREE.ShaderLib[k].fragmentShader.indexOf(inc)); }
+  const frag = (from) => { const a = src.indexOf('fragmentShader: `', src.indexOf(from)) + 17; return src.slice(a, src.indexOf('`', a)); };
+  for (const [what, from] of [['sky', 'const sky = new THREE.Mesh('], ['cumulus', 'const csMat = '], ['cloud deck', 'function lyMat()']]) last(frag(from).replace('${HZ_GLSL}', ''), what);
+  assert.ok(!/dithering:/.test(src), 'no material asks for three\'s own');
+});
+
+// Rivers come out of the alpha of the two road textures, which the shader reads anyway
+test('the terrain shader takes the rivers from the road textures without another read, and roads stay on top of them', async () => {
+  const { fs, water } = await terrain(), { src } = index();
+  // reads in the whole shader, as before the rivers (a pixel takes about half of them; three's own map comes on top)
+  const reads = fs.match(/texture2D\(\s*u?\w+/g).map((r) => r.slice(10));
+  assert.equal(reads.filter((r) => r === 'uRN').length, 1); assert.equal(reads.filter((r) => r === 'uRF').length, 1);
+  assert.equal(reads.filter((r) => /^u(RN|RF|Det[CRW]?|Rel)$|^map$/.test(r)).length, 16, `reads: ${reads}`);
+  const at = ['float rvM = 0.0;', 'vec4 rn = texture2D(uRN, P / 4096.0), rf = texture2D(uRF, P / 32768.0);', 'rvM = mix(', 'rdM = clamp(core + rail', '* (1.0 - rvM);', 'wm = max(wm, rvM) * (1.0 - rdM);'].map((t) => fs.indexOf(t));
+  assert.ok(at.every((p, k) => p > (k ? at[k - 1] : 0)), `order in the shader: ${at}`);
+  assert.ok(water.includes('wm = max(wm, rvM) * (1.0 - rdM);'));
+  // the far formula, as arithmetic: dry ground is dry, a stream of half a texel shows, a covered texel is all water
+  const f = /rvM = mix\(clamp\(\(1\.0 - rf\.a\) \* ([\d.]+) - ([\d.]+), 0\.0, 1\.0\) \* wF, mix\(smoothstep\(0\.5 - vw, 0\.5 \+ vw, rvN\), rvN, clamp\(vw \* 3\.0 - 0\.25, 0\.0, 1\.0\)\), wN\);/.exec(fs);
+  assert.ok(f, 'the share of river is worked out in another way than this test reads');
+  const far = (a) => Math.min(1, Math.max(0, (1 - a) * f[1] - f[2]));
+  assert.ok(far(1) === 0 && far(0.99) === 0 && far(0.5) > 0.6 && far(0.3) > 0.99 && far(0) === 1);
+  // the textures start as dry land (opaque) and take the canvas with its colours multiplied by alpha
+  const { rdLayer } = load(['rdLayer'], { THREE, ...quality(true), renderer: { capabilities: { getMaxAnisotropy: () => 4 }, initTexture(t) { this.px = Array.from(t.image.data.slice(-8)); } }, document: { createElement: () => ({ getContext: () => ({}) }) } });
+  const Ly = rdLayer(512); assert.equal(Ly.tex.premultiplyAlpha, true);
+  assert.ok(src.includes('new Uint32Array(2048 * 2048).fill(0xff000000).buffer'));
+});
+
+// The colour of a river came from the share of water at the terrain's vertices, which along the Sava jumps between 0.3 and 1: 16
+// changes between dark and bright green in 5 km. The shader's own lines as arithmetic
+test('a river keeps about one colour along its course, and by the sea it is no turquoise shore; lakes and the sea are as they were', async () => {
+  const { water } = await terrain(), vec3 = (...a) => a, clamp = (x, a, b) => Math.min(b, Math.max(a, x)), smoothstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  const line = (re) => { const m = re.exec(water); assert.ok(m, String(re)); return m[1]; };
+  const SH = line(/, sh = (.*), sk = /), SK = line(/, sk = (.*);/), SK2 = line(/\bsk \*= (.*);/);
+  const f = new Function('smoothstep', 'sn', 'rvM', 'vLC', 'vWP', `const sh = ${SH}; let sk = ${SK}; sk *= ${SK2}; return { sh, sk }; `), at = (share, rvM, y) => f(smoothstep, 1, rvM, { x: share }, { y });
+  // the green of the deep colour, as the two lines of the shader mix it
+  assert.ok(water.includes('(0.6 + 0.2 * sk) * sh) * (1.0 + (0.7 + 0.8 * sk) * sh);'));
+  const green = (share, rvM, y) => { const { sh, sk } = at(share, rvM, y), [a, b] = y > 40 ? [0.105, 0.2] : [0.06, 0.24]; return (a + (b - a) * (0.6 + 0.2 * sk) * sh) * (1 + (0.7 + 0.8 * sk) * sh); };
+  for (const y of [300, 25, 2]) {
+    const g = []; for (let s = 0.3; s <= 1; s += 0.02) g.push(green(s, 1, y));
+    const c = Math.max(...g) / Math.min(...g); assert.ok(c < (y > 40 ? 1.4 : 1.8), `a river at ${y} m: ${Math.min(...g).toFixed(3)} to ${Math.max(...g).toFixed(3)}`);
+    assert.ok(Math.max(...g) < 0.15, `a river at ${y} m is bright green: ${Math.max(...g).toFixed(2)}`);
+  }
+  assert.equal(at(0.3, 1, 2).sk, 0, 'whitecaps on a stream');
+  for (const [s, y] of [[0.6, 1], [0.8, 1], [1, 1], [0.7, 300]]) { const o = at(s, 0, y); assert.equal(o.sh, 1 - smoothstep(0.58, 0.95, s)); assert.equal(o.sk, 1 - smoothstep(3, 12, y)); }
+  assert.equal(at(1, 1, 1).sk, 1, 'where a river runs on into the sea the sea stays as it is');
+});
+
+// Alpha 0 is a river, and a texture without a copy in memory comes back from a lost context as zeros: all land within 14 km was water
+test('after a lost graphics context the road atlas starts from dry land again and the relief is made anew', () => {
+  const up = [];
+  const env = { THREE, ...quality(true), document: { createElement: () => ({ getContext: () => ({}) }) }, TU: { uRel: { value: new THREE.DataTexture(null, 2, 1, THREE.RGFormat, THREE.UnsignedByteType) } }, relData: () => ({ D: new Uint8Array([1, 2, 3, 4]), w: 2, h: 1 }),
+    renderer: { capabilities: { getMaxAnisotropy: () => 4 }, initTexture(t) { const d = t.image.data; up.push({ t, v: t.version, d: d && [...d.slice(-4)], dry: !!d && d.length === 2048 * 2048 * 4 && new Uint32Array(d.buffer).every((b) => b === 0xff000000) }); } } };
+  const sim = load(['rdLayer', 'RLN', 'RLF', 'glBack'], env), { RLN, RLF } = sim;
+  assert.ok(up.length === 2 && up.every((u) => u.dry), 'the atlas starts dry');
+  for (const L of [RLN, RLF]) { L.slots.fill(7); L.job = { sl: 1 }; }
+  const v = up.map((u) => u.v); up.length = 0; sim.glBack();
+  assert.deepEqual(up.map((u) => u.t), [RLN.tex, RLF.tex, env.TU.uRel.value]);
+  assert.ok(up[0].dry && up[1].dry && up[0].v > v[0] && up[1].v > v[1], 'uploaded again as dry land'); assert.deepEqual(up[2].d, [1, 2, 3, 4]);
+  for (const L of [RLN, RLF]) { assert.ok(L.slots.every((s) => s === -1) && L.job === null && L.tex.image.data === null); }
+  assert.equal(env.TU.uRel.value.image.data, null);
+  // after three.js's own handler, which the renderer has put on the same canvas before
+  const { src } = index(); assert.ok(src.indexOf("canvas.addEventListener('webglcontextrestored', glBack);") > src.indexOf('new THREE.WebGLRenderer({ canvas'));
+});
+
+// ------------------------------------------------------------------ the picture behind the menu, the dialogs and the map
+// frame() drew the whole scene at the display's rate in every state, also under the menu's card, a dialog or the map
+test('behind the menu, in pause and after a crash a phone draws 30 pictures a second and a desktop all, behind the map both 15, in flight all', () => {
+  for (const hz of [60, 90, 120]) {
+    for (const [st, isTouch, want] of [['fly', true, hz], ['menu', true, 30], ['menu', false, hz], ['pause', true, 30], ['pause', false, hz], ['map', true, 15], ['map', false, 15], ['crash', true, 30], ['crash', false, hz]]) {
+      const { sim, S, log } = loop({ isTouch }), ts = times(hz * 4, 1000 / hz, 0.02), what = `${st} at ${hz} Hz${isTouch ? '' : ' with a mouse'}`;
+      if (st === 'crash') S.crashed = true;
+      sim.state = st;
+      for (const t of ts) sim.frame(t);
+      const n = log.frames.length / 4;
+      assert.ok(Math.abs(n - want) <= 0.5, `${what}: ${n} pictures a second, not ${want}`);
+      // the controller is read on every tick, and the world is still built on those that are not drawn
+      assert.equal(log.pads, ts.length, what);
+      assert.equal(log.built, ts.length - log.frames.length, what);
+      // the clock of what moves behind the dialog (live traffic, clouds) keeps the real time
+      const sum = log.dts.reduce((a, b) => a + b, 0);
+      assert.ok(Math.abs(sum - 4) < 0.12, `${what}: ${sum.toFixed(2)} s passed of 4`);
+      if (st !== 'fly') assert.equal(log.steps, 0, what);
+    }
+  }
+  // the fireball of a crash is drawn in full, and the switch for comparing draws all
+  const a = loop(); a.sim.state = 'crash'; a.S.crashed = true; a.sim.boom = {};
+  for (const t of times(60, 1000 / 60)) a.sim.frame(t);
+  assert.equal(a.log.frames.length, 60);
+  const b = loop(); b.sim.state = 'pause'; b.sim.window.__noIdle = true;
+  for (const t of times(60, 1000 / 60)) b.sim.frame(t);
+  assert.equal(b.log.frames.length, 60);
+});
+
+test('a pause, a resume and a resize are drawn on the very next tick, and the flight goes on where it stood', () => {
+  const { sim, S, log, drawn, untouched } = loop(), T = 1000 / 60;
+  let t = 0;
+  const tick = (n) => { for (let k = 0; k < n; k++) sim.frame((t += T)); };
+  sim.state = 'fly'; tick(30);
+  for (const how of ['button', 'controller', 'forgotten']) for (const wait of [1, 2, 3, 4, 57]) {
+    let n = log.frames.length; const steps = log.steps;
+    sim.state = 'pause'; tick(1);
+    assert.equal(log.frames.length, n + 1, 'the pause is drawn at once');
+    tick(wait);
+    assert.equal(log.steps, steps);
+    n = log.frames.length;
+    const from = drawn().pos.clone(), v = S.vel.length();
+    // resume() sets the clock in an event handler between two ticks, or inside padFrame(), later than the time of that tick
+    if (how === 'button') { sim.state = 'fly'; sim.last = t + 5; } else if (how === 'controller') {
+      const old = sim.padFrame; sim.padFrame = () => { sim.state = 'fly'; sim.last = t + 3; sim.padFrame = old; };
+    } else sim.state = 'fly';   // even with the clock left behind there is no burst
+    tick(1);
+    assert.equal(log.frames.length, n + 1, `${how}: the flight is drawn at once`);
+    const lim = how === 'forgotten' ? 0.05 : T / 1000, d = drawn().pos.distanceTo(from);
+    assert.ok(d <= v * lim + 1e-6, `${how}, after ${wait} ticks: jumped ${d.toFixed(2)} m on the first frame`);
+    assert.ok(log.steps - steps <= Math.ceil(lim * 120) + 1, `${how}: ${log.steps - steps} steps in one frame`);
+    tick(5); untouched(how);
+  }
+  // resize() empties the canvas and the state drawn with it
+  sim.state = 'map'; tick(2); const n = log.frames.length;
+  sim.drawnS = ''; tick(1);
+  assert.equal(log.frames.length, n + 1);
+  const { src, main } = index(), d = main.byName.get('resize');
+  assert.match(src.slice(d.from, d.to), /drawnS = ''/);
+});
+
+test('the slower pictures behind a dialog move the pixel ratio neither down nor up', () => {
+  const { sim } = loop(), set = []; let t = 0;
+  sim.renderer.setPixelRatio = (v) => set.push(v);
+  sim.PRG.pr = 1.25; sim.PRG.max = 1.5;
+  const run = (st, s, ms) => { sim.state = st; for (const end = t + s * 1000; t < end;) sim.frame((t += ms)); };
+  for (let k = 0; k < 12; k++) { run('menu', 60, 1000 / 60); run('fly', 12, 21); run('pause', 60, 1000 / 60); run('fly', 12, 21); run('map', 60, 1000 / 90); run('fly', 12, 21); }
+  assert.deepEqual(set, []);
+  assert.ok(sim.PRG.slow === 0 && sim.PRG.fast === 0 && Math.abs(sim.PRG.ft - 0.021) < 1e-3);
+});
+
+test('what is built on a tick that is not drawn: all of the world round the camera, nothing grown', () => {
+  const calls = {}, note = (k) => (...a) => { calls[k] = a; };
+  const sim = load(['buildOn'], { surface: () => ({ h: 300 }), updateTerrain: note('terrain'), updateRoads: note('roads'), updateTrees: note('trees'), updateHouses: note('houses'), tshUpdate: note('shadows'),
+    updateTall: note('tall'), updateBridges: note('bridges'), updateStreetLights: note('lights') });
+  const cp = V(10, 800, 20); sim.buildOn(cp);
+  assert.deepEqual(calls, { terrain: [cp, 6], roads: [cp], trees: [cp, 500, 0], houses: [cp, 500, 0], shadows: [cp], tall: [cp], bridges: [cp], lights: [cp] });
+});
+
+// ------------------------------------------------------------------ the camera
+// updateCamera() with the game's own cam, setView() and basis() on a real three.js camera, over flat ground at height 0
+function camRig({ state = 'fly', AC = {}, S = {}, ...stubs } = {}) {
+  const camera = new THREE.PerspectiveCamera(62, 2, 1, 1000), log = { sized: 0 };
+  const sim = load(['updateCamera', 'setView', 'cam', 'camLag', 'camHead', 'flyLens', 'buffet', 'view', 'VIEWN', '_cq', '_f', 'basis', 'V3', 'clamp', 'sstep', 'HA'], {
+    THREE, window: {}, innerWidth: 1000, innerHeight: 500, camera, state, toast() {}, sizeLabels() { log.sized++; }, surface: () => ({ h: 0 }),
+    rig: { cockpit: {}, hide: [] }, AC: { cam: 17, span: 11, eye: [-0.27, 0.56, -0.62], ...AC },
+    S: { pos: V(0, 1000, 0), vel: V(0, 0, -50), q: new THREE.Quaternion(), ground: false, crashed: false, nz: 1, ball: 0, stall: 1, ias: 50, rwy: null, ...S }, ...stubs,
+  });
+  // the eye in the cabin, relative to AC.eye
+  const eye = () => camera.position.clone().sub(sim.S.pos).applyQuaternion(sim.S.q.clone().invert()).sub(V(...sim.AC.eye));
+  // where the aircraft is in the view: metres to the right of its middle, up, and away
+  const seen = () => { camera.updateMatrixWorld(); return sim.S.pos.clone().applyMatrix4(camera.matrixWorldInverse); };
+  // t seconds at fps, the aircraft moved by its speed; each(dt) runs before every picture
+  const run = (t, fps, each = () => {}) => { for (let i = 0, n = Math.round(t * fps); i < n; i++) { each(1 / fps, i); sim.S.pos.addScaledVector(sim.S.vel, 1 / fps); sim.updateCamera(1 / fps); } };
+  return { sim, S: sim.S, cam: sim.cam, camera, log, eye, seen, run };
+}
+
+test('in the cockpit the head sinks with the load, the same at any frame rate, and stays in the cabin whatever the load', () => {
+  const sink = {};
+  for (const fps of [30, 60, 120]) {
+    const c = camRig(); c.sim.setView(1); c.run(0.2, fps);
+    assert.ok(c.eye().length() < 1e-9, 'level flight at 1 g: the eye is where the type has it');
+    c.S.nz = 4; c.run(0.1, fps); const part = c.eye().y;
+    c.run(2, fps); sink[fps] = [part, c.eye().y];
+    assert.ok(c.eye().y < -0.018 && c.eye().y > -0.023, `4 g: ${c.eye().y} m`);
+  }
+  for (const fps of [30, 60]) for (const k of [0, 1]) assert.ok(Math.abs(sink[fps][k] - sink[120][k]) < 1e-4, `${fps} fps: ${sink[fps]}, 120 fps: ${sink[120]}`);
+  // spikes of the load, full slip, one hard touchdown on another: never further than 5 cm, the view never nods over 1.5 degrees
+  const c = camRig(); c.sim.setView(1); c.run(0.1, 60); let far = 0, nod = 0, step = 0, was = c.eye();
+  c.run(20, 60, (dt, i) => {
+    c.S.nz = [1, 9, -6, 40, 1, -40, 1e6, 0][(i >> 3) % 8]; c.S.ball = i % 50 < 25 ? 9 : -9; if (i % 37 === 0) c.cam.hv = -0.6;
+    if (!i) return;
+    const e = c.eye(); far = Math.max(far, e.length()); nod = Math.max(nod, Math.abs(new THREE.Euler().setFromQuaternion(c.camera.quaternion, 'YXZ').x + 0.09)); step = Math.max(step, e.distanceTo(was)); was = e;
+  });
+  assert.ok(far > 0.02 && far < 0.05 && nod < rad(1.5) && step < 0.012, `up to ${far} m, ${nod} rad, ${step} m in a frame`);
+});
+
+test('a touchdown jolts the head by its sink rate and dies away; grass shakes the seat a little, a paved runway does not', () => {
+  const jolt = (vs, fps) => { const c = camRig({ S: { ground: true, rwy: { paved: true }, vel: V(0, 0, -30) } }); c.sim.setView(1); c.run(0.1, fps); c.cam.hv = -0.2 * Math.min(vs, 3); let low = 0; c.run(1, fps, () => { low = Math.min(low, c.eye().y); }); return [low, c.eye().y]; };
+  const [soft] = jolt(0.5, 60), [hard, left] = jolt(3, 60);
+  assert.ok(soft < -0.001 && soft > -0.004 && hard < -0.012 && hard > -0.017 && Math.abs(left) < 1e-4, `${soft}, ${hard}, left ${left}`);
+  assert.ok(Math.abs(jolt(3, 30)[0] - jolt(3, 120)[0]) < 0.002);
+  const roll = (rwy, v) => { const c = camRig({ S: { ground: true, rwy, vel: V(0, 0, -v) } }); c.sim.setView(1); let m = 0; c.run(2, 60, (dt, i) => { if (i) m = Math.max(m, c.eye().length()); }); return m; };
+  assert.ok(roll({ paved: true }, 30) < 1e-9); assert.ok(roll(null, 0) < 1e-9);
+  for (const rw of [null, { paved: false }]) { const m = roll(rw, 30); assert.ok(m > 0.0015 && m < 0.0027, `grass: ${m} m`); }
+});
+
+// the camera hung rigidly on the aircraft's place: every gust shook the world, and the kick of the reheat could not be seen
+test('the chase camera trails an accelerating aircraft, holds still behind a steady one and turns no horizon for it', () => {
+  const at = {};
+  for (const fps of [30, 60, 120]) {
+    const c = camRig(); c.sim.setView(0); c.run(1, fps);
+    const rest = c.seen(), look = c.camera.quaternion.clone();
+    c.run(1, fps); assert.ok(c.seen().distanceTo(rest) < 1e-9, 'steady flight moves nothing');
+    // 1 g ahead: the aircraft draws away; and back to its place when the push is over
+    c.run(3, fps, (dt) => { c.S.vel.z -= 9.81 * dt; }); at[fps] = rest.z - c.seen().z;
+    assert.ok(at[fps] > 0.4 && at[fps] < 0.62, `1 g ahead: ${at[fps]} m`);
+    c.run(4, fps); assert.ok(c.seen().distanceTo(rest) < 1e-3, 'back in its place');
+    // a 3 m/s gust to the side: the aircraft moves in the frame, smoothly, and the view does not turn
+    c.S.vel.x += 3; let far = 0, step = 0, was = c.seen();
+    c.run(3, fps, (dt, i) => { if (!i) return; const p = c.seen(); far = Math.max(far, p.x - rest.x); step = Math.max(step, p.distanceTo(was)); was = p; });
+    assert.ok(far > 0.15 && far < 0.35 && step < 3.1 / fps, `gust: ${far} m, ${step} m in a frame`);
+    assert.ok(c.camera.quaternion.angleTo(look) < 1e-6, 'the camera turned');
+  }
+  assert.ok(Math.abs(at[30] - at[120]) < 1e-3, `${at[30]} m at 30 fps, ${at[120]} m at 120`);
+  // however hard the pull, however near the camera: an eighth of its distance at most
+  const c = camRig(); c.sim.setView(0); c.cam.dist = 8; let far = 0;
+  c.run(6, 60, (dt, i) => { c.S.vel.applyAxisAngle(V(0, 1, 0), 2 * dt); c.S.vel.y = i % 90 < 45 ? 60 : -60; c.sim._cv.set(0, 0, 0); if (i) far = Math.max(far, c.sim.camLag(0).length()); });
+  assert.ok(far > 0.5 && far < 1, `${far} m`);
+});
+
+test('the trail of the chase camera in a steady roll does not tremble with uneven frames', () => {
+  const c = camRig(); c.sim.setView(0); let lo = 9, hi = 0, r = 12345, t = 0;
+  for (let i = 0; i < 400; i++) {
+    r = (Math.imul(r, 1103515245) + 12345) >>> 0; const dt = r % 3 ? 1 / 60 : 1 / 30; t += dt;
+    c.S.q.multiply(new THREE.Quaternion().setFromAxisAngle(V(0, 0, 1), -2 * dt)); c.sim.updateCamera(dt);
+    if (t > 2) { const a = c.cam.q.angleTo(c.S.q); lo = Math.min(lo, a); hi = Math.max(hi, a); }
+  }
+  assert.ok(lo > 0.45 && hi - lo < 0.01, `trails by ${lo} to ${hi} rad`);
+});
+
+test('after a start, a change of view or the menu the camera has nothing left to catch up with, and in the pause it stands still', () => {
+  for (const v of [0, 1]) {
+    const c = camRig(); c.sim.setView(v); c.run(2, 60, (dt) => { c.S.vel.x += 20 * dt; c.S.nz = 5; });
+    // paused in a pull, shaking at the stall: not a hair's breadth, whatever time goes by
+    c.S.stall = -0.1; c.run(0.2, 60); const p = c.camera.position.clone(), q = c.camera.quaternion.clone();
+    for (const st of ['pause', 'map']) { c.sim.state = st; for (let i = 0; i < 30; i++) c.sim.updateCamera(0.066); assert.ok(c.camera.position.distanceTo(p) < 1e-9 && c.camera.quaternion.angleTo(q) < 1e-6, `view ${v}: moved in the ${st}`); }
+    c.S.stall = 1;
+    const put = () => { c.S.pos.set(5000, 900, -7000); c.S.vel.set(60, 0, 0); c.S.nz = 1; c.S.q.setFromAxisAngle(V(0, 1, 0), -Math.PI / 2); };
+    for (const [what, go] of [['a start', () => { put(); c.cam.fresh = true; }], ['a change of view', () => { put(); c.sim.setView(v); }], ['the menu', () => { c.sim.state = 'menu'; c.sim.updateCamera(0.016); put(); }]]) {
+      c.sim.state = 'fly'; c.run(1, 60, (dt) => { c.S.vel.y += 30 * dt; c.S.nz = 6; }); go(); c.sim.state = 'fly';
+      c.sim.updateCamera(1 / 60); const a = v ? c.eye() : c.seen(); c.run(1, 60); const b = v ? c.eye() : c.seen();
+      assert.ok(a.distanceTo(b) < 1e-6, `view ${v}, after ${what}: still moved ${a.distanceTo(b)} m`);
+    }
+  }
+});
+
+test('the shake of the stall goes by the clock, not by the frame, and keeps its size', () => {
+  const at = (fps) => { const c = camRig({ S: { stall: -1 } }); c.sim.setView(1); let far = 0; const out = []; c.run(1, fps, (dt, i) => { if (!i) return; const e = c.eye(); far = Math.max(far, Math.abs(e.x), Math.abs(e.y), Math.abs(e.z)); }); out.push(far, c.eye()); return out; };
+  const [far, a] = at(120), [, b] = at(30);
+  assert.ok(far > 0.007 && far <= 0.0101, `${far} m`);
+  assert.ok(a.distanceTo(b) < 1e-9, 'the same second, the same place');
+});
+
+// The view along the way had the 62 degree lens of the other views: a Cessna was a tenth of the picture high most of the time, a fighter
+// a twentieth. And where to stand was judged by camera.position, which on coming back to this view was still the last view's: one
+// picture from the old place, however far away, which also sent the terrain there
+test('the view along the way keeps the aircraft at a quarter of the picture through a pass, with a lens that moves smoothly', () => {
+  for (const [id, span, v, low] of [['c172', 11, 55, 0.18], ['a320', 35.8, 140, 0.18], ['ef', 10.95, 240, 0.11], ['uh60', 16.36, 8, 0.2]]) for (const aspect of [2, 0.46]) for (const fps of [30, 60]) {
+    const c = camRig({ AC: { span }, S: { vel: V(0, 0, -v) } }), base = aspect < 1 ? 74 : 62, share = []; c.camera.aspect = aspect; c.sim.setView(2);
+    let fov = 0, fly = null, cuts = 0;
+    c.run(30, fps, (dt, i) => {
+      if (!i) return;
+      const d = c.camera.position.distanceTo(c.S.pos), f = c.camera.fov;
+      share.push(span / (2 * d * Math.tan(rad(f) / 2)));
+      assert.ok(f >= 8 && f <= base, id + ': lens ' + f);
+      if (c.cam.fly !== fly) { cuts++; fly = c.cam.fly; assert.ok(Math.abs(f - c.sim.flyLens(d)) < 1e-6, id + ': the lens is there at a cut'); }
+      else assert.ok(Math.abs(f - fov) < 200 / fps, id + ': the lens jumped by ' + (f - fov));
+      // the aircraft is in the middle of the picture
+      const p = c.seen(); assert.ok(Math.hypot(p.x, p.y) < 1e-6 * d + 1e-6 && p.z < 0, id);
+      fov = f;
+    });
+    share.sort((a, b) => a - b);
+    assert.ok(share[0] > low && share[share.length >> 1] > 0.16 && share[share.length >> 1] < 0.32 && cuts < 12, id + ' at ' + aspect + ', ' + fps + ' fps: ' + share[0] + ' to ' + share.at(-1) + ', mostly ' + share[share.length >> 1] + ', ' + cuts + ' cuts');
+    assert.ok(c.log.sized > 10, 'the labels are sized for the lens');
+    // paused it stands; the other views have their own lens back at once
+    c.sim.state = 'pause'; const f = c.camera.fov, at = c.camera.position.clone(); for (let i = 0; i < 20; i++) c.sim.updateCamera(0.066);
+    assert.ok(c.camera.fov === f && c.camera.position.distanceTo(at) === 0);
+    c.sim.state = 'fly'; const n = c.log.sized; c.sim.setView(0); assert.ok(c.camera.fov === base && c.log.sized === n + 1);
+  }
+});
+
+test('coming back to the view along the way, no picture is taken from where it stood before', () => {
+  const c = camRig(); c.sim.setView(2); c.run(0.5, 60); const old = c.camera.position.clone();
+  c.sim.setView(0); c.S.pos.set(0, 1000, 5000); c.run(0.5, 60);   // now flying towards the old place, 5 km ahead
+  c.sim.setView(2); c.sim.updateCamera(1 / 60);
+  assert.ok(old.distanceTo(c.S.pos) > 4000 && c.camera.position.distanceTo(c.S.pos) < 200, c.camera.position.distanceTo(c.S.pos) + ' m away');
+  // and an aircraft that is suddenly elsewhere is found in the same picture
+  c.S.pos.set(0, 1000, 20000); c.sim.updateCamera(1 / 60);
+  assert.ok(c.camera.position.distanceTo(c.S.pos) < 200);
+});
+
+test('back in the menu the lens of the view along the way does not stay on', () => {
+  const { src, main } = index(), d = main.byName.get('toMenu');
+  assert.match(src.slice(d.from, d.to), /placeStart\(curStart\); setView\(view\)/);
+});
+
+// The street lights, tall buildings and bridges were left out of it: behind the menu they took two to four times as long to
+// come, in pause up to eight. Whoever builds one slice of a job a call has to be called on every tick
+test('every builder that works in slices goes on with its job on the ticks that are not drawn', () => {
+  const { src, main } = index(), text = (n) => { const d = main.byName.get(n); return src.slice(d.from, d.to); }, on = text('buildOn');
+  const slices = [...main.byName.keys()].filter((n) => /^(update[A-Z]|tshUpdate$)/.test(n) && /\b\w*Job\.(it\.)?next\(\)/.test(text(n)));
+  for (const n of ['updateTerrain', 'updateTrees', 'updateHouses', 'updateTall', 'updateBridges', 'updateStreetLights', 'tshUpdate']) assert.ok(slices.includes(n), n + ' is not found among ' + slices);
+  for (const n of slices) assert.ok(on.includes(n + '(cp'), n + ' stands still on the ticks that are not drawn');
+});
+
+// The drops fill a box of 56 m ahead of the camera, for the 62 degree lens. Under the long lens of the view along the way (8 degrees)
+// hardly a drop of them was left in the picture, and a streak was pictures high: uZ draws them as the lens of the other views would
+test('rain and snow look the same through the long lens of the view along the way, and fall straight past that standing camera', () => {
+  for (const preset of ['rain', 'snow']) for (const [w, h] of [[1280, 720], [400, 870]]) {
+    const base = w < h ? 74 : 62, sim = precip(preset, { vel: V(0, 0, -240), view: 2, w, h }), m = sim[preset], camera = sim.camera;
+    // the picture of every 20th drop: the corners of its quad in pixels, and how strong it is
+    const at = (view, fov) => {
+      sim.view = view; camera.fov = fov; camera.updateProjectionMatrix(); sim.step(0);
+      return sim.drops(m, 20);
+    };
+    const want = at(2, base); assert.ok(m.visible && sim.PU.uZ.value === 1 && want.length > 20, `${preset}: ${want.length} drops`);
+    for (const fov of [40, 20, 8]) {
+      const got = at(2, fov); assert.equal(got.length, want.length);
+      assert.ok(Math.abs(sim.PU.uZ.value - Math.tan(rad(fov / 2)) / Math.tan(rad(base / 2))) < 1e-12);
+      got.forEach((d, k) => d.px.forEach((p, c) => {
+        const q = want[k].px[c];
+        assert.ok(Math.hypot(p[0] - q[0], p[1] - q[1]) <= 1e-9 * (1 + Math.hypot(q[0], q[1])) && Math.abs(d.a[c] - want[k].a[c]) < 1e-9, `${preset}, lens ${fov}: a corner at ${p}, not ${q}`);
+      }));
+      // that camera stands: the streak is the fall in the wind alone
+      const r = m.material.uniforms.uR.value; assert.ok(Math.abs(r.y - (preset === 'rain' ? -9 : -1.3)) < 1e-9 && r.length() < 30, `${preset}: a streak of ${r.length()} m/s`);
+    }
+    // the views that fly along keep their own picture, the closer lens of a fighter's cabin too
+    at(1, 54); assert.equal(sim.PU.uZ.value, 1); assert.ok(m.material.uniforms.uR.value.length() > 230);
+  }
+});
+
+// Along a river the shallows were damped only inside the drawn band, and the mesh's own water beside it was a bright stripe with a
+// sharp edge, twice as green: 36 m wide along the Sava below Litija, 72 m along the Drava at Maribor
+test('the mesh\'s water beside a river has the river\'s colour, for one more read in shallow water only; lakes keep their shallows', async () => {
+  const { fs, water } = await terrain(), clamp = (x, a, b) => Math.min(b, Math.max(a, x)), smoothstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  const near = /if \(vLC\.x < ([\d.]+)\) rvM = max\(rvM, clamp\(\(1\.0 - textureLod\(uRF, P \/ 32768\.0, (\d)\.0\)\.a\) \* ([\d.]+), 0\.0, 1\.0\) \* rvF\);/.exec(water);
+  assert.ok(near, 'nothing tells the water beside a river from a lake'); const top = +near[1], lod = +near[2], gain = +near[3];
+  // the one read more, inside the water block, after the share of water is worked out and before the shallows are
+  assert.equal(fs.match(/textureLod\(/g).length, 1); assert.equal(fs.split('rvF = wF;').length, 2);
+  assert.ok(water.indexOf('wm = max(wm, rvM)') < water.indexOf('if (wm > 0.0)') && water.indexOf('if (wm > 0.0)') < near.index && near.index < water.indexOf(', sh = '));
+  const line = (re) => re.exec(water)[1], f = new Function('smoothstep', 'sn', 'rvM', 'vLC', 'vWP', `const sh = ${line(/, sh = (.*), sk = /)}; let sk = ${line(/, sk = (.*);/)}; sk *= ${line(/\bsk \*= (.*);/)}; return { sh, sk }; `), at = (share, rvM, y) => f(smoothstep, 1, rvM, { x: share }, { y });
+  const green = (share, rvM, y) => { const { sh, sk } = at(share, rvM, y), [a, b] = y > 40 ? [0.105, 0.2] : [0.06, 0.24]; return (a + (b - a) * (0.6 + 0.2 * sk) * sh) * (1 + (0.7 + 0.8 * sk) * sh); };
+  // water that is not asked has none of it: open lakes and the open sea
+  for (const s of [top, 1]) for (const y of [300, 1]) assert.deepEqual(at(s, 1, y), at(s, 0, y));
+  // (at the worst place of the texels it holds for 50 m beside a wide river, further out it fades into the shallows without an edge)
+  // a straight river: its share in the texels of that level (16 m by 2 to the lod), read d m from its middle, wherever the texels lie
+  const T = 16 * 2 ** lod, beside = (w, d) => { let lo = 1; for (let o = 0; o < T; o += 4) { const c = (k) => Math.max(0, Math.min((k + 1) * T, o + w / 2) - Math.max(k * T, o - w / 2)) / T, p = (o + d) / T - 0.5, k = Math.floor(p); lo = Math.min(lo, clamp((c(k) * (1 - p + k) + c(k + 1) * (p - k)) * gain, 0, 1)); } return lo; };
+  for (const [name, w, strip, y] of [['Sava below Litija', 65, 36, 230], ['Sava below Litija', 87, 36, 230], ['Drava at Maribor', 107, 50, 250], ['the lagoon', 56, 30, 0]]) for (let d = w / 2 + 1; d <= w / 2 + strip; d += 5) for (const s of [0.55, 0.65, 0.8]) {
+    const q = green(s, beside(w, d), y) / green(s, 1, y); assert.ok(q < 1.3, `${name}: ${(d - w / 2).toFixed(0)} m beside the band the water is ${q.toFixed(2)} times as green (share ${s})`);
+  }
+  assert.ok(green(0.55, 0, 230) / green(0.55, 1, 230) > 1.9, 'the shallows of a lake are as they were'); assert.equal(beside(65, 300), 0);
+});
+
+// ------------------------------------------------------------------ the graphics level
+test("the graphics level: 'auto' goes by the touch screen, a chosen level wins, an unknown one is 'auto'", () => {
+  const { gfxLevel } = load(['gfxLevel']);
+  for (const touch of [true, false]) {
+    assert.equal(gfxLevel('auto', touch), touch ? 1 : 2);
+    for (const k of [undefined, null, '', 'ultra', 2, 'HIGH']) assert.equal(gfxLevel(k, touch), touch ? 1 : 2, `${k}`);
+    ['low', 'mid', 'high'].forEach((k, i) => { assert.equal(gfxLevel(k, touch), i); assert.equal(quality(touch, k).GQ, i); assert.equal(quality(touch, k).q3(10, 20, 30), 10 * (i + 1)); });
+    assert.equal(quality(touch).q3(10, 20, 30), touch ? 20 : 30);
+  }
+  // what the game does with the saved value as it starts
+  const { src } = index(), code = src.slice(src.indexOf('const GFXK'), src.indexOf('async function fetchText'));
+  const start = (settings, isTouch) => ({ GQ: new Function('settings', 'isTouch', code + '\nreturn GQ;')(settings, isTouch), gfx: settings.gfx });
+  assert.deepEqual(start({ gfx: 'ultra' }, true), { GQ: 1, gfx: 'auto' });
+  assert.deepEqual(start({}, false), { GQ: 2, gfx: 'auto' });   // saved by a version without the setting
+  assert.deepEqual(start({ gfx: 'low' }, false), { GQ: 0, gfx: 'low' });
+});
+
+test("left to 'auto' a phone and a desktop get what they had before there was a setting, and low never asks for more than mid", () => {
+  // [phone, desktop] as they stood at commit 30c6118, by isTouch
+  const WAS = { n: [192, 256], SPLIT: [1, 1.3], BL_R: [2400, 4300], ZG_MS: [4, 7], ZG_R: [9000, 12500], TREE_CH: [1000, 800], TREE_R: [2500, 3400], NCL: [26, 38], SPP: [4, 5], PN: [1400, 2600], NSTAR: [1300, 1800],
+    SL_R: [16000, 24000], SL_MS: [3, 5], BR_R: [7000, 10000], BR_MS: [3, 5], CAR_R: [2600, 3600], CAR_MAX: [340, 690], TRN_R: [4500, 6000], TRN_MAX: [4, 6], SHIP_R: [16000, 26000], BOAT_R: [6000, 9000], FXN: [130, 210], WASH_N: [38, 60] };
+  const { src } = index(), of = (name, q) => { const m = [...src.matchAll(new RegExp(`\\b${name}(?: =|:) (q3\\([^()]*\\))`, 'g'))]; assert.equal(m.length, 1, name); return new Function('q3', `return ${m[0][1]};`)(q.q3); };
+  for (const [name, [phone, desk]] of Object.entries(WAS)) {
+    assert.deepEqual([of(name, quality(true)), of(name, quality(false))], [phone, desk], name);
+    assert.deepEqual([of(name, quality(false, 'mid')), of(name, quality(true, 'high'))], [phone, desk], name);
+  }
+  for (const [text, want] of [['Math.min(devicePixelRatio || 1, q3(', [1.5, 2]], ['mapSize.setScalar(q3(', [1024, 2048]], ['tex.anisotropy = Math.min(q3(', [4, 8]]]) {
+    const i = src.indexOf(text); assert.ok(i > 0, text);
+    assert.deepEqual(/^[^()]*/.exec(src.slice(i + text.length))[0].split(', ').slice(1).map(Number), want, text);
+  }
+  const all = [...src.matchAll(/([\w.]+)?(?: =|:)? ?q3\((\d[^()]*)\)/g)].map((m) => [m[1], ...m[2].split(',').map(Number)]);
+  assert.ok(all.length >= 33, `${all.length} choices`);
+  for (const [name, lo, mid, hi] of all) assert.ok(lo > 0 && lo <= mid && (mid <= hi || name === 'TREE_CH'), `${name}: ${lo}, ${mid}, ${hi}`);
+  assert.ok(src.includes('antialias: GQ > 0,'), 'the edges are smoothed at mid and high, as before');
+});
+
+test('a choice of the graphics level is saved and starts the game again, only from the menu and only when it changes something', () => {
+  const pick = (isTouch, from, k, state = 'menu') => {
+    const log = [], cls = () => { const s = new Set(); return { toggle: (c, on) => (on ? s.add(c) : s.delete(c)), remove: (c) => log.push('show'), has: (c) => s.has(c) }; };
+    const el = { children: ['auto', 'low', 'mid', 'high'].map((d) => ({ dataset: { k: d }, classList: cls() })), classList: cls() };
+    const settings = { gfx: from, plane: 'pc9', start: 'LJMB:32', wx: 'storm', tod: 'dusk' };
+    const sim = load(['GFXK', 'gfxLevel', 'gfxEl', 'gfxUI', 'gfxSet'], { ...(({ GQ }) => ({ GQ }))(quality(isTouch, from)), isTouch, settings, state, $: () => el, setLoad() {},
+      saveSettings() { log.push('save ' + JSON.stringify(settings)); }, location: { reload() { log.push('reload'); } } });
+    sim.gfxSet(k);
+    return { log, settings, sel: el.children.filter((b) => b.classList.has('sel')).map((b) => b.dataset.k) };
+  };
+  const a = pick(true, 'auto', 'high');
+  assert.deepEqual(a.log, ['save ' + JSON.stringify({ gfx: 'high', plane: 'pc9', start: 'LJMB:32', wx: 'storm', tod: 'dusk' }), 'show', 'reload'], 'saved first, with everything else as chosen');
+  assert.deepEqual(a.sel, ['high']);
+  // the same level under another name needs no new start
+  for (const [touch, from, k] of [[true, 'auto', 'mid'], [false, 'high', 'auto'], [true, 'low', 'low']]) { const r = pick(touch, from, k); assert.ok(!r.log.includes('reload'), `${from} to ${k}`); assert.equal(r.settings.gfx, k); }
+  assert.ok(pick(false, 'auto', 'mid').log.includes('reload'));
+  for (const st of ['fly', 'pause', 'map', 'crash']) assert.deepEqual(pick(true, 'auto', 'low', st).log, [], st);
+  assert.deepEqual(pick(true, 'auto', 'ultra').log, []);
+});
+
+test('at the low graphics level the pixel ratio can still come down, to 0.75, and goes back up to 1', () => {
+  const g = governor((pr, t) => (t < 60 ? 8 + 30 * pr * pr : 12), 1, 'low').run(60);
+  assert.equal(g.PRG.pr, 0.75);
+  g.run(200); assert.equal(g.PRG.pr, 1);
+  assert.equal(governor(gpu(40), 1).run(60).PRG.pr, 1, 'at mid a screen with the ratio 1 keeps it, as before');
+});
+
+test('the ticks that are not drawn leave the circle of houses as wide as it is', () => {
+  const TU = { uHouR: { value: 900 }, uHouK: { value: 1 } };
+  const sim = load(['sstep', 'clamp', 'BL_CH', 'hDL', 'hJob', 'updateHouses', 'buildOn'], { ...quality(true), TU, X0: 0, Z0: 0, W: 400, H: 400, CELL: 100, scene: { remove() {} }, surface: () => ({ h: 0 }),
+    houseGen: function* () { return [0, 1].map(() => ({ visible: false, dispose() {} })); }, updateTerrain() {}, updateRoads() {}, updateTrees() {}, tshUpdate() {}, updateTall() {}, updateBridges() {}, updateStreetLights() {} });
+  const cp = { x: 20300, y: 100, z: 20450 };
+  for (let k = 0; k < 100; k++) sim.updateHouses(cp, 100, 1 / 60);
+  const r = TU.uHouR.value; assert.ok(r > 900);
+  sim.buildOn(cp); assert.equal(TU.uHouR.value, r);   // it became NaN here, and no house was ever drawn again
+});
+
+// The least width went by the lamps' scale, which is set later in the frame: in the one picture where the view changed it was still
+// that of the other lens, and the streaks flashed up 10 to 12 pixels wide (back again they were a sixth of what they should be)
+test('the least width of the drops is right in the very picture in which the lens jumps', () => {
+  for (const [w, h] of [[1280, 720], [400, 870]]) {
+    const base = w < h ? 74 : 62, sim = precip('storm', { view: 0, w, h }), { camera, PU } = sim;
+    // 1.5 pixels for rain: half of it on each side of the middle line, at depth 1, through the lens that draws
+    for (const [view, fov] of [[0, base], [2, 8.3], [2, 8.4], [0, base], [2, 30], [1, 54], [2, base], [1, base]]) {
+      sim.view = view; camera.fov = fov; camera.updateProjectionMatrix(); sim.step(1 / 60);
+      const px = 3 * PU.uPx.value * PU.uZ.value * (h / 2 / Math.tan(rad(fov / 2)));
+      assert.ok(Math.abs(px - 1.5) < 1e-9, `view ${view}, lens ${fov}: ${px.toFixed(2)} pixels`);
+    }
+  }
+});
+
+// The crowns in the terrain's shader are a picture for the eye that looks down on a forest from afar: sixteen by sixteen round
+// cushions to a tile of 90 m. From some hundreds of metres they were 'buns on the ground', between and under the trees. Now the
+// picture is drawn only where no trees stand: round the camera the groups of trees are the crowns, and the ground under them is
+// the forest floor, in their shade
+test('where the trees stand the ground under them is the forest floor, and the picture of crowns comes in as they shrink away', async () => {
+  const { fs, sim } = await terrain(), a = fs.indexOf('if (fo > 0.02) {'), blk = fs.slice(a, fs.indexOf('// rock:', a));
+  assert.ok(a > 0 && blk.length > 100 && blk.length < 1500, 'the forest block was not found');
+  assert.equal(fs.split('uniform float uTreeR; uniform float uTreeK;').length, 2);
+  assert.deepEqual([sim.TU.uTreeR.value, sim.TU.uTreeK.value], [1, 0], 'no trees until updateTrees says so: the picture everywhere');
+  const m = /float tz = (uTreeK \* \(1\.0 - smoothstep\(0\.78 \* uTreeR, uTreeR, distance\(cameraPosition\.xz, P\)\)\));\s+float cw = fine \* \(1\.0 - tz\), g2 = uDetM\.r;/.exec(fs);
+  assert.ok(m, 'the crowns are not held back where the trees stand');
+  // tz is the size of the trees there, as treeSize() and the trees' own shader have it
+  const smoothstep = (p, q, x) => { const k = Math.min(1, Math.max(0, (x - p) / (q - p))); return k * k * (3 - 2 * k); };
+  const tz = new Function('smoothstep', 'uTreeR', 'uTreeK', 'd', `return ${m[1].replace('distance(cameraPosition.xz, P)', 'd')};`);
+  const trees = load(['clamp', 'sstep', 'TRU', 'treeSize'], { TU: sim.TU, camera: { position: { x: 0, z: 0 } } });
+  assert.equal(trees.TRU.r, sim.TU.uTreeR); assert.equal(trees.TRU.k, sim.TU.uTreeK);
+  for (const r of [1, 600, 1790, 2832]) for (const k of [0, 0.3, 1]) for (const d of [0, 0.5 * r, 0.78 * r, 0.9 * r, r, 3 * r]) {
+    trees.TRU.r.value = r; trees.TRU.k.value = k;
+    assert.ok(Math.abs(tz(smoothstep, r, k, d) - trees.treeSize(d * 0.6, d * 0.8)) < 1e-9, `${d} m of ${r} m at ${k}`);
+  }
+  trees.TRU.r.value = 1; trees.TRU.k.value = 0;
+  // from above 1500 m no tree is drawn (k is 0): the picture everywhere, as far as the fine layers go; under full-grown trees none of it
+  const cw = (dc, d, r, k) => (1 - smoothstep(2500, 9000, dc)) * (1 - tz(smoothstep, r, k, d));
+  assert.equal(cw(1600, 300, 1790, 0), 1); assert.equal(cw(300, 300, 1790, 1), 0); assert.equal(cw(1300, 1300, 1790, 1), 0); assert.equal(cw(1800, 1800, 1790, 1), 1);
+  assert.ok(cw(1600, 1600, 1790, 1) > 0.3 && cw(1600, 1600, 1790, 1) < 0.7); assert.ok(cw(6000, 6000, 1790, 1) > 0.3 && cw(6000, 6000, 1790, 1) < 0.7); assert.equal(cw(9000, 9000, 1790, 1), 0);
+  // the floor lies in the shade of the crowns over it, by the trees that stand and by the square of the share of forest: a wood is dark
+  // under its trees, a meadow with a tree here and there is not
+  const shade = /diffuseColor\.rgb \*= \(1\.0 \+ fo \* \(\(c0 - 0\.5\) \* 0\.75 \+ \(c1 - 0\.5\) \* 0\.25 \+ mv \* 0\.3\)\) \* \(1\.0 - (0\.\d+) \* fo \* fo \* tz\);/.exec(blk);
+  // (how dark: measured on the screen together with the trees' own TREE_K; another number needs another look)
+  assert.ok(shade && +shade[1] >= 0.27 && +shade[1] <= 0.37, 'the shade of the floor');
+  // one weight for the tone and for the relief, and nothing of the crowns left that goes by the distance of the fine layers alone
+  assert.ok(blk.includes('if (cw > 0.0) { vec4 ct = texture2D(uDetC, P / 90.0); c0 = mix(c0, ct.r, cw); bumpW += fo * cw * (ct.gb - 0.502) * 4.5; }'));
+  assert.equal(blk.split('texture2D(uDetC, P / 90.0)').length, 2); assert.doesNotMatch(blk, /bumpW \+= fo \* fine|mix\(c0, ct\.r, fine\)/);
+  // in their place a grain about nothing: the floor is as bright as the crowns are on the whole, so no ring shows where they begin.
+  // It is the grain of the grass, read once for both, and for a forest only where the crowns are held back: no read more in the shader
+  assert.match(blk, /c0 \+= \(g2 - uDetM\.r\) \* [\d.]+ \* \(fine - cw\);/);
+  assert.ok(fs.includes('if (fine > 0.0 && (gw > 0.02 || (fo > 0.02 && cw < fine))) g2 = texture2D(uDet, P / 9.0 + 0.57).r;') && m.index < a);
+  assert.equal(fs.split('texture2D(uDet, P / 9.0').length, 2);
 });

@@ -3,6 +3,8 @@ package si.cessna.sim;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.DialogInterface;
+import android.content.Intent;
+import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.hardware.input.InputManager;
 import android.net.Uri;
@@ -24,7 +26,9 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
+import java.net.NoRouteToHostException;
 import java.net.URL;
+import java.net.UnknownHostException;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
@@ -52,7 +56,6 @@ public class MainActivity extends Activity {
                 if (p == null || p.equals("/") || p.isEmpty()) p = "/index.html";
                 p = p.substring(1);
                 if (p.equals("traffic")) return traffic(u);
-                if (p.equals("ships")) return ships(u);
                 if (p.contains("..")) return notFound();
                 try {
                     InputStream in = getAssets().open(p);
@@ -65,8 +68,16 @@ public class MainActivity extends Activity {
                     return notFound();
                 }
             }
+            // a page loaded anew (a new choice under Grafika) does not know of the pad yet, and is told again at the next pad event. At the
+            // start and at the end of the loading, as what is sent in between may still reach the page before
+            @Override public void onPageStarted(WebView v, String url, Bitmap icon) { padNew(); }
+            @Override public void onPageFinished(WebView v, String url) { padNew(); }
             @Override public boolean shouldOverrideUrlLoading(WebView v, String url) {
-                return !HOST.equals(Uri.parse(url).getHost());
+                Uri u = Uri.parse(url);
+                if (HOST.equals(u.getHost())) return false;
+                // the links to the sources of the data open in the phone's browser
+                if ("https".equals(u.getScheme())) try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception e) { }
+                return true;
             }
         });
         web.addJavascriptInterface(pad, "AndroidPad");
@@ -77,63 +88,49 @@ public class MainActivity extends Activity {
         if (b == null || web.getUrl() == null) web.loadUrl("https://" + HOST + "/index.html");
     }
 
-    static final String[] FEEDS = {
-        "https://api.airplanes.live/v2/point/%s/%s/%s",
-        "https://api.adsb.lol/v2/point/%s/%s/%s",
-        "https://opendata.adsb.fi/api/v2/lat/%s/lon/%s/dist/%s"
-    };
-    static int feed = 0;
+    // live aircraft: Feeds says which service may be asked and when; the page asks about every 15 s
+    static final Feeds FEEDS = new Feeds();
 
-    static String num(String v, String def) {
-        try { return String.valueOf(Double.parseDouble(v)); } catch (Exception e) { return def; }
+    static double num(String v, double def) {
+        try { double d = Double.parseDouble(v); return Double.isNaN(d) || Double.isInfinite(d) ? def : d; } catch (Exception e) { return def; }
     }
 
     static WebResourceResponse traffic(Uri u) {
-        String lat = num(u.getQueryParameter("lat"), "46.12"), lon = num(u.getQueryParameter("lon"), "14.82"), r = num(u.getQueryParameter("r"), "140");
-        for (int i = 0; i < FEEDS.length; i++) {
-            int f = (feed + i) % FEEDS.length;
+        double lat = num(u.getQueryParameter("lat"), 46.12), lon = num(u.getQueryParameter("lon"), 14.82), r = num(u.getQueryParameter("r"), 140);
+        for (int f = FEEDS.pick(0, SystemClock.elapsedRealtime()); f >= 0; f = FEEDS.pick(f + 1, SystemClock.elapsedRealtime())) {
             HttpURLConnection c = null;
             try {
-                c = (HttpURLConnection) new URL(String.format(FEEDS[f], lat, lon, r)).openConnection();
+                c = (HttpURLConnection) new URL(Feeds.url(f, lat, lon, (int) r)).openConnection();
                 c.setConnectTimeout(6000); c.setReadTimeout(8000);
-                c.setRequestProperty("User-Agent", "CessnaSLO/2.11 (flight sim)");
+                c.setRequestProperty("User-Agent", "CessnaSLO/2.12 (flight sim)");
                 c.setRequestProperty("Accept", "application/json");
-                if (c.getResponseCode() != 200) continue;
+                int code = c.getResponseCode();
+                if (code != 200) { FEEDS.failed(f, code, c.getHeaderField("Retry-After"), c.getHeaderField("x-ratelimit-reset"), SystemClock.elapsedRealtime()); continue; }
                 InputStream in = c.getInputStream();
                 ByteArrayOutputStream out = new ByteArrayOutputStream();
                 byte[] buf = new byte[16384]; int n;
                 while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
                 in.close();
-                feed = f;
+                byte[] body = out.toByteArray();
+                if (!Feeds.json(body)) { FEEDS.failed(f, 0, null, null, SystemClock.elapsedRealtime()); continue; }
+                FEEDS.ok(f, c.getHeaderField("x-ratelimit-remaining"), c.getHeaderField("x-ratelimit-reset"), SystemClock.elapsedRealtime());
                 Map<String, String> h = new HashMap<String, String>();
                 h.put("Cache-Control", "no-store");
-                return new WebResourceResponse("application/json", "utf-8", 200, "OK", h, new ByteArrayInputStream(out.toByteArray()));
+                return new WebResourceResponse("application/json", "utf-8", 200, "OK", h, new ByteArrayInputStream(body));
+            } catch (UnknownHostException e) {
+                FEEDS.offline(f, SystemClock.elapsedRealtime());
+            } catch (NoRouteToHostException e) {
+                FEEDS.offline(f, SystemClock.elapsedRealtime());
             } catch (Exception e) {
-                // try the next feed
+                FEEDS.failed(f, 0, null, null, SystemClock.elapsedRealtime());
             } finally {
                 if (c != null) c.disconnect();
             }
         }
-        return new WebResourceResponse("application/json", "utf-8", 502, "Bad Gateway", new HashMap<String, String>(), new ByteArrayInputStream("{}".getBytes()));
-    }
-
-    // live ships: the page asks every few seconds; AisLink keeps one WebSocket to aisstream.io open while it does
-    static final AisLink AIS = new AisLink();
-    static { AIS.agent = "CessnaSLO/2.11 (flight sim)"; }
-
-    static double dnum(String v, double def) {
-        try { double d = Double.parseDouble(v); return Double.isNaN(d) || Double.isInfinite(d) ? def : d; } catch (Exception e) { return def; }
-    }
-
-    static WebResourceResponse ships(Uri u) {
-        String body = AIS.poll(u.getQueryParameter("key"), dnum(u.getQueryParameter("lat"), 45.6), dnum(u.getQueryParameter("lon"), 13.7), dnum(u.getQueryParameter("r"), 45));
         Map<String, String> h = new HashMap<String, String>();
         h.put("Cache-Control", "no-store");
-        try {
-            return new WebResourceResponse("application/json", "utf-8", 200, "OK", h, new ByteArrayInputStream(body.getBytes("UTF-8")));
-        } catch (Exception e) {
-            return notFound();
-        }
+        h.put("Retry-After", String.valueOf(FEEDS.waitSec(SystemClock.elapsedRealtime())));
+        return new WebResourceResponse("application/json", "utf-8", 503, "Service Unavailable", h, new ByteArrayInputStream("{}".getBytes()));
     }
 
     static WebResourceResponse notFound() {
@@ -160,7 +157,7 @@ public class MainActivity extends Activity {
     @Override protected void onSaveInstanceState(Bundle o) { super.onSaveInstanceState(o); web.saveState(o); }
     @Override protected void onPause() { web.onPause(); web.pauseTimers(); super.onPause(); }
     @Override protected void onResume() { super.onResume(); web.onResume(); web.resumeTimers(); hideBars(); }
-    @Override protected void onDestroy() { ((InputManager) getSystemService(INPUT_SERVICE)).unregisterInputDeviceListener(padGone); AIS.stop(); web.destroy(); super.onDestroy(); }
+    @Override protected void onDestroy() { ((InputManager) getSystemService(INPUT_SERVICE)).unregisterInputDeviceListener(padGone); web.destroy(); super.onDestroy(); }
 
     // ---- game controller: Android does not pass controllers to the WebView, so the page polls this state
     static class Pad {
@@ -196,6 +193,9 @@ public class MainActivity extends Activity {
     }
     static float first(float a, float b) { return Float.isNaN(a) ? (Float.isNaN(b) ? 0 : b) : a; }
     static float trig(float a, float b) { return Math.max(Float.isNaN(a) ? 0 : a, Float.isNaN(b) ? 0 : b); }
+
+    // the next pad event tells the page of the pad (again), and what was pressed while no page was reading does not start a flight
+    void padNew() { synchronized (pad) { pad.told = false; pad.pressed = 0; } }
 
     void padOn() {
         if (pad.told) return;

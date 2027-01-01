@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { index, load, source, three } from './harness.mjs';
+import { index, load, quality, source, three } from './harness.mjs';
 
 const THREE = await three();
 const D = JSON.parse(readFileSync(new URL('../app/assets/teren.json', import.meta.url), 'utf8'));
@@ -29,16 +29,16 @@ function flight({ elev = 0, ground = false, score = false, extra = [], stubs = {
   const sim = load([...extra, ...(ground ? ['groundStep'] : []), ...(score ? ['LND', 'ldTouch', 'ldLift', 'ldStop', 'ldScore', 'ldLine', 'ldWhere', 'ldFor', 'rwNear', 'grade', 'nTock', 'landedOk'] : []), 'G', 'PTW', 'PLANES', 'MECH', 'AC', 'fInt', 'flapIdx', 'clC', 'S', 'inp', '_f', 'gearH', 'basis', 'airV', 'engineRpm', 'thAt', 'sigAt', 'dltAt', 'sosAt',
     'waveCd', 'kAt', 'jetT', 'fgtT', 'thrFor', 'turb', 'updateGust', '_va', 'step', 'airStep', 'contact', 'touchdown', 'gliderVs', 'headingQuat', 'trimA',
     'resetFlight', 'airStart', 'YUP', 'placeStart', 'startState', 'hotRestore', 'V3', 'wxWindAt', 'ap', 'clamp', 'lerp', 'sstep', 'fmt', 'settings', 'cam', 'RW', 'STARTS', 'rwyStart', 'startOk', 'stallW', 'alphaFloor', 'gePhi',
-    'PADS', 'padTop', 'padAt', 'HC', 'heliInflow', 'heliRotor', 'heliForces', 'heliVz', 'heliLever', 'heliCtl', 'heliAtt', 'HW', 'heliWheels', 'heliGround', 'heliTouch', 'heliStep', 'heliTrim', 'heliInit', 'wrapPi'], {
+    'PADS', 'padTop', 'padAt', 'HC', 'heliInflow', 'heliRotor', 'heliForces', 'heliVz', 'heliLever', 'heliCtl', 'heliAtt', 'HW', 'heliWheels', 'heliGround', 'heliTouch', 'heliStep', 'heliTrim', 'heliInit', 'wrapPi'], Object.fromEntries(Object.entries({
     THREE, D, Math: Object.assign(Object.create(Math), { random: () => 0.3 }),
     buildCessna() {}, buildGlider() {}, buildPC9() {}, buildAirliner() {}, buildTyphoon() {}, buildGripen() {}, buildBlackHawk() {},
-    WX: { c: { we: 0, wn: 0, gst: 0, turb: 0, snowG: 0, rain: 0 } }, conv: 0, liftAt: () => 0, groundH: () => elev,
-    surface: () => ({ h: elev, water: false }), runwayAt: () => (ground ? rwy : null), slopeAt: () => 0,
+    WX: { c: { we: 0, wn: 0, gst: 0, turb: 0, snowG: 0, rain: 0 } }, conv: 0, toLL: () => [46.1, 14.8], convLL: () => 0, liftAt: () => 0, groundH: () => elev,
+    surface: () => ({ h: elev, water: false }), rvAt: () => false, runwayAt: () => (ground ? rwy : null), slopeAt: () => 0,
     sfx: { burst() {}, thump(v) { log.thump.push(v); }, boom() {} }, toast: (m) => log.toasts.push(m), crash: (why) => { log.crash ??= why; },
-    setThrUI() {}, setFlapUI() {}, setGearUI() {}, primeTerrain() {}, wxAnchor() {}, updateTrees() {}, obstacleCheck() {},
+    setThrUI() {}, setFlapUI() {}, setGearUI() {}, fxClear() {}, tyreTouch() {}, primeTerrain() {}, wxAnchor() {}, updateTrees() {}, obstacleCheck() {},
     ...(score ? { MIS: { on: null }, REC: { L: {}, M: {} }, recSave() {}, misLand() {} } : { LND: null, landedOk() {}, ldTouch(rw, vs) { log.touch.push(vs); }, ldLift() {} }),
     ...(ground ? {} : { groundStep() { throw new Error('the aircraft is on the ground'); } }), boom: null, scene: { remove() {} }, ...stubs,
-  });
+  }).filter(([k]) => !extra.includes(k))));
   after('PLANES', { PLANES: sim.PLANES, G: sim.G });
   after('MECH', { PLANES: sim.PLANES, MECH: sim.MECH });
   after('rwyStart', { STARTS: sim.STARTS, rwyStart: sim.rwyStart, RW: sim.RW, D, PADS: sim.PADS });
@@ -1069,7 +1069,7 @@ test('an Airbus go-around from idle climbs before its engines have spooled up', 
 
 // Follow mode: the target's speed is over the ground, the autopilot's own through the air. Only the hold mode was tested in a wind
 test('following another aircraft in a wind, the autopilot keeps its station behind it', () => {
-  const tgt = { name: 'T', ground: false, hdg: 0, x: 0, z: -1500, ex: 0, ez: 0, y: 1000, ey: 0, vs: 0, sp: 55, trate: 0, size: 11 };
+  const tgt = { name: 'T', ground: false, hdg: 0, hd: 0, x: 0, z: -1500, ex: 0, ez: 0, y: 1000, ey: 0, vs: 0, sp: 55, trate: 0, size: 11 };
   const sim = flight({ extra: ['airV', 'apHold', 'apStep'], stubs: { tgt: 'T', LIVE: new Map([['T', tgt]]), planOn: () => false, apSet() {}, apUI() {}, state: 'fly' } });
   const { S, ap } = sim, AC = sim.plane('c172'), w = new THREE.Vector3();
   sim.WX.c.wn = 12;   // 12 m/s from the south: a tail wind for both
@@ -1114,7 +1114,7 @@ test('the helicopter\'s speed read-out is the speed over the ground, without the
 // the ground in a stronger one)
 test('the helicopter\'s autopilot on a plan keeps its height into a strong headwind', () => {
   for (const [alt, wind10, elev] of [[600, 0, 0], [600, 20, 0], [3000, 12, 2400], [3000, 16, 2400]]) {
-    const sim = flight({ elev, extra: ['airV', 'apHold', 'apStep'], stubs: { tgt: null, LIVE: new Map(), planOn: () => true, planAlt: () => alt, planOrbit: () => false, planSteer: () => 0, apSet() {}, apUI() {}, state: 'fly' } });
+    const sim = flight({ elev, extra: ['airV', 'apHold', 'apStep', 'apClr'], stubs: { tgt: null, LIVE: new Map(), planOn: () => true, planAlt: () => alt, planOrbit: () => false, planSteer: () => 0, plan: { orb: false }, planEnd: () => null, apSet() {}, apUI() {}, state: 'fly' } });
     const { S, ap } = sim; sim.plane('uh60');
     sim.WX.c.wn = -wind10 / 0.7;   // from the north, on the nose
     const w = new THREE.Vector3(); sim.wxWindAt(alt - elev, alt, w);
@@ -1300,15 +1300,15 @@ test('a flight from the menu begins at the airspeed for the weather in force the
 test('jumping behind an aircraft gives its speed over the ground in any wind the plane can fly it in', () => {
   const none = { classList: { add() {}, remove() {} } };
   for (const [id, sp, y] of [['pc9', 90, 2500], ['a320', 205, 7000], ['ef', 225, 10500], ['uh60', 50, 1500]]) for (const [we, wn] of [[0, 0], [-7, 0], [7, 0], [0, 9], [-6, -6]]) {
-    const t = { name: 'Tarča', x: 0, z: 0, ex: 0, ez: 0, y, ey: 0, hdg: Math.PI / 2, sp, vs: 0, trate: 0, size: 11, ground: false };
-    const sim = flight({ extra: ['jumpBehind'], stubs: { $: () => none, MIS: { on: null }, myTrail: { trail: [] }, tgt: 't', LIVE: new Map([['t', t]]), state: 'fly', last: 0, performance: { now: () => 0 } } }), { S } = sim;
+    const t = { name: 'Tarča', x: 0, z: 0, ex: 0, ez: 0, y, ey: 0, hdg: Math.PI / 2, hd: Math.PI / 2, sp, vs: 0, trate: 0, size: 11, ground: false };
+    const sim = flight({ extra: ['jumpBehind'], stubs: { X0: -2e5, XM: 2e5, Z0: -2e5, ZM: 2e5, $: () => none, MIS: { on: null }, myTrail: { trail: [] }, tgt: 't', LIVE: new Map([['t', t]]), state: 'fly', last: 0, performance: { now: () => 0 } } }), { S } = sim;
     const AC = sim.plane(id); Object.assign(sim.WX.c, { we, wn }); sim.jumpBehind();
     assert.ok(Math.abs(S.vel.x - sp) < 0.2 && Math.abs(S.vel.z) < 0.2, `${id}, wind ${we}/${wn}: ${S.vel.x.toFixed(1)} m/s along the target's track, ${S.vel.z.toFixed(1)} across, the target ${sp}`);
     assert.ok(AC.heli || S.ias > 1.55 * AC.vs, `${id}: ${(S.ias / AC.vs).toFixed(2)} Vs`);
   }
   // where the airspeed for it is too low the plane keeps a safe one
-  const t = { name: 'Tarča', x: 0, z: 0, ex: 0, ez: 0, y: 1500, ey: 0, hdg: Math.PI / 2, sp: 45, vs: 0, trate: 0, size: 11, ground: false };
-  const sim = flight({ extra: ['jumpBehind'], stubs: { $: () => none, MIS: { on: null }, myTrail: { trail: [] }, tgt: 't', LIVE: new Map([['t', t]]), state: 'fly', last: 0, performance: { now: () => 0 } } });
+  const t = { name: 'Tarča', x: 0, z: 0, ex: 0, ez: 0, y: 1500, ey: 0, hdg: Math.PI / 2, hd: Math.PI / 2, sp: 45, vs: 0, trate: 0, size: 11, ground: false };
+  const sim = flight({ extra: ['jumpBehind'], stubs: { X0: -2e5, XM: 2e5, Z0: -2e5, ZM: 2e5, $: () => none, MIS: { on: null }, myTrail: { trail: [] }, tgt: 't', LIVE: new Map([['t', t]]), state: 'fly', last: 0, performance: { now: () => 0 } } });
   const AC = sim.plane('c172'); Object.assign(sim.WX.c, { we: 15, wn: 0 }); sim.jumpBehind();
   assert.ok(Math.abs(sim.S.ias / AC.vs - 1.6) < 0.01, `${(sim.S.ias / AC.vs).toFixed(2)} Vs`);
 });
@@ -1332,4 +1332,196 @@ test('climbing away after a rebound on less than 60 % of throttle closes that la
   second = true; aloft(sim, 0.1, 1.15 * AC.vs, { thr: 0, flap: AC.flaps[1], gear: true, sink: 0.4 });
   for (let t = 0; t < 60 && !sim.log.crash && !S.landed; t += 1 / 120) { inp.pitch = 0; inp.brake = true; sim.step(1 / 120); }
   assert.ok(S.landed && Object.keys(sim.REC.L).join() === 'BBBB' && sim.LND.bounce === 0, `${sim.log.crash}; records at ${Object.keys(sim.REC.L)}, ${sim.LND.bounce} bounces`);
+});
+
+// A river that is drawn is water to the wheels where surface() has land: the engine failure mission was passed in the middle of the Sava
+test('an aeroplane that sets down on a drawn river or rolls into one is in the water', () => {
+  for (const id of ['c172', 'glider', 'pc9', 'a320', 'gr']) {
+    const sim = flight({ ground: true, stubs: { runwayAt: () => null, rvAt: (x, z) => Math.abs(z) < 50 } }), AC = sim.plane(id), { S } = sim;
+    aloft(sim, 0.1, 1.1 * AC.vs, { thr: 0, flap: 0, gear: true, sink: 0.4 });
+    for (let k = 0; k < 600 && !sim.log.crash && !S.ground; k++) sim.step(1 / 120);
+    assert.match(sim.log.crash || '', id === 'gr' ? /v vod[io]/ : /^Pristal si v vodi/, id);   // the Gripen's tail may be first
+    // on the meadow before it and on into the water
+    const s2 = flight({ ground: true, stubs: { runwayAt: () => null, rvAt: (x, z) => z < -20 } }); s2.plane(id);
+    s2.resetFlight(); s2.S.pos.set(0, AC.gear, 0); s2.S.vel.set(0, 0, -12); s2.S.q.set(0, 0, 0, 1); s2.S.ground = true; s2.S.thr = 0.3; s2.S.lw = 1;
+    for (let k = 0; k < 600 && !s2.log.crash; k++) s2.step(1 / 120);
+    assert.equal(s2.log.crash, 'Zapeljal si v vodo.', id); assert.ok(s2.S.pos.z < -20 && s2.S.pos.z > -21);
+  }
+});
+
+// The camera's inertia starts from rest wherever the aircraft is put, and the pilot's head is thrown down at every contact of the
+// wheels by its sink rate, no more than for 3 m/s
+test('the camera is told of every start, turnaround and touchdown', () => {
+  const sim = flight(), { S, cam } = sim; sim.plane('c172');
+  const told = (what) => { assert.equal(cam.fresh, true, what); cam.fresh = false; };
+  sim.placeStart({ kind: 'air', x: 0, z: 0, alt: 1500, hdg: 0, spd: 45, thr: null, flaps: 0 }); told('a start');
+  sim.hotRestore({ p: [500, 1000, -700], v: [50, 0, 0], q: [0, 0, 0, 1], thr: 0.5, flap: 0, ground: false }); told('a flight carried over a reload');
+  const edge = flight({ extra: ['bounds'], stubs: { X0: -1e5, XM: 1e5, Z0: -1e5, ZM: 1e5 } }); edge.plane('c172');
+  edge.placeStart({ kind: 'air', x: 0, z: 0, alt: 1500, hdg: 0, spd: 45, thr: null, flaps: 0 }); edge.cam.fresh = false; edge.bounds(); assert.equal(edge.cam.fresh, false);
+  edge.S.pos.z = -1e5 + 1100; edge.bounds(); assert.equal(edge.cam.fresh, true, 'turned round at the edge of the map');
+  for (const [v, down] of [[0.5, 0.1], [2.5, 0.5], [3.9, 0.6]]) {
+    aloft(sim, 0.1, 1.2 * stallSpeed(sim, 30), { thr: 0, flap: 30, gear: true }); S.vel.y = -v; sim.basis(); cam.hv = 0;
+    sim.touchdown({ h: 0, water: false });
+    assert.ok(sim.log.crash === null && Math.abs(cam.hv + down) < 1e-9, v + ' m/s down: the head at ' + cam.hv + ' m/s');
+  }
+});
+
+// ------------------------------------------------------------------ the smoke of the tyres
+// The flight model with the game's own puffs; a landing is flown by arrive() and the puffs move on between the steps, 30 times a
+// second, for as long as it lasts. births: every puff that came up, where and when; touch: the wheels' contacts
+function smokeRig({ wx = {}, stubs = {} } = {}) {
+  let seed = 7; const random = () => (seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) / 4294967296;
+  const sim = flight({ ground: true, score: true, extra: ['FXS', 'FXN', 'FX', 'FXT', 'fxBuf', 'fxGeo', 'fxMat', 'fxMesh', 'fxPuff', 'fxClear', 'fxStep', 'fxDraw', '_fw', 'updateFx', 'TY', '_tr', 'tyreK', 'tyreTouch', 'updateTyres', 'HZ_GLSL', 'CS_SH', '_cl'], stubs: {
+    Math: Object.assign(Object.create(Math), { random }), ...quality(true), csMat: { uniforms: { cTex: { value: null } } }, camera: { position: new THREE.Vector3(0, 500, 0) }, view: 0, state: 'fly',
+    WX: { c: { we: 0, wn: 0, gst: 0, turb: 0, snowG: 0, rain: 0, ...wx } }, sun: { color: new THREE.Color(1, 1, 1), intensity: 3 }, hemi: { color: new THREE.Color(1, 1, 1), groundColor: new THREE.Color(0, 0, 0), intensity: 1 }, landL: { intensity: 0 }, ...stubs } });
+  const step = sim.step, { S, FX, FXS } = sim; let n = 0, t = 0; sim.births = [];
+  after('fxGeo', { THREE, fxBuf: sim.fxBuf, fxGeo: sim.fxGeo });
+  sim.step = (dt) => {
+    step(dt); t += dt;
+    if (++n % 4) return;
+    sim.updateFx(1 / 30);
+    for (let i = 0; i < FX.m; i++) { const d = FX.d.subarray(i * FXS, (i + 1) * FXS); if (d[6] < 0.034) sim.births.push({ t, x: d[0], y: d[1] - d[8], z: d[2], kind: d[10], a: d[11], s: d[12], pos: S.pos.clone(), v: S.vel.length() }); }
+  };
+  return sim;
+}
+const smoke = (sim) => sim.births.reduce((a, p) => a + p.a, 0);
+
+test('the tyres smoke at the touchdown of the fast aircraft on a dry paved runway, hardly for the light ones, and not on grass, in rain or on snow', () => {
+  const lands = (id, wx, stubs) => { const sim = smokeRig({ wx, stubs }), h = arrive(sim, id, 1.5, { flap: { c172: 30, glider: 0, pc9: 50, a320: 40 }[id] ?? 0 }); assert.ok(h.length && !sim.log.crash, `${id}: ${sim.log.crash}`); return sim; };
+  const by = Object.fromEntries(['a320', 'ef', 'gr', 'pc9', 'c172', 'glider'].map((id) => [id, lands(id)]));
+  const n = Object.fromEntries(Object.entries(by).map(([id, s]) => [id, smoke(s)])), said = JSON.stringify(n);
+  assert.ok(n.a320 > 6 && n.ef > 4 && n.gr > 3, said); assert.ok(n.pc9 < 0.8 * n.gr && n.pc9 > 1, said); assert.ok(n.c172 < 0.35 * n.a320 && n.glider < 0.1 * n.a320, said);
+  for (const s of Object.values(by)) assert.ok(s.births.every((p) => p.kind === 4) && s.FX.m === 0 && s.fxMesh.visible === false, 'it is gone when the aircraft has stopped');
+  // all of it comes off in the first third of a second, none while the wheels roll
+  for (const s of Object.values(by)) if (s.births.length) assert.ok(s.births.at(-1).t - s.births[0].t < (s.log.thump.length > 1 ? 4 : 0.4));
+  const gone = (o) => assert.equal(o.births.length, 0);
+  gone(lands('a320', { rain: 0.85 })); gone(lands('a320', { snowG: 1 })); gone(lands('gr', { rain: 1 }));
+  assert.ok(smoke(lands('a320', { rain: 0.2 })) < 0.8 * n.a320, 'a drizzle leaves some');
+  const grass = { paved: false, len: 9000, w: 60, ux: 0, uz: -1, ax: 0, az: 3000, bx: 0, bz: -6000, ends: [{ id: '36' }, { id: '18' }], icao: 'TRAV', name: 'Trava' };
+  gone(lands('pc9', {}, { runwayAt: () => grass }));
+});
+
+test('the smoke rises from the ground at the main wheels, one under each side and one under the glider', () => {
+  for (const [id, flap] of [['a320', 40], ['ef', 0], ['pc9', 50]]) {
+    const sim = smokeRig(); arrive(sim, id, 1, { flap }); const [x, z] = sim.AC.mw;
+    assert.ok(sim.births.length > 4, id);
+    let l = 0, r = 0;
+    for (const p of sim.births) {
+      const dx = p.x - p.pos.x, dz = p.z - p.pos.z; if (dx < 0) l++; else r++;
+      assert.ok(Math.abs(Math.abs(dx) - x) < 0.1 && dz > z - 0.01 * p.v - 0.1 && dz < z + p.v / 30 + 0.1 && p.y > 0 && p.y < 1, `${id}: ${dx.toFixed(2)} m out, ${dz.toFixed(2)} m behind the middle, ${p.y.toFixed(2)} m up`);
+    }
+    assert.equal(l, r);
+  }
+  const g = smokeRig(); g.plane('glider'); aloft(g, 1, 30, { thr: 0 }); g.S.surf = { h: 0 }; g.tyreTouch({ paved: true }, 60, -1, 1); g.S.vel.set(0, 0, -60); g.updateFx(1 / 30);
+  assert.ok(g.FX.m >= 1 && g.FX.m < 4 && Math.abs(g.FX.d[0] - g.S.pos.x) < 0.1);
+});
+
+test('a rebound smokes twice, the second time less; wheels that still turn do not; a firm arrival smokes more than a soft one', () => {
+  const sim = smokeRig(), h = arrive(sim, 'pc9', 3, { flap: 50 }); assert.equal(h.length, 2, tell(h));
+  const dt = h[1].t - h[0].t, t0 = sim.births[0].t, one = sim.births.filter((p) => p.t < t0 + dt - 0.05), two = sim.births.filter((p) => p.t >= t0 + dt - 0.05), sum = (l) => l.reduce((a, p) => a + p.a, 0);
+  assert.ok(two.length > 2 && sum(two) < 0.6 * sum(one), `${sum(one).toFixed(2)}, then ${sum(two).toFixed(2)}`);
+  const dry = { snowG: 0, rain: 0 }, k = (hs, was, vn, hard = true, c = dry) => sim.tyreK(hs, was, vn, hard, c);
+  assert.equal(k(15, 0, -1), 0); assert.ok(k(25, 0, -1) < 0.2 && k(70, 0, -1) > 0.85); assert.equal(k(70, 70, -1), 0); assert.equal(k(70, 0, -1, false), 0);
+  assert.ok(k(70, 0, -3) > 1.3 * k(70, 0, -0.5) && k(70, 35, -1) < k(70, 0, -1)); assert.ok(Number.isFinite(k(0, 0, 0)));
+  // off the runway for a second on the take-off run and down again: the wheels still turn
+  const { S, turb, TY } = sim; sim.plane('a320'); sim.fxClear(); S.tyr = 70; S.tyrT = turb.t - 1; sim.tyreTouch({ paved: true }, 70, -0.5, 1); assert.equal(TY.t, 0);
+  // and after a circuit they have stopped
+  S.tyrT = turb.t - 180; sim.tyreTouch({ paved: true }, 70, -0.5, 1); assert.ok(TY.t > 0.2 && TY.k > 0.6);
+  sim.state = 'pause'; const t = TY.t; sim.updateFx(1 / 30); assert.equal(TY.t, t); sim.fxClear(); assert.deepEqual([TY.t, sim.FX.m], [0, 0]);
+});
+
+// The drag by the angle of attack, there for the stalled wing, nearly doubled the Cessna's induced drag: engine out it glided best
+// at 140 km/h, though its handbook gives 68 knots (126 km/h) and the engine-failure mission says about 125
+test('engine out the Cessna glides best at its handbook\'s 68 knots, about 9 : 1, and from the engine-failure mission it reaches Brnik', () => {
+  const sim = flight({ elev: 0 }), AC = sim.plane('c172'), { S } = sim; sim.settings.assist = false;
+  // trimmed by hand for the indicated speed v (km/h): the distance flown in a minute over the height (energy) lost
+  const ratio = (v) => {
+    sim.placeStart({ kind: 'air', x: 0, z: 0, alt: 2000, hdg: 0, spd: 40, thr: 0, flaps: 0 }); S.engOut = true;
+    S.trim = ((AC.m * sim.G) / (0.5 * 1.225 * (v / 3.6) ** 2 * AC.S) - AC.cl0) / AC.cla;
+    for (let i = 0; i < 100 * 120; i++) sim.step(1 / 120);
+    const a = S.pos.clone(), v0 = S.vel.length(); for (let i = 0; i < 60 * 120; i++) sim.step(1 / 120);
+    assert.ok(!sim.log.crash && Math.abs(S.ias * 3.6 - v) < 2, `trimmed for ${v} km/h it flies ${kmh(S.ias)}`);
+    return Math.hypot(S.pos.x - a.x, S.pos.z - a.z) / (a.y - S.pos.y + (v0 ** 2 - S.vel.length() ** 2) / (2 * sim.G));
+  };
+  const g = [110, 120, 126, 132, 140, 150].map((v) => [v, ratio(v)]), at = Object.fromEntries(g), said = g.map(([v, r]) => `${v}: ${r.toFixed(2)}`).join(', ');
+  assert.ok(at[126] > 8.8 && at[126] < 9.3 && at[126] > Math.max(at[110], at[140], at[150]) && at[126] > 0.995 * at[132] && at[120] > 0.98 * at[126], said);
+  // the mission's own start over ground at Brnik's height; from the failure on the assist flies, the stick only turning to the runway
+  const m = flight({ elev: 373 }), st = new Function('return ' + index().src.match(/id: 'motor'[^]*?start: (\{[^}]*\})/)[1])(), r = m.RW.find((x) => x.icao === 'LJLJ'); m.plane('c172'); m.placeStart(st);
+  const tx = (r.ax + r.bx) / 2, tz = (r.az + r.bz) / 2, far = () => Math.hypot(tx - m.S.pos.x, tz - m.S.pos.z);
+  for (let t = 0; t < 400 && far() > r.len / 2 && !m.log.crash; t += 1 / 120) {
+    if (t > 8) { m.S.engOut = true; m.inp.roll = m.clamp(2 * m.wrapPi(Math.atan2(tx - m.S.pos.x, m.S.pos.z - tz) - Math.atan2(m.S.vel.x, -m.S.vel.z)), -0.6, 0.6); }
+    m.step(1 / 120);
+  }
+  assert.ok(!m.log.crash && far() <= r.len / 2 && m.S.pos.y - r.elev > 250, `${m.log.crash}; ${far().toFixed(0)} m from the middle of the runway, ${(m.S.pos.y - r.elev).toFixed(0)} m over it`);
+});
+
+// The one turn at the map's edge looked only at the edge the aircraft was at. Near a corner, turned right round, it flew out over the
+// other edge, was turned round there, came back to the first one, and so on without end (300 m from both edges every few seconds)
+test('from any place and heading near an edge or a corner of the map one turn sends an aircraft on into the map for five minutes, in any wind', () => {
+  const E = 1e5, bad = [], R = 180 / Math.PI;
+  let turned = 0;
+  const go = (id, x, z, hdg, W, wd, fly) => {
+    const sim = edgeSims[id] ??= flight({ extra: ['bounds'], stubs: { X0: -E, XM: E, Z0: -E, ZM: E, apHold() {}, setTarget() {}, tgt: null } }), { S } = sim;
+    sim.plane(id); Object.assign(sim.WX.c, { we: W * Math.sin(wd / R), wn: W * Math.cos(wd / R) }); sim.log.toasts.length = 0; sim.log.crash = null;
+    sim.placeStart({ kind: 'air', x, z, alt: 1900, hdg, spd: 45, thr: null, flaps: 0 });
+    // fly: with the flight model, the stick let go; otherwise straight on, as the turn left it
+    for (let i = 0; i < 300 * 10; i++) { if (fly) for (let k = 0; k < 12; k++) sim.step(1 / 120); else S.pos.addScaledVector(S.vel, 0.1); sim.bounds(); }
+    const n = sim.log.toasts.filter((m) => /^Konec/.test(m)).length; if (n) turned++;
+    if (n > 1 || sim.log.crash) bad.push(`${id} at ${E - Math.abs(x)}/${E - Math.abs(z)} m from the edges, heading ${hdg}°, wind ${W} m/s toward ${wd}°: ${n} turns${sim.log.crash ? ', ' + sim.log.crash : ''}`);
+  };
+  for (const id of ['c172', 'glider', 'uh60']) for (const [dx, dz] of [[300, 300], [20, 900], [1500, 100], [60, 4000], [40, 9e4]]) for (const W of [0, 20]) for (const wd of W ? [0, 45, 90, 135, 180, 225, 270, 315] : [0]) for (let h = 10; h < 360; h += 50) go(id, E - 1200 - dx, dz - E + 1200, h, W, wd);
+  for (const [cx, cz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) for (const [W, wd] of [[0, 0], [20, 60], [20, 240]]) go('c172', cx * (E - 1500), cz * (E - 1500), Math.atan2(cx, -cz) * R + 40, W, wd, true);
+  assert.ok(turned > 400, `${turned} flights turned round`);
+  assert.deepEqual(bad.slice(0, 5), [], `${bad.length} bad`);
+});
+
+// The lower drag by the angle of attack that gives the Cessna its best glide also took away what holds back its speed in a spin: it
+// settled at 230 km/h and fell 70 m/s, instead of about 155 km/h and 50 m/s
+test('a held spin of the Cessna settles at about 155 km/h and 50 m/s down, and below the stall its drag is the one of the best glide', () => {
+  const sim = flight({ elev: 0 }), AC = sim.plane('c172'), { S, inp } = sim; sim.settings.assist = false;
+  sim.placeStart({ kind: 'air', x: 0, z: 0, alt: 4000, hdg: 0, spd: 32, thr: 0, flaps: 0 }); S.thr = 0;
+  for (let i = 0; i < 40 * 120; i++) {
+    inp.pitch = inp.yaw = 1; sim.step(1 / 120);
+    if (i > 20 * 120 && i % 120 === 0) assert.ok(S.spin && Math.abs(S.ias * 3.6 - 155) < 15 && Math.abs(S.vel.y + 49) < 5, `after ${i / 120} s ${kmh(S.ias)}, ${(-S.vel.y).toFixed(0)} m/s down`);
+  }
+  assert.equal(sim.log.crash, null);
+  assert.ok((AC.clmax - AC.cl0) / AC.cla < 0.28, 'the stall comes before the drag of the stalled wing');
+});
+
+// The grid convergence of a place was set at the end of its first frame in flight: the wind of the start, and the sun, were still
+// turned by that of the last place, and moved a second later
+test('a start has the grid convergence of its own place before its weather is set', () => {
+  let seen = null;
+  const sim = flight({ elev: 100, stubs: { toLL: (x) => [46 + x / 1e5, 13], convLL: (la, lo) => la - lo, wxAnchor() { seen = [sim.conv, sim.S.lat, sim.S.lon, sim.S.pos.x]; } } });
+  sim.plane('c172');
+  for (const x of [50000, -20000]) { sim.placeStart({ kind: 'air', x, z: 0, alt: 900, hdg: 0, spd: 45, thr: null, flaps: 0 }); assert.deepEqual(seen, [33 + x / 1e5, 46 + x / 1e5, 13, x]); }
+});
+
+// Between the stall and 0.28 rad the Cessna's stalled wing still had the low drag of the best glide: with the stick held fully back
+// and the feet off it did not mush down but wound up into a spiral at 170 km/h, 20 m/s down and 3.4 g
+test('a stall of the Cessna held without rudder stays a slow mush, it does not wind up into a spiral dive', () => {
+  const sim = flight({ elev: 0 }), { S, inp } = sim; sim.plane('c172'); sim.settings.assist = false;
+  for (const [p, flaps, v, down] of [[1, 0, 125, 10], [0.9, 0, 110, 7], [1, 1, 125, 10]]) {
+    let ias = 0, vy = 0, g = 0, n = 0;
+    for (const spd of [28, 34, 42, 50]) for (const alt of [2000, 4000]) {
+      sim.placeStart({ kind: 'air', x: 0, z: 0, alt, hdg: 0, spd, thr: 0, flaps }); S.thr = 0; inp.yaw = inp.roll = 0;
+      for (let i = 0; i < 50 * 120; i++) { inp.pitch = p; sim.step(1 / 120); if (i >= 20 * 120) { n++; ias += S.ias; vy -= S.vel.y; g = Math.max(g, S.nz); } }
+    }
+    assert.ok(!sim.log.crash && n === 8 * 30 * 120 && (ias / n) * 3.6 < v && vy / n < down && g < 3, `stick ${p}, flaps ${flaps}: ${kmh(ias / n)}, ${(vy / n).toFixed(1)} m/s down, up to ${g.toFixed(1)} g; ${sim.log.crash}`);
+  }
+});
+
+// Aircraft are shown up to 30 km outside the map. Put behind one of them the player was turned round at the edge in the next frame, and flew away from it.
+// On the open map the refusal is said in the map's own line: a toast lies behind the map, and the button seemed dead
+test('Za njim puts the player only at a place where the map\'s edge does not turn him round', () => {
+  const none = { classList: { add() {}, remove() {} } }, hint = { textContent: '' }, E = 2e5, no = /^OUT1 leti ob robu karte ali zunaj nje/;
+  for (const from of ['map', 'fly']) for (const [x, z, hd, ok] of [[E + 18000, 0, 1, false], [-E - 5000, 0, 1, false], [0, E + 9000, 0, false], [0, -E - 9000, 0, false], [E - 500, 0, -Math.PI / 2, false], [-E + 900, 0, -Math.PI / 2, true], [E - 5000, 0, Math.PI / 2, true], [0, 0, 2, true]]) {
+    const t = { name: 'OUT1', x, z, ex: 0, ez: 0, y: 9000, ey: 0, hdg: hd, hd, sp: 220, vs: 0, trate: 0, size: 37, ground: false };
+    const sim = flight({ extra: ['jumpBehind', 'bounds'], stubs: { X0: -E, XM: E, Z0: -E, ZM: E, apHold() {}, setTarget() {}, $: (id) => (id === 'mapHint' ? hint : none), MIS: { on: null }, myTrail: { trail: [] }, tgt: 't', LIVE: new Map([['t', t]]), state: from, last: 0, performance: { now: () => 0 } } }), { S } = sim;
+    sim.plane('a320'); S.pos.set(1000, 5000, 2000); S.vel.set(0, 0, -200); hint.textContent = ''; sim.jumpBehind(); sim.bounds();
+    const said = sim.log.toasts.join(' | '), at = from + ' ' + x + '/' + z + ': ' + said + ' / ' + hint.textContent;
+    if (ok) { assert.match(said, /km za letalom OUT1/, at); assert.equal(sim.state, 'fly'); assert.ok(Math.hypot(S.pos.x - x, S.pos.z - z) < 1700, at); assert.equal(hint.textContent, '', at); }
+    else { assert.match(from === 'map' ? hint.textContent : said, no, at); assert.equal(from === 'map' ? said : hint.textContent, '', at); assert.deepEqual([S.pos.toArray(), sim.state], [[1000, 5000, 2000], from], at); }
+    assert.doesNotMatch(said, /Konec karte/, at);
+  }
 });

@@ -5,6 +5,6 @@
   "description": "Tests for the Cessna SLO simulator; the app itself is built with build.sh and needs no Node.js",
   "scripts": {
     "test": "node --test tests/*.test.mjs",
-    "test:java": "javac -nowarn -Xlint:-options -source 8 -target 8 -d build/aistest app/src/si/cessna/sim/AisLink.java tests/java/AisLinkTest.java && java -cp build/aistest si.cessna.sim.AisLinkTest"
+    "test:java": "javac -nowarn -Xlint:-options -source 8 -target 8 -d build/feedstest app/src/si/cessna/sim/Feeds.java tests/java/FeedsTest.java && java -cp build/feedstest si.cessna.sim.FeedsTest"
   }
 }

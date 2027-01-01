@@ -308,6 +308,13 @@ export function load(names, stubs = {}) {
   return new Function('__stubs', body)(stubs);
 }
 
+// Stubs for code that reads the graphics level: isTouch, GQ and the game's own q3() for a phone (touch) or a desktop, at the
+// level chosen in the menu ('auto' as it comes)
+export function quality(touch, gfx = 'auto') {
+  const { GQ, q3 } = load(['gfxLevel', 'GQ'], { isTouch: touch, settings: { gfx } });
+  return { isTouch: touch, GQ, q3 };
+}
+
 // three.js as the game uses it (the copy in app/assets), loaded once
 let threeP;
 export const three = () => (threeP ??= import(THREE_URL.href));

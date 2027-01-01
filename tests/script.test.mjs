@@ -7,6 +7,7 @@
 // Then each check is shown to have teeth: the script is changed in a copy and the change must be caught.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { index, scan, source } from './harness.mjs';
 
 // The globals of JavaScript and of the browser that the script uses. A name that is neither declared nor listed here
@@ -14,7 +15,7 @@ import { index, scan, source } from './harness.mjs';
 // `length` is far more often a slip than a wish for window.name. One the script no longer uses must be taken off.
 const GLOBALS = new Set([
   'Array', 'DataView', 'Date', 'Error', 'Float32Array', 'Float64Array', 'Infinity', 'Int16Array', 'Int32Array', 'JSON', 'Map', 'Math', 'Number', 'Object', 'Promise', 'Set',
-  'String', 'Uint16Array', 'Uint32Array', 'Uint8Array', 'encodeURIComponent', 'parseFloat', 'undefined',
+  'String', 'Uint16Array', 'Uint32Array', 'Uint8Array', 'undefined',
   'AbortSignal', 'Blob', 'DecompressionStream', 'DeviceMotionEvent', 'Path2D', 'Response', 'TextDecoder', 'URL', 'addEventListener', 'atob', 'clearTimeout', 'console',
   'devicePixelRatio', 'document', 'fetch', 'innerHeight', 'innerWidth', 'localStorage', 'location', 'matchMedia', 'navigator', 'performance', 'removeEventListener',
   'requestAnimationFrame', 'screen', 'setInterval', 'setTimeout', 'window',
@@ -373,4 +374,93 @@ test('teeth, B: the two lists let off what was proven or is known, and nothing e
     const hit = by(c.waits, x.name, `zzClock${k}`);
     assert.ok(hit.length === 1 && hit[0].via === 'setInterval' && !KNOWN_WAITS.some((y) => known(y, hit[0])), `${x.name} read by another timer must be caught: ${JSON.stringify(hit)}`);
   });
+});
+
+// ------------------------------------------------------------------ sources, licences and links
+const file = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
+const page = () => file('app/assets/index.html');
+const readme = () => file('README.md');
+const flat = (t) => t.replace(/\s+/g, ' ').trim();
+// what a reader sees of a piece of the page, with single spaces
+const seen = (h) => flat(h.replace(/<br>|<\/(?:p|h\d|b|summary)>/g, ' ').replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&amp;/g, '&'));
+const dialog = () => { const h = page(), a = h.indexOf('id="dSrc"'); assert.ok(a > 0, 'the dialog is in the page'); return h.slice(h.lastIndexOf('<div', a), h.indexOf('id="srcOk"', a)); };
+const readmeSources = () => { const r = readme(), a = r.indexOf('## Viri in licence'); assert.ok(a > 0); return r.slice(a); };
+const licence = (id) => { const d = dialog(), a = d.indexOf('id="' + id + '"'); assert.ok(a > 0, id); return seen(d.slice(d.indexOf('>', a) + 1, d.indexOf('</div>', a))); };
+
+test('the game loads its script library from its own files only', () => {
+  const imports = [...src.matchAll(/\bimport\s*\(([^\n]*)/g)].map((m) => m[1]);
+  assert.equal(imports.length, 1, 'one import in the script');
+  assert.ok(imports[0].startsWith("new URL('three.module.min.js', location.href).href)"), imports[0]);
+  assert.doesNotMatch(page(), /jsdelivr|unpkg|cdnjs|<script[^>]*\ssrc=/);
+  assert.doesNotMatch(/if \(!THREE\) return fail\('([^']*)'\)/.exec(src)[1], /povezav|internet/i, 'the message does not send the player to check the connection');
+});
+
+test('every link in the page is https and opens outside the game', () => {
+  const links = [...page().matchAll(/<a\s[^>]*>/g)].map((m) => m[0]);
+  assert.ok(links.length >= 10, links.length + ' links');
+  for (const a of links) {
+    assert.match(a, /\shref="https:\/\/[^"]+"/, a);
+    assert.match(a, /\starget="_blank"/, a);
+    assert.match(a, /\srel="noopener noreferrer"/, a);
+  }
+  // the app: its page stays on the game's host, and only an https link goes to the phone's browser
+  const java = file('app/src/si/cessna/sim/MainActivity.java'), a = java.indexOf('shouldOverrideUrlLoading('), body = java.slice(a, java.indexOf('});', a));
+  assert.match(body, /if \(HOST\.equals\(u\.getHost\(\)\)\) return false;/);
+  assert.match(body, /if \("https"\.equals\(u\.getScheme\(\)\)\) try \{ startActivity\(new Intent\(Intent\.ACTION_VIEW, u\)\); \} catch \(Exception e\) \{ \}\s*return true;/);
+});
+
+test('the dialog and the README name the same sources, with the notices their licences ask for', () => {
+  const d = dialog(), r = readmeSources();
+  const urls = (t, re) => [...new Set([...t.matchAll(re)].map((m) => m[1]))].sort();
+  assert.deepEqual(urls(d, /href="([^"]+)"/g), urls(r, /\]\((https?:[^)]+)\)/g), 'the same links');
+  const td = seen(d), tr = flat(r.replace(/\]\([^)]*\)/g, '').replace(/[[\]\x60]/g, ''));
+  for (const s of [
+    'Copernicus DEM GLO-90, © DLR e.V. 2010-2014 in © Airbus Defence and Space GmbH 2014-2018',
+    'produced using Copernicus WorldDEM-90 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-90.',
+    'idarski model krošenj DMK 2023-2025 in gozdni sestoji: Zavod za gozdove Slovenije (javni podatki)',
+    '© ESA WorldCover project 2021 / vsebuje spremenjene podatke Copernicus Sentinel (2021), ki jih je obdelal konzorcij ESA WorldCover (CC BY 4.0)',
+    '© sodelavci OpenStreetMap, prek Overture Maps', 'roads.bin', 'zgradbe.bin', 'mostovi.bin', 'ladje.json', 'OurAirports (javna domena)', 'Natural Earth (javna domena)',
+    'Weather data by Open-Meteo.com (CC BY 4.0)', 'adsb.lol (ODbL 1.0) in adsb.fi (samo za osebno nekomercialno rabo)',
+    'Contains information from adsb.lol, which is made available here under the Open Database License (ODbL)',
+    'three.js 0.170', 'Barlow in Barlow Semi Condensed: SIL Open Font License 1.1',
+  ]) { assert.ok(td.includes(s), 'dialog: ' + s); assert.ok(tr.includes(s), 'README: ' + s); }
+  // named also where they are chosen
+  assert.match(page(), /id="oTraffic"[^\n]*adsb\.lol[^\n]*adsb\.fi/);
+  assert.match(source('WXD'), /live: '[^']*Open-Meteo\.com/);
+});
+
+test('the licences of what is shipped are in the dialog in full', () => {
+  const mit = file('LICENSE'), cr = /^ \* (Copyright .*)$/m.exec(file('app/assets/three.module.min.js').slice(0, 300))[1];
+  assert.equal(licence('licGame'), flat(mit));
+  // the library's own LICENSE file, word for word, with the years and the authors of the header of the file that is shipped
+  assert.match(cr, /^Copyright \d{4}-\d{4} Three\.js Authors$/);
+  assert.equal(licence('licThree'), flat(mit.replace(/^MIT License$/m, 'The MIT License').replace(/^Copyright .*$/m, cr.replace('Copyright ', 'Copyright © ').replace('Three.js Authors', 'three.js authors'))));
+  const ofl = licence('licFont');
+  // as in the OFL.txt that comes with the fonts, its older address included
+  assert.ok(ofl.startsWith('Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow) This Font Software is licensed under the SIL Open Font License, Version 1.1. This license is copied below, and is also available with a FAQ at: http://scripts.sil.org/OFL ---'));
+  let at = 0;   // every part is there, in order
+  for (const s of ['SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007', 'PREAMBLE The goals', 'DEFINITIONS "Font Software"', '"Reserved Font Name"', '"Original Version"', '"Modified Version"', '"Author"',
+    'PERMISSION & CONDITIONS Permission is hereby granted', '1) Neither', '2) Original or Modified', '3) No Modified Version', '4) The name(s)', '5) The Font Software', 'TERMINATION This license becomes null and void',
+    'DISCLAIMER THE FONT SOFTWARE IS PROVIDED "AS IS"', 'OTHER DEALINGS IN THE FONT SOFTWARE.']) { const k = ofl.indexOf(s, at); assert.ok(k >= at, s); at = k + s.length; }
+  assert.equal(at, ofl.length, 'and nothing after it');
+});
+
+test('no en or em dash in the page and the README', () => {
+  for (const [name, t] of [['index.html', page()], ['README.md', readme()]])
+    t.split('\n').forEach((l, i) => { const k = l.search(/[\u2013\u2014]|&[nm]dash;|\\u201[34]/); assert.ok(k < 0, name + ':' + (i + 1) + ': ' + l.slice(Math.max(0, k - 30), k + 30)); });
+});
+
+// The app tells the page once that there is a game pad. A new choice under Grafika loads the page anew, and the new page was never told
+test('a page loaded anew is told of the game pad again', () => {
+  assert.match(source('gfxSet'), /location\.reload\(\)/);
+  assert.match(source('padPoll'), /pad\.bridge/); assert.match(page(), /window\.__padOn = \(\) => \{ pad\.bridge = true; \};/);
+  const java = file('app/src/si/cessna/sim/MainActivity.java'), a = java.indexOf('setWebViewClient('), client = java.slice(a, java.indexOf('\n        });', a));
+  assert.match(client, /@Override public void onPageStarted\(WebView v, String url, Bitmap icon\) \{ padNew\(\); \}/);
+  assert.match(client, /@Override public void onPageFinished\(WebView v, String url\) \{ padNew\(\); \}/);
+  assert.match(java, /void padNew\(\) \{ synchronized \(pad\) \{ pad\.told = false; pad\.pressed = 0; \} \}/);
+});
+
+test('the number of airports in the menu and in the README is the number in the game', () => {
+  const n = new Set(JSON.parse(file('app/assets/teren.json')).runways.map((r) => r.icao)).size;
+  assert.ok(page().includes('Kvarnerja. ' + n + ' letališč,'), 'menu: ' + n); assert.ok(readme().includes('\n- ' + n + ' letališč,'), 'README: ' + n);
 });

@@ -25,9 +25,9 @@ function aircraft(id) {
 // holds only what a test puts into obNear, obHouse or obStatic; crash() and toast() are recorded
 function obstacleSim(ac) {
   const crashes = [], toasts = [];
-  const sim = load(['clamp', 'G', 'S', 'inp', '_f', 'basis', 'groundStep', 'inPoly', 'zgIn', 'zgBase', 'obNear', 'OBW', 'obHit', '_op', 'obstacleCheck', ...declared(['_ob', 'CTP'])], {
+  const sim = load(['clamp', 'G', 'S', 'inp', '_f', 'basis', 'groundStep', 'inPoly', 'zgIn', 'zgBase', 'obNear', 'OBW', 'roofH', 'obHit', '_op', 'obstacleCheck', ...declared(['_ob', 'CTP'])], {
     THREE, V3, AC: ac, state: 'fly', settings: { assist: false }, ap: { on: false }, turb: { wind: V3(), gust: V3() }, WX: { c: { snowG: 0, rain: 0 } },
-    LND: null, ldLift: () => {}, runwayAt: () => null, surface: () => ({ h: 0, water: false }), slopeAt: () => 0,
+    LND: null, ldLift: () => {}, runwayAt: () => null, surface: () => ({ h: 0, water: false }), rvAt: () => false, slopeAt: () => 0,
     brHit: () => null, lmHit: () => null, lifeHit: () => null, obBr: [], obCollect: () => {}, lifeN: () => 0, treeSize: () => 0, groundH: () => 0, treeHit: () => false,
     setThrUI: () => {}, toast: (m) => toasts.push(m), crash: (w) => { sim.S.crashed = true; crashes.push(w); },
   });
@@ -66,7 +66,7 @@ function airports() {
 // obCollect and obHit with nothing in the world but the airport buildings of aptGroup (obStatic as obCollect fills it) and
 // what a test puts into obNear or obHouse
 function obstacles(aptGroup = new THREE.Group()) {
-  const sim = load(['clamp', 'inPoly', 'zgIn', 'zgBase', 'obNear', 'OBW', 'obCollect', 'obHit', ...declared(['_ob', 'CTP'])], {
+  const sim = load(['clamp', 'inPoly', 'zgIn', 'zgBase', 'obNear', 'OBW', 'obCollect', 'roofH', 'obHit', ...declared(['_ob', 'CTP'])], {
     THREE, V3, aptGroup, LIVE: new Map(), ZG: null, houses: new Map(), brCollect: () => {}, obBr: [], brHit: () => null, lmHit: () => null, lifeHit: () => null,
   });
   sim.obCollect(V3());
@@ -189,7 +189,7 @@ test('the cooling tower collides as the hyperboloid that is drawn, not as a cyli
 // B5
 test('a house collides up to the roof that is drawn, not up to twice its height', () => {
   // the roof as houseMeshes draws it: roofG (with its vertices, set by the statement after its declaration) in the house's instance
-  const hm = load(['boxG', 'roofG', 'wallMat', 'WALLC', 'ROOFC', 'BLOCKC', '_m4', 'houseMeshes'], { THREE, V3, scene: { add() {} } });
+  const hm = load(['boxG', 'roofG', 'wallMat', 'WALLC', 'ROOFC', 'BLOCKC', 'roofH', '_m4', 'houseMeshes'], { THREE, V3, scene: { add() {} } });
   new Function('__s', `"use strict"; let { THREE, roofG } = __s;\n${statement("roofG.setAttribute('position'", 'const roofG')}`)({ THREE, roofG: hm.roofG });
   const house = [20, 100, -30, 10, 6, 8, 0.4, false, 0.5], [hx, hy, hz, , hh] = house;   // x, ground, z, width, wall height, depth, angle, big, c
   const [, roofs] = hm.houseMeshes([house]), roof = new THREE.Mesh(hm.roofG, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
@@ -250,6 +250,55 @@ test('generated houses and trees keep off every part of a tall building, also on
   assert.equal(zs.zgOcc(76250.4, 35681), true, 'zgOcc in that corner');
 });
 
+// treeCell asks zgAny before it probes the reach of a group of trees for buildings: a 'no' must be a true no
+test('zgAny says no only where no building is within reach, and says it for most of the land', () => {
+  const ZG = zgData(), LMG = [{ x: 0, z: 0, occ: 0 }];
+  const zs = load(['clamp', 'ZGX', 'zgParse', 'zgTiles', 'zgTile', 'inPoly', 'zgIn', 'zgOcc', 'zgAny'], { ZG, LMG, lmOcc: (x, z) => LMG.some((L) => L.occ && Math.hypot(x - L.x, z - L.z) < L.occ) });
+  const R = 19.9; let builtTiles = 0, checked = 0, no = 0, asked = 0;
+  // round every building of every eleventh tile that has one: wherever zgOcc is true on a 4 m grid, zgAny is true for every point
+  // within R of it east, west, north and south (tried: the cell itself and the eight points R away from it)
+  for (let j = 0; j < ZG.NZ; j += 3) for (let i = (j * 5) % 11; i < ZG.NX; i += 11) {
+    const recs = zs.zgParse(i, j); if (!recs.length) continue;
+    builtTiles++;
+    for (const q of recs.slice(0, 6)) {
+      const r = q.R + 3;
+      for (let z = q.z - r; z <= q.z + r; z += 4) for (let x = q.x - r; x <= q.x + r; x += 4) {
+        if (!zs.zgOcc(x, z)) continue;
+        checked++;
+        for (const [a, b] of [[0, 0], [R, 0], [-R, 0], [0, R], [0, -R], [R, R], [-R, R], [R, -R], [-R, -R]]) assert.ok(zs.zgAny(x + a, z + b, R), `a building at (${x}, ${z}) is not seen from (${x + a}, ${z + b})`);
+      }
+    }
+  }
+  assert.ok(builtTiles > 20 && checked > 2000, `${builtTiles} tiles, ${checked} cells of buildings`);
+  // and over the whole map of buildings on a grid of 1.9 km, many points get a no (the quick look is worth having)
+  for (let z = ZG.z0 + 500; z < ZG.z0 + ZG.NZ * ZG.TS; z += 1900) for (let x = ZG.x0 + 500; x < ZG.x0 + ZG.NX * ZG.TS; x += 1900) { asked++; if (!zs.zgAny(x, z, R)) { no++; for (const [a, b] of [[0, 0], [R, R], [-R, R], [R, -R], [-R, -R], [R, 0], [0, -R]]) assert.equal(zs.zgOcc(x + a, z + b), false); } }
+  assert.ok(asked > 2000 && no > asked * 0.4, `no for ${no} of ${asked} points`);
+  // a landmark that keeps a circle of 30 m free (LMG) is seen from R beyond that circle, in land that has no building for 300 m
+  const far = (x, z) => [-300, 0, 300].every((a) => [-300, 0, 300].every((b) => !zs.zgAny(x + a, z + b, R)));
+  let spot = null; for (let z = ZG.z0 + 500; z < ZG.z0 + ZG.NZ * ZG.TS && !spot; z += 1900) for (let x = ZG.x0 + 500; x < ZG.x0 + ZG.NX * ZG.TS && !spot; x += 1900) if (far(x, z)) spot = { x, z, occ: 30 };
+  assert.ok(spot, 'no empty land found'); LMG.push(spot);
+  for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    assert.equal(zs.zgAny(spot.x + a * (30 + R - 1), spot.z + b * (30 + R - 1), R), true, 'seen from within its reach');
+    assert.equal(zs.zgAny(spot.x + a * (30 + R + 1), spot.z + b * (30 + R + 1), R), false, 'not from beyond');
+  }
+});
+
+// Towns hide a slip in zgAny: where every tile has a building, any tile it asks says yes. One built tile in empty land does not
+test('zgAny asks the tiles at all four corners of the square round the point', () => {
+  const asked = [], ZG = { x0: -1000, z0: 500, TS: 256 }, built = (i, j) => i === 7 && j === 3;   // that tile: x from 792 to 1048, z from 1268 to 1524
+  const zs = load(['zgAny'], { ZG, LMG: [], zgOcc: (x, z) => { asked.push([x, z]); return false; }, zgTile: (i, j) => ({ nr: built(i, j) ? 2 : 0 }) });
+  const R = 19.9, x0 = 792, x1 = 1048, z0 = 1268, z1 = 1524;
+  for (let z = z0 - 60; z <= z1 + 60; z += 6.7) for (let x = x0 - 60; x <= x1 + 60; x += 6.7) {
+    // within R of the tile to the east or west and to the north or south: its buildings can be in reach
+    const want = x + R >= x0 && x - R < x1 && z + R >= z0 && z - R < z1;
+    assert.equal(zs.zgAny(x, z, R), want, `at (${x.toFixed(1)}, ${z.toFixed(1)})`);
+  }
+  // and before a tile is asked for its count, zgOcc is called there: it is zgOcc that counts
+  asked.length = 0; assert.equal(zs.zgAny(0, 0, R), false);
+  assert.deepEqual(asked, [[-R, -R], [R, -R], [-R, R], [R, R]]);
+  assert.equal(load(['zgAny'], { ZG: null, LMG: [] }).zgAny(0, 0, R), false, 'no buildings loaded');
+});
+
 // B8 (the part it left open): zgOcc read only the records of the tile of the point, so the part of a building that crosses
 // into the next tile was free for houses and trees (3833 cells of 4 m in 132 buildings, churches and towers of zgradbe.bin)
 test('generated houses and trees keep off the part of a building that reaches into the next tile', () => {
@@ -278,4 +327,13 @@ test('only a tree that is drawn can be hit', () => {
     return sim.crashes[0];
   };
   assert.equal(pass(1), 'Zadel si drevo.'); assert.equal(pass(0.6), 'Zadel si drevo.'); assert.equal(pass(0.4), undefined); assert.equal(pass(0), undefined);
+});
+
+// The roofs of generated houses were 11 to 29 degrees steep; the test of B5 above keeps the drawn roof and the collisions together
+test('the roofs of houses are as steep as tiled roofs are', () => {
+  const { roofH } = load(['roofH']);
+  for (let d = 7; d <= 12; d += 0.5) for (let c = 0; c <= 1; c += 0.1) {
+    const deg = Math.atan(roofH(d, c) / (d / 2 + 0.6)) * DEG;
+    assert.ok(deg > 30 && deg < 43, `${deg.toFixed(1)} deg on a house ${d} m deep`);
+  }
 });

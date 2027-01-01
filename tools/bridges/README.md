@@ -12,7 +12,7 @@ cd ../bridges && python3 build_mostovi.py                        # mostovi.bin
 
 `mostovi.bin` skopiraj v `app/assets/mostovi.bin`.
 
-Kosi, ki se dotikajo, se združijo v en most od brega do brega. Krški most (dva betonska loka) in Solkanski most (kamniti lok 85 m) sta označena posebej in imata svojo obliko. Višino krova in stebre igra izračuna sama iz reliefa: krov gre ravno od brega do brega, nad dolino vsaj 3–6 m nad tlemi.
+Kosi, ki se dotikajo, se združijo v en most od brega do brega. Krški most (dva betonska loka) in Solkanski most (kamniti lok 85 m) sta označena posebej in imata svojo obliko. Višino krova in stebre igra izračuna sama iz reliefa: krov gre ravno od brega do brega, nad dolino vsaj 3-6 m nad tlemi.
 
 Most ceste, ki je `final_roads.py` ne nariše (servisne ceste in parkirišča zunaj naselij ter manjše ceste zunaj naselij več kot 10 km od Slovenije), bi stal sam, brez ceste na bregovih, zato se izpusti, kadar to pravilo velja povsod do 200 m od obeh koncev in sredine mostu.
 

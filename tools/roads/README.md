@@ -25,7 +25,7 @@ Trajektne linije: `python3 fetch_ferries.py` iz istih podatkov (odseki vrste *wa
 - Lokalne in stanovanjske ceste v Sloveniji in 10 km pas čez mejo; dlje le v naseljih (WorldCover).
 - Dovozne poti, parkirišča in servisne ceste le v naseljih; dovozi do hiš (*driveway*), poljske in gozdne poti ter steze niso vključene.
 - Predori in pokriti deli so izrezani, opuščene ceste izpuščene. Mostovi, dolgi vsaj 25 m, so izrezani tudi, ker jih igra nariše v 3D (`../bridges`).
-- Poenostavitev 2–4 m, koordinate v korakih po 2 m.
+- Poenostavitev 2-4 m, koordinate v korakih po 2 m.
 
 ## Zapis
 
